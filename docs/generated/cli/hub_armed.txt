@@ -1,7 +1,7 @@
 Which levels of a device programs have armed through the hub (SRV-122), with the id `disarm` takes
 
 The hub knows them from the programs. Whether a time ran out since the last ping only the device knows: `ww lifecycle
-show` asks it. Levels under a hold are in `ww hub holds`.
+show` asks it.
 
 Example: ww hub armed 0B135A01
 

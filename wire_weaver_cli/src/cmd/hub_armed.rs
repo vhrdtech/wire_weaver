@@ -1,6 +1,5 @@
-//! Who is in charge of which level through the running hub, and stopping a program there: `ww hub armed` and
-//! `ww hub disarm` for levels armed through the trait `Arming` (SRV-122), `ww hub holds` and `ww hub end-hold` for
-//! holds (SRV-118).
+//! Which levels programs have armed through the running hub, and stopping a program there: `ww hub armed` and
+//! `ww hub disarm` (SRV-122).
 
 use crate::untrusted::escape;
 use crate::util::display_path;
@@ -9,11 +8,9 @@ use wire_weaver::call::ErrorKind;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::hub::HubClient;
 use wire_weaver_client::{CallError, ClientConfig, DynClient, DynResource, DynResourceKind};
-use ww_hub_api::{
-    ArmedEntryOwned, ArmedId, DisarmErrorOwned, EndHoldErrorOwned, HoldEntryOwned, HoldId,
-};
+use ww_hub_api::{ArmedEntryOwned, ArmedId, DisarmErrorOwned};
 
-/// A line per level a program has armed or holds through the hub: what replacing the hub would disturb.
+/// A line per level a program has armed through the hub: what replacing the hub would disturb.
 ///
 /// # Errors
 ///
@@ -29,70 +26,12 @@ pub async fn in_charge(hub: &HubClient, config: &dyn Fn() -> ClientConfig) -> Re
             level.entry.client.pid
         ));
     }
-    for held in holds(hub, config, None).await? {
-        lines.push(format!(
-            "{} on {} is held by {} (pid {})",
-            held.level,
-            escape(&held.key),
-            held.holder(),
-            held.entry.client.pid
-        ));
-    }
     Ok(lines)
-}
-
-/// One open hold, with its level by name.
-#[derive(Debug)]
-pub struct HeldLevel {
-    /// The device's hub key.
-    pub key: String,
-    /// The level's name in the API, the numbers of its path where the API isn't known.
-    pub level: String,
-    /// What the hub says of it.
-    pub entry: HoldEntryOwned,
-}
-
-impl HeldLevel {
-    /// The name the program gave with the hold, or the program's own.
-    pub fn holder(&self) -> String {
-        name_of(&self.entry.who, &self.entry.client.program)
-    }
 }
 
 /// `who`, the name a program gave with a level, or `program` where it gave none.
 fn name_of(who: &str, program: &str) -> String {
     escape(if who.is_empty() { program } else { who }).into_owned()
-}
-
-/// The open holds on the device `key`, on every device of the hub without one. `config` is what a connection for the
-/// levels' names starts from.
-///
-/// # Errors
-///
-/// When the hub doesn't answer.
-pub async fn holds(
-    hub: &HubClient,
-    config: &dyn Fn() -> ClientConfig,
-    key: Option<&str>,
-) -> Result<Vec<HeldLevel>> {
-    let socket = hub.info().call().await?.socket;
-    let mut held = vec![];
-    for key in keys(hub, key).await? {
-        let entries = hub.holds().list(key.clone()).call().await?;
-        let paths = entries.iter().map(|entry| entry.path.as_deref());
-        let names = level_names(config, &socket, &key, paths.collect()).await?;
-        held.extend(
-            names
-                .into_iter()
-                .zip(entries)
-                .map(|(level, entry)| HeldLevel {
-                    key: key.clone(),
-                    level,
-                    entry,
-                }),
-        );
-    }
-    Ok(held)
 }
 
 /// The device `key`, or every device of the hub without one.
@@ -104,13 +43,12 @@ async fn keys(hub: &HubClient, key: Option<&str>) -> Result<Vec<String>> {
     Ok(devices.into_iter().map(|device| device.key).collect())
 }
 
-/// The names of the levels at `paths` in the API of the device `key`, in their order. `None` is a level the program
-/// named by its trait.
+/// The names of the levels at `paths` in the API of the device `key`, in their order.
 async fn level_names(
     config: &dyn Fn() -> ClientConfig,
     socket: &str,
     key: &str,
-    paths: Vec<Option<&[UNib32]>>,
+    paths: Vec<&[UNib32]>,
 ) -> Result<Vec<String>> {
     if paths.is_empty() {
         return Ok(vec![]);
@@ -122,9 +60,6 @@ async fn level_names(
         .inspect_err(|e| tracing::debug!("no level names for {key}: {e}"))
         .ok();
     let names = paths.into_iter().map(|path| {
-        let Some(path) = path else {
-            return "a level named by its trait".to_owned();
-        };
         let path: Vec<u32> = path.iter().map(|id| id.0).collect();
         device
             .as_ref()
@@ -151,46 +86,6 @@ fn level_name(device: &DynClient, path: &[u32]) -> Option<String> {
         }
     }
     Some(escape(display_path(resource.path())).into_owned())
-}
-
-/// Ends the hold `id` on the device `key` for its program, once `confirm` says yes to what that does. Gives the hold
-/// that was ended.
-///
-/// # Errors
-///
-/// When there is no such hold, `confirm` says no, or the device doesn't take the end.
-pub async fn end_hold(
-    hub: &HubClient,
-    config: &dyn Fn() -> ClientConfig,
-    key: &str,
-    id: u32,
-    confirm: &mut dyn FnMut(&str) -> Result<bool>,
-) -> Result<HeldLevel> {
-    let gone = || anyhow!("no hold {id} on {key}: `ww hub holds` lists them");
-    let held = holds(hub, config, Some(key)).await?;
-    let held = held
-        .into_iter()
-        .find(|held| held.entry.id.0 == id)
-        .ok_or_else(gone)?;
-    let question = format!(
-        "this ends the hold of '{}' on {}: the device takes the level to its safe state. Go on?",
-        held.holder(),
-        held.level
-    );
-    if !confirm(&question)? {
-        bail!("not confirmed, the hold goes on");
-    }
-    match hub.holds().end(key.to_owned(), HoldId(id)).call().await {
-        Ok(()) => Ok(held),
-        Err(CallError::Device(EndHoldErrorOwned::UnknownHold)) => Err(gone()),
-        Err(CallError::Device(EndHoldErrorOwned::NoAnswer)) => {
-            bail!("the device didn't answer: the hold may be open still")
-        }
-        Err(CallError::Device(EndHoldErrorOwned::Refused { why })) => {
-            bail!("the device refused: {}", escape(&why))
-        }
-        Err(e) => Err(anyhow!("ending the hold: {e:?}")),
-    }
 }
 
 /// One armed level, by name.
@@ -234,7 +129,7 @@ pub async fn armed(
             }
             e.into()
         })?;
-        let paths = entries.iter().map(|entry| Some(entry.path.as_slice()));
+        let paths = entries.iter().map(|entry| entry.path.as_slice());
         let names = level_names(config, &socket, &key, paths.collect()).await?;
         armed.extend(
             names

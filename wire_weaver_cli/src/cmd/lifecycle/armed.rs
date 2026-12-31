@@ -5,12 +5,11 @@ use super::{
     ArmingView, EVENTS, EventView, LastView, LevelView, Node, Promise, Promised, TermsView,
     name_from, value_text,
 };
-use crate::cmd::guard::Guard;
 use anyhow::{Context, Result};
 use wire_weaver_client::ww_arming::{ArmState, EndRecord, Ended, Steps};
 use wire_weaver_client::ww_client_server::PathKind;
 use wire_weaver_client::ww_self::SafeEvent;
-use wire_weaver_client::{ArmingLoss, Commander, DynResource, Error, declared_safe};
+use wire_weaver_client::{Armed, ArmingLoss, Commander, DynResource, Error, declared_safe};
 
 /// Shown where a person may choose that the outputs stay on: the device tells it only a program that arms the level.
 const NO_CHOICE: &str =
@@ -48,9 +47,9 @@ fn progress_word(end: &EndRecord) -> &'static str {
 }
 
 /// The values the API declares for each event.
-fn events(level: &DynResource) -> Result<Vec<EventView>> {
+pub(super) fn events(level: &DynResource) -> Result<Vec<EventView>> {
     let declared = declared_safe(level)?;
-    let views = EVENTS.iter().map(|(_, event, name)| {
+    let views = EVENTS.iter().map(|(event, name)| {
         let writes = declared.iter().filter(|safe| safe.event == *event);
         let writes = writes.map(|safe| {
             let value = match &safe.value {
@@ -62,7 +61,6 @@ fn events(level: &DynResource) -> Result<Vec<EventView>> {
         EventView {
             event: name,
             writes: writes.collect(),
-            from_api: true,
         }
     });
     Ok(views.collect())
@@ -98,7 +96,6 @@ pub(super) async fn fill(
         time_ms: hold.time.get().0,
         time_max_ms: hold.longest().get().0,
         keep_going_allowed: hold.keep_going,
-        keeps_going: false,
     });
     let mut shown = ArmingView::default();
     if hold.is_some_and(|hold| hold.keep_going) {
@@ -119,8 +116,7 @@ pub(super) async fn fill(
                 who: by.as_str().to_owned(),
                 ago_ms: ago.get().0,
                 progress: progress_word(&end),
-                failed: vec![],
-                failed_more: end.failed.get().0,
+                failed: end.failed.get().0,
             });
         }
         Some(_) => shown
@@ -155,10 +151,10 @@ pub(super) fn promises(nodes: &[Node]) -> Result<Vec<Promise>> {
     Ok(promised)
 }
 
-/// What went wrong when the time of `guard` was over: the device says it in its answer to one more ping. A ping never
+/// What went wrong when the time of `armed` was over: the device says it in its answer to one more ping. A ping never
 /// arms a level again.
-pub(super) async fn problems(guard: &Guard, name: &str) -> Result<Vec<String>> {
-    let lost = match guard.alive().await {
+pub(super) async fn problems(armed: &Armed, name: &str) -> Result<Vec<String>> {
+    let lost = match armed.alive().await {
         Err(Error::ArmingLost(lost)) => lost,
         Err(e) => {
             return Err(e).with_context(|| format!("asking how the arming of '{name}' ended"));
@@ -166,7 +162,7 @@ pub(super) async fn problems(guard: &Guard, name: &str) -> Result<Vec<String>> {
         Ok(()) => {
             return Ok(vec![format!(
                 "{name}: the device did not end the arming after {} ms without a ping",
-                guard.time().get()
+                armed.time().get()
             )]);
         }
     };

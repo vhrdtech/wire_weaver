@@ -129,7 +129,6 @@ round_trips! {
     follow_reboot: "tests/follow_reboot_api", "FollowRebootApp";
     generics: "tests/generics_api", "Generics";
     global_paths: "tests/global_paths_api", "PathBenchDevice";
-    hold_pytest_device: "tests/hold_pytest_device_api", "Bench";
     host_server: "tests/host_server_api", "HostServer";
     hub_hub_test: "tests/hub_api", "HubTest";
     hub_clocked_test: "tests/hub_api", "ClockedTest";

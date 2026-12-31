@@ -3,29 +3,25 @@ The ww hub: one process per user that holds devices and serves every program (SR
 Usage: ww hub <COMMAND>
 
 Commands:
-  serve     Run the hub in the foreground until it is idle or stopped (programs start it by themselves when it pays off;
-            this is for watching its log or debugging)
-  take      Have the hub open a device now and keep it, so every program reaches it through the hub from its first call
-            (starts the hub if none runs)
-  status    Show the running hub: version, process, who started it, uptime, devices, programs, idle timers. Exits with 1
-            when no hub runs
-  stop      Stop the running hub: programs connected through it see their devices go, devices are released
-  replace   Hand the running hub over to this `ww`'s newer one: programs connected through it lose their link for a
-            moment and connect again. A level armed or held through the hub stays so while its time lasts
-  who       Who holds each device: the hub, a ww program using it directly, or another program (Linux only, from /proc)
-  lend      Lend a device to a program that isn't a WireWeaver one (probe-rs, dfu-util, a serial terminal): the hub
-            closes it (programs reaching it through the hub see their connection end and wait), runs the command, and
-            opens it again after. Ctrl+C goes to the command. Exits with the command's exit code
-  armed     Which levels of a device programs have armed through the hub (SRV-122), with the id `disarm` takes
-  disarm    Disarm a level in the place of its program: the device writes the level's safe values. The program hears
-            that a person stopped it. Asks before it does
-  holds     Who holds which level of a device through the hub (SRV-118), with the id `end-hold` takes. Levels that
-            programs arm are in `ww hub armed`
-  end-hold  End a program's hold on a level: the device takes the level to its safe state, as if the program were lost.
-            The program hears it and may take the level again. Asks before it does. For an armed level: `ww hub disarm`
-  keep      Keep the hub (and what it holds open) up without programs for a while, for a bench: `30m`, `2h`, `1d`, plain
-            seconds, `forever` until stopped, `off` back to the idle timeout
-  help      Print this message or the help of the given subcommand(s)
+  serve    Run the hub in the foreground until it is idle or stopped (programs start it by themselves when it pays off;
+           this is for watching its log or debugging)
+  take     Have the hub open a device now and keep it, so every program reaches it through the hub from its first call
+           (starts the hub if none runs)
+  status   Show the running hub: version, process, who started it, uptime, devices, programs, idle timers. Exits with 1
+           when no hub runs
+  stop     Stop the running hub: programs connected through it see their devices go, devices are released
+  replace  Hand the running hub over to this `ww`'s newer one: programs connected through it lose their link for a
+           moment and connect again. A level armed through the hub stays so while its time lasts
+  who      Who holds each device: the hub, a ww program using it directly, or another program (Linux only, from /proc)
+  lend     Lend a device to a program that isn't a WireWeaver one (probe-rs, dfu-util, a serial terminal): the hub
+           closes it (programs reaching it through the hub see their connection end and wait), runs the command, and
+           opens it again after. Ctrl+C goes to the command. Exits with the command's exit code
+  armed    Which levels of a device programs have armed through the hub (SRV-122), with the id `disarm` takes
+  disarm   Disarm a level in the place of its program: the device writes the level's safe values. The program hears that
+           a person stopped it. Asks before it does
+  keep     Keep the hub (and what it holds open) up without programs for a while, for a bench: `30m`, `2h`, `1d`, plain
+           seconds, `forever` until stopped, `off` back to the idle timeout
+  help     Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help

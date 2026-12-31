@@ -16,7 +16,7 @@ use wire_weaver_client::hub::{ensure_running, hub_running};
 use ww_hub::client::HubClient;
 use ww_hub_api::{ClientEntryOwned, DeviceEntryOwned, DeviceStateOwned};
 
-use crate::cmd::hub_holds;
+use crate::cmd::hub_armed;
 use crate::cmd::lifecycle::{confirmed, terminal};
 use crate::complete;
 use crate::untrusted::escape;
@@ -43,9 +43,9 @@ pub(crate) enum HubCommand {
     /// Stop the running hub: programs connected through it see their devices go, devices are released
     Stop,
     /// Hand the running hub over to this `ww`'s newer one: programs connected through it lose their link for a moment
-    /// and connect again. A level armed or held through the hub stays so while its time lasts
+    /// and connect again. A level armed through the hub stays so while its time lasts
     Replace {
-        /// Replace even while a program has a level armed or holds one through the hub
+        /// Replace even while a program has a level armed through the hub
         #[arg(long)]
         force: bool,
     },
@@ -71,7 +71,7 @@ pub(crate) enum HubCommand {
     /// Which levels of a device programs have armed through the hub (SRV-122), with the id `disarm` takes
     ///
     /// The hub knows them from the programs. Whether a time ran out since the last ping only the device knows:
-    /// `ww lifecycle show` asks it. Levels under a hold are in `ww hub holds`.
+    /// `ww lifecycle show` asks it.
     ///
     /// Example: ww hub armed 0B135A01
     Armed {
@@ -91,28 +91,6 @@ pub(crate) enum HubCommand {
         #[arg(add = ArgValueCandidates::new(armed_candidates))]
         id: u32,
         /// Don't ask before disarming it
-        #[arg(short, long)]
-        yes: bool,
-    },
-    /// Who holds which level of a device through the hub (SRV-118), with the id `end-hold` takes. Levels that programs
-    /// arm are in `ww hub armed`
-    Holds {
-        /// Only this device: its key (usb:VID:PID:SERIAL) or the serial number of a WireWeaver USB device
-        #[arg(add = ArgValueCandidates::new(complete::device_keys))]
-        device: Option<String>,
-    },
-    /// End a program's hold on a level: the device takes the level to its safe state, as if the program were lost.
-    /// The program hears it and may take the level again. Asks before it does. For an armed level: `ww hub disarm`
-    ///
-    /// Example: ww hub end-hold 0B135A01 3
-    EndHold {
-        /// Device key as the hub lists it (usb:VID:PID:SERIAL), or the serial number of a WireWeaver USB device
-        #[arg(add = ArgValueCandidates::new(complete::device_keys))]
-        device: String,
-        /// The hold's id, as `ww hub holds` shows it
-        #[arg(add = ArgValueCandidates::new(hold_candidates))]
-        id: u32,
-        /// Don't ask before ending it
         #[arg(short, long)]
         yes: bool,
     },
@@ -153,8 +131,6 @@ pub(crate) async fn hub(cmd: HubCommand) -> Result<()> {
         HubCommand::Keep { duration } => keep(&duration).await?,
         HubCommand::Armed { device } => list_armed(device.as_deref()).await?,
         HubCommand::Disarm { device, id, yes } => disarm(&device, id, yes).await?,
-        HubCommand::Holds { device } => list_holds(device.as_deref()).await?,
-        HubCommand::EndHold { device, id, yes } => end_hold(&device, id, yes).await?,
         HubCommand::Lend { device, command } => lend(&device, &command).await?,
     }
     Ok(())
@@ -166,7 +142,7 @@ async fn list_armed(device: Option<&str>) -> Result<()> {
         None => None,
     };
     let hub = need_hub().await?;
-    let armed = hub_holds::armed(&hub, &ClientConfig::new, key.as_deref()).await?;
+    let armed = hub_armed::armed(&hub, &ClientConfig::new, key.as_deref()).await?;
     if armed.is_empty() {
         eprintln!("no program has armed a level through the hub");
         return Ok(());
@@ -199,7 +175,7 @@ async fn list_armed(device: Option<&str>) -> Result<()> {
 async fn disarm(device: &str, id: u32, yes: bool) -> Result<()> {
     let key = device_key(device).await?;
     let hub = need_hub().await?;
-    let level = hub_holds::disarm(&hub, &ClientConfig::new, &key, id, &mut |question| {
+    let level = hub_armed::disarm(&hub, &ClientConfig::new, &key, id, &mut |question| {
         confirmed(yes, question, terminal())
     })
     .await?;
@@ -226,68 +202,10 @@ fn pid_text(pid: u32) -> String {
     }
 }
 
-async fn list_holds(device: Option<&str>) -> Result<()> {
-    let key = match device {
-        Some(device) => Some(device_key(device).await?),
-        None => None,
-    };
-    let hub = need_hub().await?;
-    let held = hub_holds::holds(&hub, &ClientConfig::new, key.as_deref()).await?;
-    if held.is_empty() {
-        eprintln!("no program holds a level through the hub");
-        return Ok(());
-    }
-    print_table(
-        &["DEVICE", "ID", "LEVEL", "HELD BY", "PID", "SINCE", "FED"],
-        held.iter()
-            .map(|held| {
-                vec![
-                    escape(&held.key).into_owned(),
-                    held.entry.id.0.to_string(),
-                    held.level.clone(),
-                    held.holder(),
-                    pid_text(held.entry.client.pid),
-                    ago(held.entry.since.raw()),
-                    ago(held.entry.fed.raw()),
-                ]
-            })
-            .collect(),
-    );
-    Ok(())
-}
-
-async fn end_hold(device: &str, id: u32, yes: bool) -> Result<()> {
-    let key = device_key(device).await?;
-    let hub = need_hub().await?;
-    let held = hub_holds::end_hold(&hub, &ClientConfig::new, &key, id, &mut |question| {
-        confirmed(yes, question, terminal())
-    })
-    .await?;
-    eprintln!(
-        "{} ended the hold of {} on {}",
-        style("ww hub").bold(),
-        held.holder(),
-        held.level
-    );
-    Ok(())
-}
-
-/// The ids of the open holds, each with its device, level and holder; none when no hub answers.
-fn hold_candidates() -> Vec<CompletionCandidate> {
-    candidates(|hub| async move {
-        let held = hub_holds::holds(&hub, &ClientConfig::new, None).await?;
-        let lines = held.iter().map(|held| {
-            let (key, level, who) = (escape(&held.key), &held.level, held.holder());
-            (held.entry.id.0, format!("{key} {level}, held by {who}"))
-        });
-        Ok(lines.collect())
-    })
-}
-
 /// The ids of the armed levels, each with its device, level and program; none when no hub answers.
 fn armed_candidates() -> Vec<CompletionCandidate> {
     candidates(|hub| async move {
-        let armed = hub_holds::armed(&hub, &ClientConfig::new, None).await?;
+        let armed = hub_armed::armed(&hub, &ClientConfig::new, None).await?;
         let lines = armed.iter().map(|armed| {
             let (key, level, who) = (escape(&armed.key), &armed.level, armed.program());
             (armed.entry.id.0, format!("{key} {level}, armed by {who}"))
@@ -670,11 +588,9 @@ async fn replace(force: bool) -> Result<()> {
         return Ok(());
     }
     if !force {
-        let found = hub_holds::in_charge(&hub, &ClientConfig::new)
+        let found = hub_armed::in_charge(&hub, &ClientConfig::new)
             .await
-            .context(
-                "the hub can't say which levels are armed or held: --force replaces it anyway",
-            )?;
+            .context("the hub can't say which levels are armed: --force replaces it anyway")?;
         if !found.is_empty() {
             bail!(
                 "a handover takes these programs' links for a moment, --force replaces the hub anyway:\n  {}",

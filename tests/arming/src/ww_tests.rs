@@ -16,14 +16,13 @@ use wire_weaver::shrink_wrap::{
     SerializeShrinkWrapOwned, UNib32,
 };
 use wire_weaver::ww_version::{ApiHash, ApiHashPair};
-use wire_weaver_cli::cmd::arm::take;
-use wire_weaver_cli::cmd::guard::{Guard, guard_while};
+use wire_weaver_cli::cmd::arm::{arm_while, take};
 use wire_weaver_cli::cmd::lifecycle::{TestReport, show, test_level, text};
 use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, compressed, signature,
 };
 use wire_weaver_client::{ClientConfig, DynClient, DynResource};
-use ww_arming::calls;
+use ww_arming::{End, calls};
 use ww_client_server::{Event, EventKind, PathKind, Request, RequestKind};
 use ww_device::arming::Arms;
 
@@ -175,15 +174,22 @@ async fn start_with(path: &str, bridge: Bridge, api: DeviceApi) -> (TestDevice, 
 
 /// The API of the machine with `change` made to the item `name` of the trait `of`.
 fn api_with(of: &str, name: &str, change: impl FnOnce(&mut ApiItemOwned)) -> DeviceApi {
+    api_changed(|bundle| {
+        let level = bundle.traits.iter_mut().find_map(|of_api| match of_api {
+            ApiLevelLocationOwned::InLine { level, .. } if level.trait_name == of => Some(level),
+            _ => None,
+        });
+        let items = &mut level.expect("the trait").items;
+        let item = items.iter_mut().find(|item| item.ident == name);
+        change(item.expect("the item"));
+    })
+}
+
+/// The API of the machine with `change` made to it.
+fn api_changed(change: impl FnOnce(&mut ApiBundleOwned)) -> DeviceApi {
     let bytes = compressed::bundle_bytes(&async_impl::WW_SELF_BYTES).expect("the API");
     let mut bundle = ApiBundleOwned::from_ww_bytes_owned(&bytes).expect("the API");
-    let level = bundle.traits.iter_mut().find_map(|of_api| match of_api {
-        ApiLevelLocationOwned::InLine { level, .. } if level.trait_name == of => Some(level),
-        _ => None,
-    });
-    let items = &mut level.expect("the trait").items;
-    let item = items.iter_mut().find(|item| item.ident == name);
-    change(item.expect("the item"));
+    change(&mut bundle);
     let bytes: &'static [u8] = bundle.to_ww_bytes_owned().expect("serializes").leak();
     let hash: &'static [u8] = signature::api_hash(bytes).to_vec().leak();
     DeviceApi {
@@ -353,7 +359,7 @@ async fn show_lists_every_level() {
         let armed = take(&level, &cmd, "conveyor", None).await.expect("arm");
         let shown = text(&show(&client, Some("motor")).await.expect("show")).join("\n");
         assert!(shown.contains("armed by conveyor"), "{shown}");
-        armed.end(true).await.expect("disarm");
+        armed.disarm(End::Closed).send().await.expect("disarm");
         let shown = text(&show(&client, Some("motor")).await.expect("show")).join("\n");
         assert!(shown.contains("last: closed"), "{shown}");
         assert!(shown.contains("armed by conveyor,"), "{shown}");
@@ -390,6 +396,54 @@ async fn a_device_that_does_not_show_its_state_says_so() {
     .await;
 }
 
+/// The firmware may leave the trait out of a level, as one with `holds = false` does everywhere: the tools say what its
+/// levels do then, and drive nothing.
+#[tokio::test(start_paused = true)]
+async fn a_device_that_takes_no_arming_says_so() {
+    local(async {
+        let api = api_changed(|bundle| {
+            for (name, of) in [("motor", "Motor"), ("fan", "Fan")] {
+                let level = bundle.traits.iter().find_map(|of_api| match of_api {
+                    ApiLevelLocationOwned::InLine { level, .. } if level.trait_name == of => {
+                        Some(level)
+                    }
+                    _ => None,
+                });
+                let mut items = level.expect("the trait").items.iter();
+                let arming = items
+                    .find(|item| item.ident == "arming")
+                    .expect("arming")
+                    .id;
+                let mut items = bundle.root.items.iter_mut();
+                let mount = items.find(|item| item.ident == name).expect("the level");
+                let ApiItemKindOwned::Trait { omitted, .. } = &mut mount.kind else {
+                    panic!("{name} is not a trait");
+                };
+                *omitted = Some(vec![arming]);
+            }
+        });
+        let (_device, client) = start_with("arming/ww-without", Bridge::Good, api).await;
+        for path in ["motor", "fan"] {
+            let (level, cmd) = level(&client, path).await;
+            let refused = take(&level, &cmd, "program", None).await;
+            let error = refused.expect_err("armed without the trait").to_string();
+            assert!(error.contains("can't be armed"), "{path}: {error}");
+        }
+        let shown = text(&show(&client, None).await.expect("show")).join("\n");
+        for expected in [
+            "can't be armed on this device: it refuses what needs a program",
+            "can't be armed on this device: it does nothing by itself",
+        ] {
+            assert!(shown.contains(expected), "{expected}: {shown}");
+        }
+        let mut confirm = |_: &str| -> anyhow::Result<bool> { panic!("nothing is driven") };
+        let tested = test_level(&client, "motor", &[], &mut confirm, &mut |_| {}).await;
+        let error = tested.expect_err("nothing to test").to_string();
+        assert!(error.contains("there is no protection to test"), "{error}");
+    })
+    .await;
+}
+
 /// The level at `path`, and the link to it.
 async fn level(client: &DynClient, path: &str) -> (DynResource, wire_weaver_client::Commander) {
     let bundle = client.device_introspect().expect("introspection");
@@ -412,7 +466,6 @@ fn is_ping_of_the_motor(bytes: &[u8]) -> bool {
 async fn arming_ends_with(client: &DynClient, code: i32) -> &'static str {
     let (level, cmd) = level(client, "motor").await;
     let armed = take(&level, &cmd, "program", None).await.expect("arm");
-    assert!(matches!(armed, Guard::Armed(_)), "{armed:?}");
     // pings a whole time apart from the arming would now be late, not at the same instant
     sleep(Duration::from_millis(1)).await;
     let program = async {
@@ -420,7 +473,7 @@ async fn arming_ends_with(client: &DynClient, code: i32) -> &'static str {
         Ok(code)
     };
     let mut notes = vec![];
-    let exit = guard_while(armed, program, &mut |line| notes.push(line.to_owned()))
+    let exit = arm_while(armed, program, &mut |line| notes.push(line.to_owned()))
         .await
         .expect("the program ran");
     assert_eq!(exit, code);
@@ -477,7 +530,7 @@ async fn a_lost_level_is_told_once_and_the_program_runs_on() {
             Ok(0)
         };
         let mut notes = vec![];
-        let exit = guard_while(armed, program, &mut |line| notes.push(line.to_owned())).await;
+        let exit = arm_while(armed, program, &mut |line| notes.push(line.to_owned())).await;
         assert_eq!(exit.expect("the program ran"), 0);
         let [note] = &notes[..] else {
             panic!("{notes:?} instead of one note");

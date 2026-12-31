@@ -537,7 +537,7 @@ async fn a_claim_stops_the_arm_of_another_program() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ww_hub_disarms_only_after_a_yes() {
-    use wire_weaver_cli::cmd::hub_holds::{armed, disarm};
+    use wire_weaver_cli::cmd::hub_armed::{armed, disarm};
     let mut bench = Bench::start("ww-disarm");
     let program = bench.program("bench").await;
     let hub = hub(bench.socket()).await;
@@ -571,7 +571,7 @@ async fn ww_hub_disarms_only_after_a_yes() {
 /// What `ww hub replace` refuses over, naming who has the level.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ww_names_who_a_replaced_hub_would_disturb() {
-    use wire_weaver_cli::cmd::hub_holds::in_charge;
+    use wire_weaver_cli::cmd::hub_armed::in_charge;
     let mut bench = Bench::start("ww-replace");
     let program = bench.program("bench").await;
     let hub = hub(bench.socket()).await;
@@ -604,11 +604,15 @@ async fn the_program_under_ww_arm_writes_a_claimed_level() {
         .walk_mounted(ww.cmd(), "motor")
         .await
         .expect("motor");
-    let guard = wire_weaver_cli::cmd::arm::take(&walked.resource, ww.cmd(), "program", None);
-    let guard = guard.await.expect("arm it");
+    let armed = wire_weaver_cli::cmd::arm::take(&walked.resource, ww.cmd(), "program", None);
+    let armed = armed.await.expect("arm it");
     let written = program.motor().write_enabled(true).write().await;
     written.expect("no claim is in the way");
-    guard.end(true).await.expect("disarmed");
+    armed
+        .disarm(ww_arming::End::Closed)
+        .send()
+        .await
+        .expect("disarmed");
     assert_eq!(bench.call().await, "arm");
     assert_eq!(bench.call_but_pings().await, "write");
     assert_eq!(bench.call_but_pings().await, "disarm Closed");

@@ -240,6 +240,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`python_native`](tests/python_native) | runtime | An extension module of its own over a generated client, holding the classes of wire_weaver_py (TOOL-48), built by maturin. |
 | [`quantities`](tests/quantities) | runtime | ww_si quantities through the dynamic client (CLT-31): values read and shown with their units |
 | [`quantities_api`](tests/quantities_api) | runtime | API exercising ww_si quantities as dynamic clients see them (CLT-31): named units, Series, Fixed, AnyQuantity |
+| [`reconnect_design_api`](tests/reconnect_design_api) | runtime | Two designs on w0 of one device API whose methods swapped their ids (CLT-81): a device comes back with the other one |
 | [`reconnect_revision`](tests/reconnect_revision) | runtime | Reconnects onto another revision of the device's API end to end (CLT-81): keep-trying, reconnect() and reconnect_as() |
 | [`reconnect_revision_added_api`](tests/reconnect_revision_added_api) | runtime | Revision w1.1 of reconnect_revision_api that adds a method (CLT-81): a device of it is compatible with clients of w1.0 |
 | [`reconnect_revision_api`](tests/reconnect_revision_api) | runtime | API of the reconnect-onto-a-new-revision tests (CLT-81): an observed property, two counted streams and a method |

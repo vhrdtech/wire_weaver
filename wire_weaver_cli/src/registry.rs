@@ -523,19 +523,30 @@ pub(crate) async fn run() -> Result<()> {
     Ok(())
 }
 
+/// Logs what `max_level` allows. `RUST_LOG`, when set, replaces that with its own filter (`info`,
+/// `wire_weaver_client=debug,warn`).
 fn init_logging(max_level: LevelFilter) {
+    use tracing_subscriber::filter::Targets;
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
     // probe-rs says what it does with the probe (`Halting core 0...`) at INFO, `--rtt` shows its warnings only
     let probe_rs_level = max_level.min(LevelFilter::WARN);
+    let default = Targets::new()
+        .with_default(max_level)
+        .with_target("probe_rs", probe_rs_level);
+    let asked = std::env::var("RUST_LOG").ok().filter(|v| !v.is_empty());
+    let (filter, refused) = match asked.map(|v| v.parse::<Targets>()) {
+        Some(Ok(filter)) => (filter, None),
+        Some(Err(e)) => (default, Some(e)),
+        None => (default, None),
+    };
     tracing_subscriber::registry()
         .with(tracing_subscriber::fmt::layer())
-        .with(
-            tracing_subscriber::filter::Targets::new()
-                .with_default(max_level)
-                .with_target("probe_rs", probe_rs_level),
-        )
+        .with(filter)
         .init();
+    if let Some(e) = refused {
+        tracing::warn!("RUST_LOG is ignored: {e}");
+    }
 }
 
 /// The device selection as a command run with no flags would see it (environment variables and `ww.toml`): for a

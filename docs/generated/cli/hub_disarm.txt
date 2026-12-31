@@ -16,6 +16,9 @@ Options:
   -y, --yes
           Don't ask before disarming it
 
+  -v, --verbose
+          Also show the log of the connection to the hub and its devices
+
   -h, --help
           Print help (see a summary with '-h')
 

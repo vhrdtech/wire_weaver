@@ -10,6 +10,7 @@ pub mod dynamic;
 pub mod hold;
 pub(crate) mod inner_views;
 pub mod introspect;
+pub(crate) mod kept;
 pub mod keyed;
 pub mod mount;
 pub(crate) mod mount_tags;

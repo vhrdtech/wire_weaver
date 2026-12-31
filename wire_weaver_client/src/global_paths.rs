@@ -17,6 +17,7 @@
 //! lookup can't do. One [GlobalPaths] per connection; a reconnect onto another revision of the device's API (CLT-81)
 //! forgets the API and the paths found in it.
 
+use crate::api_gate::ApiGate;
 use crate::blocking::off_runtime;
 use crate::client::introspect::ApiOf;
 use crate::config::IntrospectBundle;
@@ -47,6 +48,8 @@ pub struct GlobalPaths {
     known: Mutex<Arc<Known>>,
     /// How to fetch the introspection data and send requests again, set once connected.
     link: Mutex<Option<Link>>,
+    /// Which of the device's APIs the connection's requests are for (CLT-81).
+    gate: Arc<ApiGate>,
     /// The connection's resolver: the wanted crate's wire version, what the device left out of its API.
     resolver: &'static Resolver,
 }
@@ -91,8 +94,14 @@ impl GlobalPaths {
         Arc::new(Self {
             known: Mutex::default(),
             link: Mutex::new(None),
+            gate: ApiGate::new(resolver),
             resolver,
         })
+    }
+
+    /// Which of the device's APIs the connection's requests are for.
+    pub(crate) fn gate(&self) -> &Arc<ApiGate> {
+        &self.gate
     }
 
     /// Connected: how to reach the device, and its API if the connection already has it (`Some(None)`: the device

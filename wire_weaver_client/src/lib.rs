@@ -32,6 +32,7 @@ mod locked;
 /// The evolution checker, now its own crate (EVO-11): `wire_weaver_evolution`.
 pub use wire_weaver_evolution as evolution;
 pub use ww_si;
+mod api_gate;
 pub mod expr;
 pub mod facade;
 pub mod follow;

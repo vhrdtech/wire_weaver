@@ -11,6 +11,8 @@
 ### Fixes
 
 - Connections made in the hub's own process go through that hub, so its CAN adapters are shared (CBUS-22).
+- After a reconnect to a changed API, requests wait until it is learned, and those that no longer fit fail (CLT-81).
+- A stream or credit sink whose reopen loses the link waits for the next reconnect instead of ending (CLT-23).
 - A link that closes while a mount view learns its API or resumes streams logs no warning any more (SRV-129).
 - A mount view whose link went during the download learns the API's introspection data after the reconnect (SRV-129).
 - A client whose property is `+observe` uses an older device where it is not: reads and writes work (EVO-118).

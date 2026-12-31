@@ -5,5 +5,6 @@ Usage: ww hub serve [OPTIONS]
 
 Options:
       --idle-exit <IDLE_EXIT>  Exit after this many seconds without connections (default 300, or WW_HUB_IDLE_EXIT)
+  -v, --verbose                Also show the log of the connection to the hub and its devices
   -h, --help                   Print help
   -V, --version                Print version

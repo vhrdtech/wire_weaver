@@ -1625,8 +1625,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`discovery`). Missing: `ww discover`, and a discovered name where `ww` commands take a URL.
 - ✅ **CLT-81 Reconnect onto another API revision** · `v0.5` — A reconnect to a device with another API hash on the
   same wire line learns the device again as a first connect does, and every clone of the `Commander` sees the new
-  device; `const` values and keyed-array keys are forgotten. Kept streams, sinks and observers resume only where
-  their resource is still compatible; another wire line is CLT-63's, and the clock steering (CLT-46) keeps what
+  device; `const` values and keyed-array keys are forgotten. Until then no request goes out: it
+  waits, is checked against the new API and fails where its resource doesn't hold; so does one built before the
+  reconnect. Kept streams, sinks and observers resume only where their resource is still compatible; another wire line is CLT-63's, and the clock steering (CLT-46) keeps what
   the first connect decided. See `docs/transport/keep_trying.md`; tested in `tests/reconnect_revision`.
 - ✅ **CLT-104 Connect reads snapshots off the runtime's threads** · `v0.5.x` — `connect()`, a reconnect and a mount
   view check the config, load the client's API, the device's cached introspection data and learned records, and put
@@ -1702,7 +1703,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **CLT-75 Keep-trying connections** · `v0.5` — `PreparedConnection::connect_keep_trying()` returns the client at
   once and connects in the background, again whenever the link goes, racing the config's addresses (CLT-80) with
   backoff and a give-up time (`ClientConfig::keep_trying`). Calls fail with `Disconnected` while there is no link;
-  streams, observed levels and sinks resume after each reconnect. `ConnectionEvent` and
+  streams, observed levels and sinks resume after each reconnect, and wait for the next one when the link goes
+  before that is done. `ConnectionEvent` and
   `Commander::connection_state()` tell the app, and `retry_now()` hurries, restarts (cancel-safe) or pings an
   attempt. A WebSocket address that doesn't answer within the link setup timeout fails instead of holding the
   attempt for the OS's TCP connect timeout. See `docs/transport/keep_trying.md`; tested in `tests/keep_trying` on the

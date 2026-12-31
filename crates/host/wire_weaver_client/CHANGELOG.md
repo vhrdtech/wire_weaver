@@ -2,6 +2,7 @@
 
 ### Features
 
+- Feature `byte_stream` builds for `wasm32-unknown-unknown`: `ClientConfig::stream` connects a browser page (CLT-56).
 - `hub::serving` marks this process as the user's hub, for programs that serve one without `ww_hub` (CBUS-22).
 - `Observer::refusals` and `DynObserver::refusals` give the properties the device refused to observe, by name (EVO-118).
 - `observe::LevelConfig` has `names`, empty by default (EVO-118).

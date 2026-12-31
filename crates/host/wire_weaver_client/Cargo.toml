@@ -45,15 +45,14 @@ gs_usb = ["can", "dep:nusb"]
 rtt = ["dep:probe-rs", "dep:nusb"]
 # device running in the same process (simulators, tests)
 in_process = ["dep:ww_device", "ww_device/udp"]
-# TCP, a spawned command's stdio and streams the program opens (StreamOpener): byte-stream servers (TR-19)
+# TCP, a spawned command's stdio and streams the program opens (StreamOpener): byte-stream servers (TR-19); on
+# wasm32 only the streams the program opens (CLT-56)
 byte_stream = [
     "dep:ww_byte_stream",
     "dep:futures-util",
-    "dep:tokio-util",
+    "ww_byte_stream/connect",
     "futures-util/io",
     "tokio/io-util",
-    "tokio/net",
-    "tokio/process",
 ]
 # a device on a serial line, a COM port or a stream the program opens (TR-7): COBS packets with a CRC-32
 uart = ["byte_stream", "dep:serialport", "exact_units/time"]
@@ -148,6 +147,7 @@ ww_version = { workspace = true, features = ["std"] }
 [dev-dependencies]
 proptest.workspace = true
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "test-util"] }
+tokio-util.workspace = true
 tracing-subscriber.workspace = true
 trybuild.workspace = true
 wire_weaver_core = { workspace = true }

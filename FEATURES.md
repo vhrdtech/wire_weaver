@@ -1274,7 +1274,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   preamble (`local_socket` tests); on a J-Link with an STM32G0, TR-13 broke RTT connects, not
   the old 250 ms budget. See `docs/transport/keep_trying.md`, `crates/host/wire_weaver_client/src/event_loop/transport.rs`.
 - 🚧 **CLT-56 Client in a browser page** — `wire_weaver_client` on `wasm32-unknown-unknown` over the page's own WebSocket.
-  - Built with `--no-default-features --features ws,clock_sync`. Time, sleeps and tasks come from `rt`: tokio's on a
+  - Built with `--no-default-features --features ws,clock_sync`; with `byte_stream`, also over a stream the page opens
+    (`ClientConfig::stream`), such as an iroh one. Time, sleeps and tasks come from `rt`: tokio's on a
     PC, `performance.now()`, `setTimeout` and the page's event loop in a browser.
   - A page has no blocking calls, no discovery, no hub and no lock files; `connect_blocking()` answers an error.
   - A page's timers fire about once a second in a hidden tab: sleeps end late there, never early.

@@ -6,9 +6,12 @@
 //!   payload |`, `len` counting the kind byte and the payload. Link setup, versions, pings and timeouts are
 //!   `ww_link`'s, the same as over WebSocket.
 //! - [medium] (feature `device`): one connection as a `ww_device` medium, for a server's `DeviceLink`.
+//! - `connect` (feature `connect`, not on `wasm32`): TCP and the pipes of a started command, for a client.
 //! - [ws] (feature `ws`): WebSocket framing instead: an HTTP upgrade whose path names the API, then one binary
 //!   message per `ww_link` message; with `device` its medium too.
 
+#[cfg(all(feature = "connect", not(target_arch = "wasm32")))]
+pub mod connect;
 mod framing;
 #[cfg(feature = "device")]
 pub mod medium;

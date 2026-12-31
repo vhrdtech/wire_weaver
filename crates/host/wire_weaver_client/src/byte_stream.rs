@@ -17,7 +17,6 @@ use std::time::Duration;
 use anyhow::bail;
 use futures_util::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
-use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 use tracing::debug;
 use ww_byte_stream::{Answer, MessageReader, MessageWriter, Preamble, Status, Target, Version};
 
@@ -155,14 +154,15 @@ impl Reach {
                 io::ErrorKind::Unsupported,
                 "wire_weaver_client is built without the `local_socket` feature",
             )),
-            Reach::Tcp(addr) => {
-                let stream = tokio::net::TcpStream::connect(addr).await?;
-                // messages are small and flushed on purpose: Nagle would only delay them
-                stream.set_nodelay(true)?;
-                let (r, w) = stream.into_split();
-                Ok((Box::new(r.compat()), Box::new(w.compat_write())))
-            }
-            Reach::Command { program, args } => spawn(program, args),
+            #[cfg(not(target_arch = "wasm32"))]
+            Reach::Tcp(addr) => ww_byte_stream::connect::tcp(addr).await,
+            #[cfg(not(target_arch = "wasm32"))]
+            Reach::Command { program, args } => ww_byte_stream::connect::spawn(program, args),
+            #[cfg(target_arch = "wasm32")]
+            Reach::Tcp(_) | Reach::Command { .. } => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "a browser page has no TCP and starts no commands: open the stream with a StreamOpener",
+            )),
             Reach::Opener(opener) => Ok(boxed((opener.open)().await?)),
         }
     }
@@ -172,55 +172,6 @@ impl Reach {
 fn boxed(stream: impl ByteStream) -> (BoxRead, BoxWrite) {
     let (r, w) = stream.split();
     (Box::new(r), Box::new(w))
-}
-
-/// Starts `program` with `args`, its stdin and stdout the stream; its stderr is this program's. The command is
-/// killed once the write half is dropped.
-fn spawn(program: &str, args: &[String]) -> io::Result<(BoxRead, BoxWrite)> {
-    let mut child = tokio::process::Command::new(program)
-        .args(args)
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()?;
-    let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
-        return Err(io::Error::other("the command's pipes were not made"));
-    };
-    let stdin = ChildStdin {
-        stdin: stdin.compat_write(),
-        _child: child,
-    };
-    Ok((Box::new(stdout.compat()), Box::new(stdin)))
-}
-
-/// A command's stdin, which holds the command: it ends with the connection.
-struct ChildStdin {
-    stdin: tokio_util::compat::Compat<tokio::process::ChildStdin>,
-    _child: tokio::process::Child,
-}
-
-impl AsyncWrite for ChildStdin {
-    fn poll_write(
-        mut self: Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-        buf: &[u8],
-    ) -> std::task::Poll<io::Result<usize>> {
-        Pin::new(&mut self.stdin).poll_write(cx, buf)
-    }
-
-    fn poll_flush(
-        mut self: Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<io::Result<()>> {
-        Pin::new(&mut self.stdin).poll_flush(cx)
-    }
-
-    fn poll_close(
-        mut self: Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<io::Result<()>> {
-        Pin::new(&mut self.stdin).poll_close(cx)
-    }
 }
 
 /// Where to connect and what to ask for there.
@@ -316,7 +267,7 @@ async fn open_with(
     let (mut rx, mut tx) = reach.connect().await.map_err(|e| io(&e))?;
     tx.write_all(&preamble.encode()).await.map_err(|e| io(&e))?;
     tx.flush().await.map_err(|e| io(&e))?;
-    let answer = tokio::time::timeout(answer_timeout, Answer::read(&mut rx))
+    let answer = crate::rt::timeout(answer_timeout, Answer::read(&mut rx))
         .await
         .map_err(|_| {
             io(&format!(
@@ -391,7 +342,7 @@ pub(crate) fn started(
     let Some(cmd_rx) = cmd_rx.take() else {
         bail!("Internal error: cmd_rx is None");
     };
-    tokio::spawn(worker(cmd_rx, link_setup_timeout, local_answer_timeout));
+    crate::rt::spawn(worker(cmd_rx, link_setup_timeout, local_answer_timeout));
     let info = crate::DeviceInfo {
         location,
         manufacturer: String::new(),

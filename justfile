@@ -370,6 +370,7 @@ check-mcu:
 check-wasm:
     # Checking the client for a browser page
     CARGO_BUILD_WARNINGS=deny cargo check -q --locked -p wire_weaver_client --lib --no-default-features --features ws,clock_sync --target wasm32-unknown-unknown
+    CARGO_BUILD_WARNINGS=deny cargo check -q --locked -p wire_weaver_client --lib --no-default-features --features byte_stream --target wasm32-unknown-unknown
     # Checking ww_wasm
     cd crates/device/ww_wasm && CARGO_BUILD_WARNINGS=deny cargo clippy -q --all-targets --features guest,wasefire,wasmi -- -D warnings
     cd crates/device/ww_wasm && CARGO_BUILD_WARNINGS=deny cargo clippy -q --lib --features wasefire,wasmi,defmt --target thumbv7em-none-eabihf -- -D warnings

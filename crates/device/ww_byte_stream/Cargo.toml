@@ -11,6 +11,8 @@ homepage.workspace = true
 
 [features]
 default = []
+# TCP and a started command's pipes as streams, for clients; nothing on wasm32, which has neither
+connect = ["dep:tokio", "dep:tokio-util"]
 # One connection as a ww_device medium (MessageTx, MessageRx), for servers
 device = ["dep:ww_device"]
 # WebSocket framing: the HTTP upgrade and binary messages (ws::Upgrade, WsReader, WsWriter; ws::medium with `device`)
@@ -23,6 +25,11 @@ futures-util = { workspace = true, features = ["io", "std"] }
 httparse = { workspace = true, optional = true }
 wire_weaver = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, optional = true }
+
+# only here: tokio's sockets do not build for a browser page
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { workspace = true, features = ["net", "process"], optional = true }
+tokio-util = { workspace = true, optional = true }
 
 [dev-dependencies]
 futures-util = { workspace = true, features = ["io", "std", "async-await-macro"] }

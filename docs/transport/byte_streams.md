@@ -41,6 +41,8 @@ let over_ssh = MyClient::config(|c| c.command("ssh", ["nas", "my-service", "--st
 - `StreamOpener::new(shown, open)` takes a closure that opens a new [[byte stream]] for every connection; `shown`
   names it in errors and in the device info. Wrap tokio's byte streams with `tokio_util::compat`. Two configs are
   equal when they hold the same opener.
+- In a browser page (`wasm32-unknown-unknown`) only `stream` works, with `default-features = false, features =
+  ["byte_stream"]`; `tcp` and `command` answer an error there.
 - The client opens the connection when it connects, so a refusal is an error at once, not a timeout. The error is
   `Error::HubRefused` with the server's status, such as `UnknownService` for a service the server doesn't have.
 

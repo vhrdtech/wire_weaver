@@ -1449,16 +1449,16 @@ impl<U: LevelUpdate, T> Observer<U, T> {
         let entries = cfg.to_entries();
         check_samples_taken(self.image_facts, &entries)?;
         self.mount().check()?;
+        if self.queue.lock().ended {
+            return Err(Error::User(format!(
+                "observing level {:?} ended, the device observes none of its properties; observe it again",
+                self.level.path
+            )));
+        }
         let mut state = self.level.lock();
         if state.ended {
             return Err(Error::User(format!(
                 "level {:?} ended on the device (its element was removed), observe it again",
-                self.level.path
-            )));
-        }
-        if self.queue.lock().ended {
-            return Err(Error::User(format!(
-                "observing level {:?} ended, the device observes none of its properties; observe it again",
                 self.level.path
             )));
         }

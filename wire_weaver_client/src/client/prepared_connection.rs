@@ -706,6 +706,8 @@ enum Ctl {
     /// The clock steering a keep-trying connection starts on its first connect
     #[cfg(feature = "clock_sync")]
     Clock(Box<PendingClock>),
+    /// [Keeper::supervised] is set
+    Supervised,
     /// [Commander::retry_now]: hurry, by where the connection is
     RetryNow(oneshot::Sender<RetryNow>),
 }
@@ -818,6 +820,7 @@ impl Reconnect {
             via_hub: via_hub.clone(),
             key,
             gap,
+            gone_unsupervised: None,
             #[cfg(feature = "clock_sync")]
             clock: None,
         };
@@ -841,10 +844,13 @@ impl Reconnect {
 
     /// From now on, a link that goes is connected again by the keeper, which resumes `commander`'s streams: a link
     /// through the hub (CLT-40, [ClientConfig::hub_reconnect]), any link of a keep-trying connection (CLT-75). Set in
-    /// place, not sent: a link that goes before the keeper's task ran once is reconnected too.
+    /// place, not only sent: a link that goes before the keeper's task ran once is reconnected too. Sent as well, for
+    /// a keeper that saw the link go while the device was learned ([Keeper::gone_unsupervised]).
     fn supervise(&self, commander: &Commander) {
         commander.supervise_kept();
         _ = self.supervised.set(commander.downgrade());
+        // after the Commander is set: a keeper that didn't find it hears of it here
+        _ = self.ctl.send(Ctl::Supervised);
     }
 
     /// A link that goes is connected again by itself (the keeper has a Commander to resume, and a give-up time).
@@ -939,6 +945,9 @@ struct Keeper {
     /// [Reconnect::device_key]
     key: watch::Sender<Option<String>>,
     gap: Option<Gap>,
+    /// Why the link went before [Self::supervised] was set, while the first connect still learned the device: the
+    /// reconnect starts with [Ctl::Supervised]
+    gone_unsupervised: Option<GapReason>,
     /// Started on a keep-trying connection's first connect
     #[cfg(feature = "clock_sync")]
     clock: Option<Box<PendingClock>>,
@@ -1045,7 +1054,6 @@ impl Keeper {
                         _ = reply.send(RetryNow::NotTrying);
                         Keeping::Taken
                     }
-                    #[cfg(feature = "clock_sync")]
                     Some(c) => {
                         self.setting(c);
                         Keeping::Taken
@@ -1075,6 +1083,11 @@ impl Keeper {
         match c {
             #[cfg(feature = "clock_sync")]
             Ctl::Clock(clock) => self.clock = Some(clock),
+            Ctl::Supervised => {
+                if let Some(reason) = self.gone_unsupervised.take() {
+                    self.link_went(reason);
+                }
+            }
             _ => {}
         }
     }
@@ -1133,15 +1146,26 @@ impl Keeper {
             }
             return;
         }
+        self.link_went(reason);
+    }
+
+    /// The link that was up went: the gap starts when this connection reconnects by itself, else it is over.
+    fn link_went(&mut self, reason: GapReason) {
+        let was_up = matches!(*self.state.borrow(), ConnectionState::Connected { .. });
         let via_hub = *self.via_hub.borrow();
         // a direct link handed to the hub (CLT-43) goes on through it
         let reconnecting =
             (via_hub || reason == GapReason::HandedToHub || self.config.keeps_trying)
-                && self.supervised.get().is_some()
+                && self.give_up_after().is_some()
                 && !matches!(
                     reason,
                     GapReason::Disconnect(wire_weaver::DisconnectReason::IncompatibleVersion)
                 );
+        if reconnecting && self.supervised.get().is_none() {
+            debug!("link went: {reason}, while the device is learned");
+            self.gone_unsupervised = Some(reason);
+            return;
+        }
         info!(
             "link {}went: {reason}{}",
             if via_hub { "through the ww hub " } else { "" },
@@ -1178,6 +1202,7 @@ impl Keeper {
             Command::DisconnectKeepStreams { .. } => false,
             _ => return,
         };
+        self.gone_unsupervised = None;
         if self.gap.take().is_some() {
             debug!("disconnect asked for while reconnecting: stopped");
             self.state.send_replace(ConnectionState::Disconnected);
@@ -1597,7 +1622,7 @@ fn other_line(before: &DeviceApiInfo, now: &DeviceApiInfo) -> bool {
 }
 
 /// What a reconnect learns of the device `info` describes, checked as a first connect's (CLT-81): nothing on the same
-/// API; on another revision of it, its API again (introspection data unless the client has it, the global trait
+/// API, unless the download of its introspection data failed before (the link went), which is asked for again; on another revision of it, its API again (introspection data unless the client has it, the global trait
 /// paths, the API match), for every clone of `commander`, and kept streams, sinks and observers whose resource doesn't
 /// hold on it end. Refuses another wire line ([crate::Error::ReconnectedOnAnotherLine], CLT-63) and a device whose
 /// introspection data names another wire version than its hello ([crate::Error::HelloWireMismatch]).
@@ -1607,6 +1632,13 @@ pub(crate) async fn learn_again(
 ) -> Result<(), crate::Error> {
     let before = commander.facts();
     if info.user_api_hash.no_docs == before.connected_device.user_api_hash.no_docs {
+        let unknown = before.device_introspect.is_none()
+            && !before.no_introspection
+            && !commander.traits_only;
+        if unknown {
+            let facts = learn_facts(commander, info, LinkGone::Fails).await?;
+            commander.publish_learned(facts).await?;
+        }
         return Ok(());
     }
     if other_line(&before.connected_device, &info) {
@@ -2365,6 +2397,40 @@ mod tests {
             result: Ok(exit),
         };
         assert!(residual_tx.send(gone).is_ok(), "the keeper waits for it");
+        match events.recv().await.expect("an event") {
+            ConnectionEvent::Disconnected { reconnecting, .. } => assert!(reconnecting),
+            other => panic!("expected Disconnected, got {other:?}"),
+        }
+    }
+
+    /// A link through the hub that goes while the first connect learns the device: the keeper sees it with no
+    /// Commander to resume yet, and reconnects once there is one.
+    #[tokio::test]
+    async fn link_gone_while_the_device_is_learned_is_reconnected() {
+        let (cmd_tx, cmd_rx) = mpsc::channel(8);
+        let (residual_tx, residual) = oneshot::channel();
+        let config = ClientConfig::new()
+            .hub_reconnect(Some(Duration::from_secs(1)))
+            .validate()
+            .expect("the config");
+        let via_hub = Arc::new(watch::channel(true).0);
+        let reconnect = Reconnect::new(config, residual, via_hub, "hub".into(), None);
+        let mut events = reconnect.events.subscribe();
+        let commander = Commander::new(cmd_tx);
+        let exit =
+            EventLoopExitReason::DisconnectFromDevice(wire_weaver::DisconnectReason::RequestByUser);
+        let gone = EventLoopResidual {
+            cmd_rx,
+            connected_tx: None,
+            result: Ok(exit),
+        };
+        assert!(residual_tx.send(gone).is_ok(), "the keeper waits for it");
+        // the keeper runs it, so it took the channel back from the loop that exited
+        let (ran_tx, ran) = oneshot::channel();
+        let run = Command::Run(Box::new(move || _ = ran_tx.send(())));
+        assert!(commander.cmd_tx().send(run).await.is_ok(), "a keeper");
+        ran.await.expect("the keeper answers");
+        reconnect.supervise(&commander);
         match events.recv().await.expect("an event") {
             ConnectionEvent::Disconnected { reconnecting, .. } => assert!(reconnecting),
             other => panic!("expected Disconnected, got {other:?}"),

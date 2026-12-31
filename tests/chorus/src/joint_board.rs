@@ -78,6 +78,10 @@ impl JointBoard {
     }
 
     #[cfg(feature = "chorus-lock")]
+    #[expect(
+        dead_code,
+        reason = "no item of this board is guarded, so its server never asks the lock"
+    )]
     fn node_lock(&self) -> &wire_weaver::lock::NodeLock {
         &LOCK
     }

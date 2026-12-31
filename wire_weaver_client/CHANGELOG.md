@@ -11,6 +11,7 @@
 ### Fixes
 
 - Connections made in the hub's own process go through that hub, so its CAN adapters are shared (CBUS-22).
+- While a CAN adapter restarts, the hub no longer opens it past itself, which could keep it from other programs (CBUS-22).
 - After a reconnect to a changed API, requests wait until it is learned, and those that no longer fit fail (CLT-81).
 - A stream or credit sink whose reopen loses the link waits for the next reconnect instead of ending (CLT-23).
 - `connect_keep_trying()` always starts to connect; on a multi-threaded runtime it could stay at `Connecting` for ever (CLT-75).

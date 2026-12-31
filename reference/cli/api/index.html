@@ -4360,8 +4360,6 @@
       
         
       
-        
-      
     
     
     
@@ -4934,33 +4932,6 @@
     
   
   When the host goes away
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../advanced/holds/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Holds, the older way
 
     
   </span>
@@ -12876,7 +12847,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
+  ww list, ww introspect, ww call, ww lifecycle and ww arm
 
     
   </span>
@@ -15938,8 +15909,8 @@ compiles as it is:</p>
 </span><span id="__span-8-77"><a id="__codelineno-8-77" name="__codelineno-8-77" href="#__codelineno-8-77"></a>          ww_codegen!, no batcher, outbox or `Series` encoder; `Samples` mode is refused with `ModeNotSupported`
 </span><span id="__span-8-78"><a id="__codelineno-8-78" name="__codelineno-8-78" href="#__codelineno-8-78"></a>
 </span><span id="__span-8-79"><a id="__codelineno-8-79" name="__codelineno-8-79" href="#__codelineno-8-79"></a>      --no-holds
-</span><span id="__span-8-80"><a id="__codelineno-8-80" name="__codelineno-8-80" href="#__codelineno-8-80"></a>          No level of this firmware can be held (SRV-118): `holds = false` in ww_codegen!, no table of holds. An
-</span><span id="__span-8-81"><a id="__codelineno-8-81" name="__codelineno-8-81" href="#__codelineno-8-81"></a>          optional hold then costs nothing, what acts at a level that requires one is refused
+</span><span id="__span-8-80"><a id="__codelineno-8-80" name="__codelineno-8-80" href="#__codelineno-8-80"></a>          No level of this firmware can be armed (SRV-122): `holds = false` in ww_codegen!, no table of armed levels.
+</span><span id="__span-8-81"><a id="__codelineno-8-81" name="__codelineno-8-81" href="#__codelineno-8-81"></a>          What acts at a level with `hold = required` is then refused, one with `hold = optional` costs nothing
 </span><span id="__span-8-82"><a id="__codelineno-8-82" name="__codelineno-8-82" href="#__codelineno-8-82"></a>
 </span><span id="__span-8-83"><a id="__codelineno-8-83" name="__codelineno-8-83" href="#__codelineno-8-83"></a>      --introspect &lt;INTROSPECT&gt;
 </span><span id="__span-8-84"><a id="__codelineno-8-84" name="__codelineno-8-84" href="#__codelineno-8-84"></a>          Introspection mode for ww_codegen!: `no_docs` or `with_docs`; absent: disabled
@@ -16410,7 +16381,7 @@ add <code>--accept-breaking</code>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798707512">wire_weaver 0.30.1 · e3afa3e · built 2026-12-31 08:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

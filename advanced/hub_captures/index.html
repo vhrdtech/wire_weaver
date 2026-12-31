@@ -4368,8 +4368,6 @@
       
         
       
-        
-      
     
     
     
@@ -4945,33 +4943,6 @@
     
   
   When the host goes away
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../holds/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Holds, the older way
 
     
   </span>
@@ -13011,7 +12982,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
+  ww list, ww introspect, ww call, ww lifecycle and ww arm
 
     
   </span>
@@ -15886,9 +15857,9 @@ Some calls still need care:</p>
 <li><code>save</code> writes as the hub's user at a path another process chose. The path must be absolute, without <code>.</code> or <code>..</code>, in
   an existing directory, and must name no existing file or symlink. The file is created with mode 0600, since a
   capture can hold secrets, and never overwrites anything.</li>
-<li>The token of a hold proves who holds a level. Recorded messages have it blanked, so two programs' holds look like
-  one program's in a replay. Raw frames are recorded as they were sent and contain the tokens: treat a capture
-  with frames as a secret while a hold in it is open.</li>
+<li>The id of an <a href="../arming/">arming</a> proves which program has a level. Recorded messages have it blanked, so two programs'
+  armings look like one program's in a replay. Raw frames are recorded as they were sent and contain the ids: treat a
+  capture with frames as a secret while a level in it is armed.</li>
 <li>What each caller may do is one allow-list in the hub, deny by default. <code>discard</code> and <code>set_ram_max</code> need a part in
   the capture, so one program never drops or shrinks another's capture. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> of kind <code>Hub</code> may only <code>start</code> and
   <code>stop</code>, and only a few captures.</li>
@@ -15998,7 +15969,7 @@ Some calls still need care:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798707512">wire_weaver 0.30.1 · e3afa3e · built 2026-12-31 08:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

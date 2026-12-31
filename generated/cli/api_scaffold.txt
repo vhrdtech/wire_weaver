@@ -77,8 +77,8 @@ Options:
           ww_codegen!, no batcher, outbox or `Series` encoder; `Samples` mode is refused with `ModeNotSupported`
 
       --no-holds
-          No level of this firmware can be held (SRV-118): `holds = false` in ww_codegen!, no table of holds. An
-          optional hold then costs nothing, what acts at a level that requires one is refused
+          No level of this firmware can be armed (SRV-122): `holds = false` in ww_codegen!, no table of armed levels.
+          What acts at a level with `hold = required` is then refused, one with `hold = optional` costs nothing
 
       --introspect <INTROSPECT>
           Introspection mode for ww_codegen!: `no_docs` or `with_docs`; absent: disabled

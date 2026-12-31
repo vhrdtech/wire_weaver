@@ -1,10 +1,10 @@
 Hand the running hub over to this `ww`'s newer one: programs connected through it lose their link for a moment and
-connect again. A level armed or held through the hub stays so while its time lasts
+connect again. A level armed through the hub stays so while its time lasts
 
 Usage: ww hub replace [OPTIONS]
 
 Options:
-      --force    Replace even while a program has a level armed or holds one through the hub
+      --force    Replace even while a program has a level armed through the hub
   -v, --verbose  Also show the log of the connection to the hub and its devices
   -h, --help     Print help
   -V, --version  Print version

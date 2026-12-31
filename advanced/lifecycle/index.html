@@ -19,7 +19,7 @@
         <link rel="prev" href="../arming/">
       
       
-        <link rel="next" href="../holds/">
+        <link rel="next" href="../../api/metadata/">
       
       
         
@@ -4370,8 +4370,6 @@
       
         
       
-        
-      
     
     
     
@@ -5112,33 +5110,6 @@
   
 </nav>
       
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../holds/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Holds, the older way
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -13061,7 +13032,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
+  ww list, ww introspect, ww call, ww lifecycle and ww arm
 
     
   </span>
@@ -15739,8 +15710,6 @@
       
         
       
-        
-      
     
     
     
@@ -15792,8 +15761,7 @@
 <h1 id="when-the-host-goes-away">When the host goes away<a class="headerlink" href="#when-the-host-goes-away" title="Permanent link">&para;</a></h1>
 <p>A program can be gone without switching anything off: it crashed, its PC went to sleep, or its cable was pulled. This
 page shows how the author of an API declares what is safe then, and what the device does on its own.</p>
-<p>How a program asks for this protection is the subject of <a href="../arming/">arming a level</a>. The older way, with requests of
-its own, is <a href="../holds/">holds</a>. Both use the declarations of this page.</p>
+<p>How a program asks for this protection is the subject of <a href="../arming/">arming a level</a>.</p>
 <h2 id="declaring-it-in-the-api">Declaring it in the API<a class="headerlink" href="#declaring-it-in-the-api" title="Permanent link">&para;</a></h2>
 <p>The author of the API declares two things: which level can be armed, and which values are safe. The bench supply lets a
 program arm each of its output channels:</p>
@@ -15898,8 +15866,6 @@ takes over its parent's protection:</p>
 <li>The parent never writes a value of such a level, so its outputs stay as they are.</li>
 <li><code>#[lifecycle(none = "indication only")]</code> takes a level out of its parent's protection, for example a status LED.</li>
 </ul>
-<p>With <a href="../holds/">holds</a> a level may declare something inside another one that does. The levels then act children first,
-and two programs can each hold one of them.</p>
 <h2 id="choosing-the-time">Choosing the time<a class="headerlink" href="#choosing-the-time" title="Permanent link">&para;</a></h2>
 <p>The device starts to act one time after the last ping. The output is off when the steps are done and the values are
 written. Start from what the output can do in that time, and then check that the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> can keep up.</p>
@@ -15939,23 +15905,23 @@ times the slowest round trip to the device and back.</p>
 <p>These values are advice from experience, not limits that the code checks. For a level that several media reach, use the
 time of the slowest one. A device grants no time below 10 ms. Through the hub the time stays the same, but a crash is
 noticed at once.</p>
-<p>A ping of a hold and its answer cost this much on classic <abbr title="Controller Area Network">CAN</abbr> and in a packet of USB:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="go">                                   sign  answer</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="go">message, bytes                       14       3</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="go">in a USB packet, bytes               16       4</span>
+<p>A ping and its answer cost this much on classic <abbr title="Controller Area Network">CAN</abbr> and in a packet of USB:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="go">                                   ping  answer</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="go">message, bytes                       13       3</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="go">in a USB packet, bytes               15       4</span>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="go">classic CAN, frames                   3       1</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="go">both on CAN at 1 Mbit/s: 458 us</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="go">bus load with 4 signs in a hold time</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="go">  100 ms  1.83 %</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="go">  500 ms  0.37 %</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="go">both on CAN at 1 Mbit/s: 445 us</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="go">bus load with 4 pings in the time in force</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="go">  100 ms  1.78 %</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="go">  500 ms  0.36 %</span>
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="go">     2 s  0.09 %</span>
 </span></code></pre></div>
 <h2 id="what-the-device-does-on-its-own">What the device does on its own<a class="headerlink" href="#what-the-device-does-on-its-own" title="Permanent link">&para;</a></h2>
 <p>The device alone knows when it starts and when it is about to restart, so the firmware says so. <code>on_device_start</code> comes
 before the server's loop and writes the <code>start</code> values. Call <code>on_going_down</code> before a reset, an update, or the end of the
 power:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">server</span><span class="p">.</span><span class="nf">on_going_down</span><span class="p">(</span><span class="nc">GoingDown</span><span class="p">::</span><span class="nc">Reboot</span><span class="p">,</span><span class="w"> </span><span class="n">board</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">server</span><span class="p">.</span><span class="nf">on_going_down</span><span class="p">(</span><span class="nc">GoingDown</span><span class="p">::</span><span class="nc">Reboot</span><span class="p">,</span><span class="w"> </span><span class="n">backend</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">server</span><span class="p">.</span><span class="nf">disconnect</span><span class="p">(</span><span class="nc">DisconnectReason</span><span class="p">::</span><span class="nc">RequestByUser</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span></code></pre></div>
 <p>It returns when the values are written. The levels then stay closed until <code>on_device_start</code> is called again, for example
@@ -15963,7 +15929,7 @@ after an update that failed.</p>
 <h3 id="steps-on-the-way-to-the-safe-values">Steps on the way to the safe values<a class="headerlink" href="#steps-on-the-way-to-the-safe-values" title="Permanent link">&para;</a></h3>
 <p>Some outputs must not simply go off. A motor at speed may need a ramp first. Its level declares <code>steps</code>, a text for
 people, and <code>limit</code>, the longest time that the steps may take:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Moves by itself, so it needs a hold.</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// Moves by itself, so a program must arm it.</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="cp">#[ww_trait]</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="cp">#[lifecycle(hold = required, time = </span><span class="s">&quot;500 ms&quot;</span><span class="cp">, time_max = </span><span class="s">&quot;1 s&quot;</span><span class="cp">, steps = </span><span class="s">&quot;ramps the speed down&quot;</span><span class="cp">, limit = </span><span class="s">&quot;800 ms&quot;</span><span class="cp">)]</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="cp">#[effect(actuate)]</span>
@@ -15973,7 +15939,7 @@ people, and <code>limit</code>, the longest time that the steps may take:</p>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">enabled</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">);</span>
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The driver then implements <a aria-describedby="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" href="https://github.com/vhrdtech/wire_weaver/blob/e3afa3eec47c7c5d2dc325f4a559bde9da319f3b/wire_weaver/src/lifecycle.rs#L83-L99"><code>wire_weaver::lifecycle::Lifecycle</code></a>. Only <code>on_host_lost</code> has to be written, because the
+<p>The driver then implements <a aria-describedby="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" href="https://github.com/vhrdtech/wire_weaver/blob/9daeec0fb5fdde4e2869594ac1d868bc88f00772/wire_weaver/src/lifecycle.rs#L83-L99"><code>wire_weaver::lifecycle::Lifecycle</code></a>. Only <code>on_host_lost</code> has to be written, because the
 other events fall back to it. The start is the exception: it takes no steps.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// Brings the motor to a stop before its bridge goes off.</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="cp">#[derive(Default)]</span>
@@ -15997,7 +15963,7 @@ other events fall back to it. The start is the exception: it takes no steps.</p>
 wait, write flash, call the host, or switch anything on. The server struct names the driver of the level, and a missing
 one does not compile:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">lifecycle_gate</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">Gate</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">holds</span><span class="p">.</span><span class="nf">gate</span><span class="p">()</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">gate</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="p">}</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="k">fn</span><span class="w"> </span><span class="nf">motor_lifecycle</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">Lifecycle</span><span class="w"> </span><span class="p">{</span>
@@ -16039,12 +16005,10 @@ between a fault and an injury or a fire. It doesn't replace any of these:</p>
 <ul>
 <li><strong>A firmware that hangs.</strong> The code that ends the arming does not run either. A watchdog has to reset the device.</li>
 <li><strong>A handler that waits longer than the time.</strong> The device never stops a handler, so the safe values wait until it
-  returns. With <a href="../holds/">holds</a>, another server of the device can take over where each server has a task and a backend
-  of its own. Keep handlers short: start long work, and answer it later with a <a href="../../api/methods/#deferred">deferred</a>
+  returns. Keep handlers short: start long work, and answer it later with a <a href="../../api/methods/#deferred">deferred</a>
   method.</li>
 <li><strong>A write to a medium that never ends.</strong> A host that stops reading can block a server. Arming needs a
-  <a href="../arming/#in-the-firmware">send limit</a>, and a blocking driver that serves holds has to keep to its own
-  <a href="../holds/#in-the-firmware">limit</a>.</li>
+  <a href="../arming/#in-the-firmware">send limit</a>.</li>
 <li><strong>What a handler has already taken.</strong> Items in a buffer of the driver and a stream that it started go on. Stop them
   in the steps, or in the handler that gets the safe value.</li>
 <li><strong>What is behind a <a aria-describedby="vz-card-term-mount-slot-e791ae" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-slot-e791ae" href="/glossary/#term-mount-slot">mount slot</a>.</strong> An arming does not reach the device that is mounted there: arm that device's
@@ -16070,15 +16034,14 @@ between a fault and an injury or a fire. It doesn't replace any of these:</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../arming/">Arming a level</a> shows what a program does and how to write the firmware.</li>
-<li><a href="../holds/">Holds</a> is the older way.</li>
 <li><a href="../hub_claims/">Claims</a> keeps other programs from writing to a level.</li>
 <li><a href="../../basic/effects/">Effects</a> explains <code>actuate</code>, <code>reset</code>, and <code>unprotect</code>.</li>
 <li><a href="../staged/">Staged and timed writes</a> covers the requests that wait on a device, which the end of an arming drops.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/e3afa3eec47c7c5d2dc325f4a559bde9da319f3b/wire_weaver/src/lifecycle.rs#L83-L99">trait wire_weaver::lifecycle::Lifecycle</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Lifecycle</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9daeec0fb5fdde4e2869594ac1d868bc88f00772/wire_weaver/src/lifecycle.rs#L83-L99">trait wire_weaver::lifecycle::Lifecycle</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Lifecycle</span>
 </code></pre></div></div><div class="vz-card-doc"><p>What a driver does on its way to the safe values, for a level with <code>steps = ".."</code>.</p>
 <p>Every method returns at once. None may block, write flash, call the host, take a hold or switch anything on. The
-declared safe values are written after it in any case, so a driver whose output only has to go off needs none.</p></div><div class="vz-card-where">wire_weaver/src/lifecycle.rs:83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/e3afa3eec47c7c5d2dc325f4a559bde9da319f3b/wire_weaver/src/lifecycle.rs#L83-L99">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/e3afa3eec47c7c5d2dc325f4a559bde9da319f3b/wire_weaver/src/lifecycle.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/lifecycle/trait.Lifecycle.html">docs.rs</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
+declared safe values are written after it in any case, so a driver whose output only has to go off needs none.</p></div><div class="vz-card-where">wire_weaver/src/lifecycle.rs:83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9daeec0fb5fdde4e2869594ac1d868bc88f00772/wire_weaver/src/lifecycle.rs#L83-L99">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/9daeec0fb5fdde4e2869594ac1d868bc88f00772/wire_weaver/src/lifecycle.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/lifecycle/trait.Lifecycle.html">docs.rs</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
 
 
 
@@ -16139,13 +16102,13 @@ declared safe values are written after it in any case, so a driver whose output 
         
         
           
-          <a href="../holds/" class="md-footer__link md-footer__link--next" aria-label="Next: Holds, the older way">
+          <a href="../../api/metadata/" class="md-footer__link md-footer__link--next" aria-label="Next: Effects and the API model">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Holds, the older way
+                Effects and the API model
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -16171,7 +16134,7 @@ declared safe values are written after it in any case, so a driver whose output 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798707512">wire_weaver 0.30.1 · e3afa3e · built 2026-12-31 08:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

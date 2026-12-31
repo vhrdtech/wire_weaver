@@ -4360,8 +4360,6 @@
       
         
       
-        
-      
     
     
     
@@ -4934,33 +4932,6 @@
     
   
   When the host goes away
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/holds/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Holds, the older way
 
     
   </span>
@@ -13095,7 +13066,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
+  ww list, ww introspect, ww call, ww lifecycle and ww arm
 
     
   </span>
@@ -16114,11 +16085,14 @@ also lists the mark in its "Wire changes" section, which <code>just conformance-
 <p>Once the branch with the change lands on main, the next guard run treats the new bytes as sealed again. Remove the
 mark then. Leaving it is harmless, but never reuse it for a later, unrelated change.</p>
 <h3 id="withdrawing-a-case">Withdrawing a case<a class="headerlink" href="#withdrawing-a-case" title="Permanent link">&para;</a></h3>
-<p>A case can't simply be deleted either. When a wire feature goes before any release, no device or host speaks it,
-and its case moves to the corpus's top-level <code>withdrawn</code> list as <code>{"name": ..., "reason": "ID / reason"}</code>. The
-reason names the <code>FEATURES.md</code> item that went, which moves to <em>Dropped and superseded</em>. The guard then lets the
-sealed case disappear, but the name stays taken: a case of that name fails while it is withdrawn. A feature that
-reached a release is never withdrawn: its bytes stay, and its removal is a breaking <code>EVO-n</code> change.</p>
+<p>A case can't simply be deleted either. When a wire feature goes, its case moves to the corpus's top-level <code>withdrawn</code>
+list as <code>{"name": ..., "reason": "ID / reason"}</code>. The reason names the <code>FEATURES.md</code> item that went, which moves to
+<em>Dropped and superseded</em>. The guard then lets the sealed case disappear, but the name stays taken: a case of that name
+fails while it is withdrawn.</p>
+<p>The removal of a feature that reached a release is a wire break. Its entry has <code>"released": true</code>, and the guard accepts
+only a reason that names the <code>EVO-n</code> item of the break. Devices and hosts with that feature are still out there, so the
+numbers it used stay reserved. Where such a peer can still send the old bytes, a <code>decode</code> case under a new name keeps
+them and says what they read as now: <code>client_server.request.hold_of_an_older_host</code> reads as an unknown kind.</p>
 <h2 id="coverage-guard">Coverage guard<a class="headerlink" href="#coverage-guard" title="Permanent link">&para;</a></h2>
 <p>A corpus can also go stale the other way. A wire feature may land without any case exercising it, or someone may
 delete the only case that covered a feature. The <code>coverage</code> test (<code>tests/matrix.rs</code>, <code>conformance::coverage</code>,
@@ -16249,7 +16223,7 @@ mark and an item, as above. Golden bytes don't change once in: a case whose byte
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798707512">wire_weaver 0.30.1 · e3afa3e · built 2026-12-31 08:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

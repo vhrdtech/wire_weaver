@@ -4360,8 +4360,6 @@
       
         
       
-        
-      
     
     
     
@@ -4934,33 +4932,6 @@
     
   
   When the host goes away
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../advanced/holds/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Holds, the older way
 
     
   </span>
@@ -12874,7 +12845,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
+  ww list, ww introspect, ww call, ww lifecycle and ww arm
 
     
   </span>
@@ -15545,33 +15516,33 @@
 <tbody>
 <tr>
 <td>derive</td>
-<td>508 of 508</td>
+<td>498 of 498</td>
 <td>0</td>
 </tr>
 <tr>
 <td>borrowed</td>
-<td>504 of 508</td>
+<td>494 of 498</td>
 <td>4</td>
 </tr>
 <tr>
 <td>dynamic</td>
-<td>386 of 508</td>
-<td>122</td>
+<td>386 of 498</td>
+<td>112</td>
 </tr>
 <tr>
 <td>explain</td>
-<td>386 of 508</td>
-<td>122</td>
+<td>386 of 498</td>
+<td>112</td>
 </tr>
 <tr>
 <td>python</td>
-<td>384 of 508</td>
-<td>124</td>
+<td>384 of 498</td>
+<td>114</td>
 </tr>
 <tr>
 <td>c</td>
-<td>49 of 508</td>
-<td>459</td>
+<td>49 of 498</td>
+<td>449</td>
 </tr>
 </tbody>
 </table>
@@ -18187,72 +18158,6 @@
 <td>gap -</td>
 </tr>
 <tr>
-<td><code>client_server.request.hold_take</code></td>
-<td><code>Request</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.request.hold_take_default</code></td>
-<td><code>Request</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.request.hold_feed</code></td>
-<td><code>Request</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.request.hold_values</code></td>
-<td><code>Request</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.request.hold_end_lost</code></td>
-<td><code>Request</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.request.hold_describe</code></td>
-<td><code>Request</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
 <td><code>client_server.request.in_mount_call</code></td>
 <td><code>Request</code></td>
 <td>both</td>
@@ -18319,63 +18224,19 @@
 <td>gap TEST-49</td>
 </tr>
 <tr>
+<td><code>client_server.request.hold_of_an_older_host</code></td>
+<td><code>Request</code></td>
+<td>decode</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+<td>gap -</td>
+</tr>
+<tr>
 <td><code>client_server.request.extended_unknown</code></td>
 <td><code>Request</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.hold.granted</code></td>
-<td><code>HoldGranted</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.hold.held</code></td>
-<td><code>HoldState</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.hold.ended</code></td>
-<td><code>HoldState</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.hold.values_kept</code></td>
-<td><code>ValuesKept</code></td>
-<td>both</td>
-<td>✅</td>
-<td>✅</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-<td>gap -</td>
-</tr>
-<tr>
-<td><code>client_server.hold.description</code></td>
-<td><code>HoldDescription</code></td>
 <td>both</td>
 <td>✅</td>
 <td>✅</td>
@@ -22222,21 +22083,6 @@
 </tr>
 <tr>
 <td>c</td>
-<td>ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.description</code></td>
-</tr>
-<tr>
-<td>c</td>
-<td>ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.granted</code></td>
-</tr>
-<tr>
-<td>c</td>
-<td>ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.held</code>, <code>client_server.hold.ended</code></td>
-</tr>
-<tr>
-<td>c</td>
 <td>ww_client_server's MultiIndex is a protocol message, not a type of an API in the model</td>
 <td><code>client_server.multi_index.list</code></td>
 </tr>
@@ -22248,7 +22094,7 @@
 <tr>
 <td>c</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.request.hold_take</code>, <code>client_server.request.hold_take_default</code>, <code>client_server.request.hold_feed</code>, <code>client_server.request.hold_values</code>, <code>client_server.request.hold_end_lost</code>, <code>client_server.request.hold_describe</code>, <code>client_server.request.extended_unknown</code></td>
+<td><code>client_server.request.hold_of_an_older_host</code>, <code>client_server.request.extended_unknown</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -22264,11 +22110,6 @@
 <td>c</td>
 <td>ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model</td>
 <td><code>client_server.stream_opened.lz4</code>, <code>client_server.stream_opened.unknown</code></td>
-</tr>
-<tr>
-<td>c</td>
-<td>ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.values_kept</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -22367,28 +22208,13 @@
 </tr>
 <tr>
 <td>dynamic</td>
-<td>ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.description</code></td>
-</tr>
-<tr>
-<td>dynamic</td>
-<td>ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.granted</code></td>
-</tr>
-<tr>
-<td>dynamic</td>
-<td>ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.held</code>, <code>client_server.hold.ended</code></td>
-</tr>
-<tr>
-<td>dynamic</td>
 <td>ww_client_server's MultiIndex is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
 <td><code>client_server.multi_index.list</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.request.hold_take</code>, <code>client_server.request.hold_take_default</code>, <code>client_server.request.hold_feed</code>, <code>client_server.request.hold_values</code>, <code>client_server.request.hold_end_lost</code>, <code>client_server.request.hold_describe</code>, <code>client_server.request.extended_unknown</code></td>
+<td><code>client_server.request.hold_of_an_older_host</code>, <code>client_server.request.extended_unknown</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -22409,11 +22235,6 @@
 <td>dynamic</td>
 <td>ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
 <td><code>client_server.stream_opened.lz4</code>, <code>client_server.stream_opened.unknown</code></td>
-</tr>
-<tr>
-<td>dynamic</td>
-<td>ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.values_kept</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -22512,21 +22333,6 @@
 </tr>
 <tr>
 <td>explain</td>
-<td>ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.description</code></td>
-</tr>
-<tr>
-<td>explain</td>
-<td>ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.granted</code></td>
-</tr>
-<tr>
-<td>explain</td>
-<td>ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.held</code>, <code>client_server.hold.ended</code></td>
-</tr>
-<tr>
-<td>explain</td>
 <td>ww_client_server's MultiIndex is a protocol message, not a type of an API in the model</td>
 <td><code>client_server.multi_index.list</code></td>
 </tr>
@@ -22538,7 +22344,7 @@
 <tr>
 <td>explain</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.request.hold_take</code>, <code>client_server.request.hold_take_default</code>, <code>client_server.request.hold_feed</code>, <code>client_server.request.hold_values</code>, <code>client_server.request.hold_end_lost</code>, <code>client_server.request.hold_describe</code>, <code>client_server.request.extended_unknown</code></td>
+<td><code>client_server.request.hold_of_an_older_host</code>, <code>client_server.request.extended_unknown</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -22554,11 +22360,6 @@
 <td>explain</td>
 <td>ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model</td>
 <td><code>client_server.stream_opened.lz4</code>, <code>client_server.stream_opened.unknown</code></td>
-</tr>
-<tr>
-<td>explain</td>
-<td>ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.values_kept</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -22657,21 +22458,6 @@
 </tr>
 <tr>
 <td>python</td>
-<td>ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.description</code></td>
-</tr>
-<tr>
-<td>python</td>
-<td>ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.granted</code></td>
-</tr>
-<tr>
-<td>python</td>
-<td>ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.held</code>, <code>client_server.hold.ended</code></td>
-</tr>
-<tr>
-<td>python</td>
 <td>ww_client_server's MultiIndex is a protocol message, not a type of an API in the model</td>
 <td><code>client_server.multi_index.list</code></td>
 </tr>
@@ -22683,7 +22469,7 @@
 <tr>
 <td>python</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.request.hold_take</code>, <code>client_server.request.hold_take_default</code>, <code>client_server.request.hold_feed</code>, <code>client_server.request.hold_values</code>, <code>client_server.request.hold_end_lost</code>, <code>client_server.request.hold_describe</code>, <code>client_server.request.extended_unknown</code></td>
+<td><code>client_server.request.hold_of_an_older_host</code>, <code>client_server.request.extended_unknown</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -22699,11 +22485,6 @@
 <td>python</td>
 <td>ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model</td>
 <td><code>client_server.stream_opened.lz4</code>, <code>client_server.stream_opened.unknown</code></td>
-</tr>
-<tr>
-<td>python</td>
-<td>ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
-<td><code>client_server.hold.values_kept</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -23056,7 +22837,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798707512">wire_weaver 0.30.1 · e3afa3e · built 2026-12-31 08:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

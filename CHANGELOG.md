@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.32.2] - 2026-12-31
+
 - Waiting tasks no longer fill all places in optimized builds, which ended calls with `NoFreeSlot` (CLT-130). See `ww_device`.
 - `ww_registry` names the exact_units it is built from. See `ww_registry`.
 

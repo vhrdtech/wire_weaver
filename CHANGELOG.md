@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-31
+
 - Breaking: requests to one CAN board return its answer as a typed error (CBUS-27). See `wire_weaver_client`, `ww_chorus`.
 - A device can be locked against lasting changes, off by default (CBUS-26). See `wire_weaver`, `wire_weaver_core`, `ww_chorus`, `ww_device`.
 - Breaking: a node's bit rate set alone is undone after 4 s unless confirmed (CBUS-25, EVO-121). See `ww_chorus_api`, `wire_weaver_client`.

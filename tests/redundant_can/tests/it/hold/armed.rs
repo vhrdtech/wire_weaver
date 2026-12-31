@@ -222,6 +222,13 @@ async fn random_holds_with_hardware_lose_repeat_and_reorder_nothing() {
             let bus = Bus::new(BusConfig::classic(BitRate::M1));
             random_holds::<CanFraming, false>(seed, Driver::new, hardware, bus).await;
         }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn random_holds_with_hardware_and_a_stop_buffer_lose_repeat_and_reorder_nothing() {
+    run(async {
         for seed in 400..440 {
             let bus = Bus::new(BusConfig::classic(BitRate::M1));
             let hold = hardware_and_stop_buffer;

@@ -800,10 +800,12 @@ settings against that (CBUS-25). A firmware without the feature contains no code
 others, however good their clocks are, and `NodeTime::refused_leader` names the last one of them. Without a listed
 leader the node carries the time on itself, also beside a wrong leader. Three things to know about the list:
 
-- It names every node that may give the time, the standbys and the host included.
+- It names every node that may give the time, the standbys included.
 - Those nodes need the same list. A leader without one gives way to the wrong clock, and then the nodes with a list have
   no leader any more.
-- It goes by node id. Give these nodes fixed ids, because the allocator may give a movable one to another board.
+- It goes by node id. List boards with fixed ids, because the allocator may give a movable one to another board. The
+  node id of a host can move by itself, when [another host](#several-hosts-on-one-bus) has it already. So don't list a
+  host, or start the listed host before all others.
 
 The host itself has no list: `BusTime` gives way to any better clock.
 
@@ -817,14 +819,22 @@ In these cases the node takes any time, whatever the limit is:
 
 - It heard no leader for 2.5 seconds or more: the old leader went, or the node was away. A standby takes over after
   3 seconds at the earliest.
-- The time lost its source, and a clock with a source comes back. For example, a board carried on the time of a PC
-  that left, and then the next PC gives it its own time.
+- A board took over and carried the time of the old leader on, and then gives the time of its own source.
+- The leader lost its source, and another leader with a better clock takes over.
 - The node was the leader itself.
 
-A better clock that takes over from a leader that still sends is not such a case. So the limit has to be larger than
-the difference between two good clocks of the bus, or the nodes refuse the better one. The same holds for the two halves
-of a split bus that are joined again. A slow drift is no step: the limit doesn't stop a leader whose clock runs a little
-fast. While it refuses, a node adds 50 ppm of the time since then to the limit, for its own crystal may be what is off.
+**Silence ends a refusal.** A refused leader that sends nothing for 2.5 seconds gets its time in when it returns, and so
+does the standby that carries on its wrong time. Without this rule, a bus could stay without a common time for good. The
+limit therefore stops a sudden step, but not a leader that pauses. Only the list of leaders keeps such a node out.
+
+A leader whose own clock loses its source and gets it back is not such a case. When its time is then over the limit, the
+nodes refuse it until the firmware calls `NodeTime::accept_step`, or until the leader is silent.
+
+A better clock that takes over from a leader that still sends is not such a case either. So the limit has to be larger
+than the difference between two good clocks of the bus, or the nodes refuse the better one. The same holds for the two
+halves of a split bus that are joined again. A slow drift is no step: the limit doesn't stop a leader whose clock runs
+a little fast. While it refuses, a node adds 50 ppm of the time since then to the limit, for its own crystal may be
+what is off.
 
 ### On a node
 

@@ -1132,24 +1132,76 @@ fn a_step_over_the_limit_is_refused_until_it_is_taken_back_or_accepted() {
 }
 
 #[test]
+fn a_refused_leader_gets_no_step_through_by_a_worse_quality_in_between() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0).with_time(TimeSource::Line, 0),
+        Board::new(2, 50).with_step_max(),
+    ]);
+    bus.run(10.0);
+    bus.boards[1].assert_settled(bus.t, 0);
+    for source in [TimeSource::Line, TimeSource::Host, TimeSource::Line] {
+        bus.boards[0].set_time(source, 500_000);
+        for _ in 0..50 {
+            bus.run(0.1);
+            let off = bus.boards[1].off(bus.t);
+            assert!(off.abs() <= 10, "moved by {off} µs with {source:?}");
+        }
+        assert_eq!(bus.leaders(), [1]);
+        bus.boards[1].assert_refuses(bus.t, 1, 500_000);
+    }
+}
+
+#[test]
+fn another_leader_gives_its_time_after_the_one_before_lost_its_source() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0)
+            .with_time(TimeSource::Host, 0)
+            .with_leadership(Leadership::Explicit),
+        Board::new(2, 50).with_step_max(),
+        Board::new(3, 20).with_time(TimeSource::Line, 200_000),
+    ]);
+    bus.boards[2].on = false;
+    bus.run(10.0);
+    bus.boards[1].assert_settled(bus.t, 0);
+    // still there, and worse than before
+    bus.boards[0].time.set_leadership(Leadership::Auto);
+    bus.boards[2].on = true;
+    bus.run(20.0);
+    assert_eq!(bus.leaders(), [3]);
+    bus.boards[1].assert_settled(bus.t, 200_000);
+}
+
+#[test]
 fn a_leader_that_displaces_another_steps_no_clock_over_the_limit() {
     let mut bus = Bus::new(vec![
         Board::new(1, 0).with_time(TimeSource::Host, 0),
         Board::new(2, 50).with_step_max(),
-        Board::new(4, 20).with_time(TimeSource::Line, 100_000),
+        Board::new(4, 20).with_time(TimeSource::Line, 200_000),
     ]);
     bus.boards[2].on = false;
     bus.run(10.0);
+    let keeps_its_time = |bus: &mut Bus, seconds: u32| {
+        for _ in 0..seconds * 10 {
+            bus.run(0.1);
+            let off = bus.boards[1].off(bus.t);
+            assert!(off.abs() <= 10, "moved by {off} µs");
+        }
+    };
     bus.boards[2].on = true;
-    bus.run(12.0);
+    keeps_its_time(&mut bus, 12);
     assert_eq!(bus.leaders(), [4]);
-    bus.boards[1].assert_refuses(bus.t, 4, 100_000);
+    bus.boards[1].assert_refuses(bus.t, 4, 200_000);
 
-    // it goes: the first board carries its time on, a real takeover, and then has its host's time again
+    // it goes: the first board carries the wrong time on, a real takeover. The silence before it ends the refusal, or
+    // the bus could stay without the time for good
     bus.boards[2].on = false;
-    bus.run(8.0);
+    keeps_its_time(&mut bus, 2);
+    bus.run(6.0);
     assert_eq!(bus.leaders(), [1]);
     assert_eq!(bus.boards[1].time.refused_step(), None);
+    let off = bus.boards[1].off(bus.t);
+    assert!((off - 200_000).abs() <= 10, "{off} µs");
+    // then the first board has its host's time again, and gives that
     bus.run(60.0);
     assert_eq!(bus.leaders(), [1]);
     bus.boards[1].assert_settled(bus.t, 0);

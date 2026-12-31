@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- Clients of firmware have no `hold_path()` any more: `arm_path()` is the path that arms the level (SRV-118).
 - Clients have no `hold(who)` any more: mount `ww_arming::Arming` in the level and call `arm(who)` (SRV-118).
 - `cmd` of a generated level's client is a `Cow<Commander>`: fill it with `cmd.for_level()` where you build one (SRV-129).
 - `GenServerConfig` and `ServerScaffoldConfig` have a field `not_observed`; `vec![]` keeps what they did (SRV-132).

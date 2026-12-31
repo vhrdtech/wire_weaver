@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- The feature `lifecycle` is gone: `signs` alone gives `Feeding` (SRV-118).
+
 ### Fixes
 
 - `LinkRx::on_bytes`: a long answer still coming in is a sign of life (SRV-120).

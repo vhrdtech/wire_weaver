@@ -17,8 +17,6 @@ std = ["ww_client_server/std", "ww_link/std"]
 web = ["std", "dep:web-time"]
 # when a program gives the next sign of life for a level it has armed (SRV-122)
 signs = ["ww_client_server/hold-terms"]
-# hold requests beside them (SRV-118)
-lifecycle = ["signs", "ww_client_server/lifecycle"]
 # defmt formatting for what the halves of a link report
 defmt = ["dep:defmt", "ww_link/defmt"]
 

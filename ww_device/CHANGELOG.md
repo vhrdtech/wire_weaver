@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- `client::hold` with `take_hold`, `feed_hold` and `end_hold` is gone: use `client::arming` with `arm`, `ping` and `disarm` (SRV-118).
 - `ModuleTraits::request_into_mount` returns a `Result`: hand it on as `global_into_mount`'s answer (SRV-129).
 
 ### Fixes

@@ -47,7 +47,7 @@ embassy-net = ["embassy-time", "dep:embassy-net"]
 # requests that run at a shared time: `with_timed` gives a server its queue (API-66)
 timed = ["ww_client_server/timed"]
 # holds on trait levels: `with_lifecycle` gives a server its table (SRV-118)
-lifecycle = ["safe-levels", "ww_client_server/lifecycle", "ww_client_core?/lifecycle"]
+lifecycle = ["safe-levels", "ww_client_server/lifecycle"]
 # levels armed through the trait `ww_arming::Arming`: `with_arming` gives a server its table (SRV-122)
 arming = ["safe-levels", "dep:ww_arming", "ww_client_core?/signs"]
 # what those two share in the servers: turned on by them, not by hand

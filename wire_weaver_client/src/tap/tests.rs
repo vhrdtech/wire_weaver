@@ -142,7 +142,6 @@ mod tokens {
     use wire_weaver::shrink_wrap::{RefBox, UVlq32Backfill};
     use wire_weaver::ww_version::{ApiHash, ApiHashPair};
     use ww_client_server::extended::ExtendedKind;
-    use ww_client_server::hold::{HeldWrite, HoldEnd, HoldOp, HoldToken, Millis};
     use ww_client_server::mount::ApiTag;
     use ww_client_server::{
         MultiArgs, MultiIndex, PathKind, Request, RequestKind, ResourceIndex, resource_path, timed,
@@ -171,12 +170,6 @@ mod tokens {
         Request::set_seq(&mut buf[..len], 300).unwrap().to_vec()
     }
 
-    fn hold(op: &HoldOp<'_>) -> Vec<u8> {
-        let kind = ExtendedKind::Hold { op: op.clone() };
-        let op = RefBox::new(&kind);
-        request(RequestKind::Extended { op })
-    }
-
     fn has_secret(bytes: &[u8]) -> bool {
         bytes.windows(8).any(|at| at == SECRET.to_le_bytes())
     }
@@ -195,75 +188,6 @@ mod tokens {
         bytes
     }
 
-    /// `sent` is recorded with zeros for the token, and nothing else differs.
-    #[track_caller]
-    fn blanked(sent: &[u8]) -> Vec<u8> {
-        assert!(has_secret(sent), "{sent:02x?}");
-        let recorded = recorded(sent);
-        assert!(!has_secret(&recorded), "{recorded:02x?}");
-        let at = sent.windows(8).position(|at| at == SECRET.to_le_bytes());
-        let mut expected = sent.to_vec();
-        expected[at.unwrap()..][..8].fill(0);
-        assert_eq!(recorded, expected);
-        recorded
-    }
-
-    #[test]
-    fn a_recorded_hold_shows_no_token() {
-        let token = HoldToken::from_random(SECRET);
-        let path = resource_path([0]);
-        let writes = [HeldWrite {
-            path: RefVec::Slice { slice: &path },
-            value: RefVec::Slice { slice: &[1, 2] },
-        }];
-        let ops = [
-            HoldOp::Take {
-                token,
-                time: Some(Millis::new(UNib32(500))),
-                who: "bench",
-            },
-            HoldOp::Feed { token },
-            HoldOp::Values {
-                token,
-                writes: RefVec::Slice { slice: &writes },
-            },
-            HoldOp::End {
-                token,
-                how: HoldEnd::Closed,
-            },
-        ];
-        for op in &ops {
-            let recorded = blanked(&hold(op));
-            let read = Request::from_ww_bytes(&recorded).unwrap();
-            assert_eq!(read.seq.0, 300);
-            // the debug form leaves the token out, all else is the same
-            let read = read.kind.hold().unwrap().make_owned().unwrap();
-            assert_eq!(
-                format!("{read:?}"),
-                format!("{:?}", op.make_owned().unwrap())
-            );
-        }
-    }
-
-    #[test]
-    fn a_hold_inside_at_shows_no_token() {
-        let op = HoldOp::Feed {
-            token: HoldToken::from_random(SECRET),
-        };
-        let op = ExtendedKind::Hold { op };
-        let kind = RequestKind::Extended {
-            op: RefBox::new(&op),
-        };
-        let recorded = blanked(&request(RequestKind::At {
-            t: timed::AT_ONCE,
-            kind: RefBox::new(&kind),
-        }));
-        let RequestKind::At { kind, .. } = Request::from_ww_bytes(&recorded).unwrap().kind else {
-            panic!("not timed");
-        };
-        assert!(kind.read().unwrap().hold().is_some());
-    }
-
     /// The request `kind` at `path`, into a mount slot whose API it names.
     fn in_mount(path: &[ResourceIndex], kind: &RequestKind<'_>) -> Vec<u8> {
         let api = ApiTag::of(&ApiHashPair {
@@ -279,58 +203,56 @@ mod tokens {
         request_to(path, RequestKind::Extended { op })
     }
 
-    #[test]
-    fn a_hold_in_a_mounted_api_shows_no_token() {
-        let path = resource_path([1, 20]);
-        let op = HoldOp::Feed {
-            token: HoldToken::from_random(SECRET),
-        };
-        let hold = ExtendedKind::Hold { op };
-        let hold = RequestKind::Extended {
-            op: RefBox::new(&hold),
-        };
-        let recorded = blanked(&in_mount(&path, &hold));
-        let kind = Request::from_ww_bytes(&recorded).unwrap().kind;
-        assert!(kind.innermost().unwrap().hold().is_some());
+    /// A hold of an older client, `Take` for [3], that a hub passes on: the token is behind the numbers of the kind and of
+    /// the operation. This client doesn't know the kind (SRV-118).
+    fn hold_of_an_older_client() -> Vec<u8> {
+        let mut request = vec![0x80, 0x80, 0x80, 0x80, 0, 0x40, 0x3f, 0];
+        request.extend(SECRET.to_le_bytes());
+        request.extend([0x8c, 0xe7, 0x62, 0x65, 0x6e, 0x63, 0x68, 5, 1, 0xa1]);
+        request
+    }
 
-        // any other request into a slot is recorded as it is
-        let read = in_mount(&path, &RequestKind::Read);
+    /// `sent` is recorded without the secret, as a request of the same kind to the same place.
+    #[track_caller]
+    fn left_out(sent: &[u8]) {
+        assert!(has_secret(sent), "{sent:02x?}");
+        let recorded = recorded(sent);
+        assert!(!has_secret(&recorded), "{recorded:02x?}");
+        let read = |bytes| Request::from_ww_bytes(bytes).unwrap();
+        let (was, is) = (read(sent), read(&recorded));
+        assert_eq!(
+            format!("{:?}", is.path_kind),
+            format!("{:?}", was.path_kind)
+        );
+        let same = std::mem::discriminant(&is.kind) == std::mem::discriminant(&was.kind);
+        assert!(same, "{:?}", is.kind);
+    }
+
+    #[test]
+    fn a_hold_of_an_older_client_shows_no_token() {
+        let sent = hold_of_an_older_client();
+        left_out(&sent);
+        let kind = Request::from_ww_bytes(&sent).unwrap().kind;
+        left_out(&request(RequestKind::At {
+            t: timed::AT_ONCE,
+            kind: RefBox::new(&kind),
+        }));
+        left_out(&in_mount(&resource_path([1, 20]), &kind));
+    }
+
+    #[test]
+    fn a_request_into_a_slot_is_recorded_as_it_is() {
+        let read = in_mount(&resource_path([1, 20]), &RequestKind::Read);
         let kept = without_secret(REQUESTS, &read, &ArmingPaths::default());
         assert!(matches!(kept, Cow::Borrowed(b) if b == read), "{kept:?}");
     }
 
     #[test]
-    fn an_operation_of_a_newer_client_is_left_out() {
-        let op = HoldOp::Feed {
-            token: HoldToken::from_random(SECRET),
-        };
-        let mut sent = hold(&op);
-        let token = sent.windows(8).position(|at| at == SECRET.to_le_bytes());
-        // the operation's number is in front of the token, in a byte of its own or after the request kind's: one no
-        // client has yet
-        let number = &mut sent[token.unwrap() - 1];
-        *number = match *number {
-            0x10 => 0x60,
-            n => (n & 0xf0) | 0x06,
-        };
-        let recorded = recorded(&sent);
-        assert!(!has_secret(&recorded), "{recorded:02x?}");
-        assert!(Request::from_ww_bytes(&recorded).is_ok());
-    }
-
-    #[test]
     fn a_kind_of_a_newer_client_is_left_out() {
-        let mut sent = hold(&HoldOp::Feed {
-            token: HoldToken::from_random(SECRET),
-        });
-        let token = sent.windows(8).position(|at| at == SECRET.to_le_bytes());
-        // the kind's number and the operation's share the byte in front of the token
-        let numbers = &mut sent[token.unwrap() - 1];
-        assert_eq!(*numbers, 0x01);
-        *numbers = 0x51;
-        let kind = Request::from_ww_bytes(&sent).unwrap().kind;
-        assert!(kind.hold().is_none(), "{kind:?}");
-        assert!(!has_secret(&recorded(&sent)));
+        let mut sent = hold_of_an_older_client();
+        // the kind's number is in the byte in front of the token
+        sent[7] = 0x51;
+        left_out(&sent);
     }
 
     /// A call of item `id` of the trait `Arming` mounted at /1/20, which has the secret in front.
@@ -515,17 +437,14 @@ mod tokens {
 
     #[test]
     fn no_other_message_is_copied() {
-        let describe = hold(&HoldOp::Describe);
         let read = request(RequestKind::Read);
-        for bytes in [&describe[..], &read, &[], &[0xff; 3]] {
+        for bytes in [&read[..], &[], &[0xff; 3]] {
             let kept = without_secret(REQUESTS, bytes, &ArmingPaths::default());
             assert!(matches!(kept, Cow::Borrowed(b) if b == bytes), "{kept:?}");
         }
-        let feed = hold(&HoldOp::Feed {
-            token: HoldToken::from_random(SECRET),
-        });
+        let hold = hold_of_an_older_client();
         // the same bytes as an event are something else
-        let event = without_secret(ww_link::Kind::Data2 as u8, &feed, &ArmingPaths::default());
+        let event = without_secret(ww_link::Kind::Data2 as u8, &hold, &ArmingPaths::default());
         assert!(matches!(event, Cow::Borrowed(_)));
     }
 }

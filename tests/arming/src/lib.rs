@@ -5,6 +5,8 @@ mod blocking_tests;
 #[cfg(test)]
 mod bus_tests;
 #[cfg(test)]
+mod capture_tests;
+#[cfg(test)]
 mod client_tests;
 #[cfg(test)]
 mod device;

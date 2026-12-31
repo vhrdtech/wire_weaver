@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- Clients have no `hold(who)` any more: mount `ww_arming::Arming` in the level and call `arm(who)` (SRV-118).
 - `cmd` of a generated level's client is a `Cow<Commander>`: fill it with `cmd.for_level()` where you build one (SRV-129).
 - `GenServerConfig` and `ServerScaffoldConfig` have a field `not_observed`; `vec![]` keeps what they did (SRV-132).
 - `GenServerConfig` and `ServerScaffoldConfig` have a field `holds`; `true` keeps what they did (SRV-118).

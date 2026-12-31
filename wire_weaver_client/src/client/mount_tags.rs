@@ -3,7 +3,7 @@
 //!
 //! The facts of a view and its tags are one value ([DeviceFacts](crate::event_loop::commander::DeviceFacts)). Who
 //! builds a request takes both from the same one, so the ids in it and its tag always name the same API. A handle that
-//! lives on (a stream, a sink, an observed level, a hold) keeps the tags it was opened with until a resume opens it
+//! lives on (a stream, a sink, an observed level, an armed one) keeps the tags it was opened with until a resume opens it
 //! again.
 
 use crate::Error;

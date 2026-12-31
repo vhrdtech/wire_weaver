@@ -430,11 +430,7 @@ fn client_structs_recursive(
         quote! { self.index_chain.to_vec() }
     };
     let has_hold = lifecycle.is_some_and(|decl| decl.hold.is_some());
-    // an item of the API with that name wins: its level is held through `Commander::prepare_hold`
-    if has_hold && api_level.items.iter().all(|item| item.ident != "hold") {
-        methods.extend(hold_fn(ctx, &index_chain));
-    }
-    // here too: the level is armed through `Commander::prepare_arm` then
+    // an item of the API with that name wins: its level is armed through `Commander::prepare_arm` then
     if has_hold
         && api_level.items.iter().all(|item| item.ident != "arm")
         && let Some(mount) = arming_mount(api_bundle, api_level)
@@ -614,20 +610,6 @@ fn commit_fn(ctx: &Ctx, path: &LevelPath) -> TokenStream {
             #chain
             let path_kind = #path_kind;
             self.cmd.prepare_commit(path_kind)
-        }
-    }
-}
-
-/// `hold(who)` of a level with `#[lifecycle(hold = ..)]` (SRV-118).
-fn hold_fn(ctx: &Ctx, index_chain: &TokenStream) -> TokenStream {
-    let path_kind = &ctx.path_kind;
-    quote! {
-        /// A hold on this level for the program named `who`, taken with `take()`: from then on the device brings the
-        /// level to its safe state when this program is gone.
-        pub fn hold(&self, who: &str) -> wire_weaver_client::PreparedHold {
-            let index_chain = #index_chain;
-            let path_kind = #path_kind;
-            self.cmd.prepare_hold(path_kind, who)
         }
     }
 }

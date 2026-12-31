@@ -1,5 +1,5 @@
-//! The claim that goes with a hold on a level with `#[claim]` (SRV-34): the claim says who else may write, the hold
-//! what happens when this program is gone. Claims live in the ww hub, so a direct link takes none.
+//! The claim that goes with an armed level with `#[claim]` (SRV-34): the claim says who else may write, the arming what
+//! happens when this program is gone. Claims live in the ww hub, so a direct link takes none.
 
 use super::run_on_loop;
 use crate::client::arming::tell::HubLink;
@@ -14,7 +14,7 @@ use ww_client_server::ResourceIndex;
 use ww_error::{CommonErrorOwned, DetailOwned, RawCommonErrorOwned};
 use ww_hub_api::ClaimErrorOwned;
 
-/// The claim to take with a hold, at the level's place in the device's own API.
+/// The claim to take with an arming, at the level's place in the device's own API.
 pub(crate) struct ClaimTarget {
     link: HubLink,
     path: Vec<UNib32>,
@@ -95,7 +95,7 @@ impl ClaimTarget {
                 }
                 Ok(None) => {}
                 Err(e) if e.is_link_gone() => debug!("no claim, the connection is gone: {e}"),
-                Err(e) => warn!("the hold goes on without its claim: {e}"),
+                Err(e) => warn!("the level stays armed without its claim: {e}"),
             }
         }
         if let Some(claimed) = held {
@@ -142,7 +142,7 @@ impl ClaimTarget {
         let hub = match crate::device_move::connect_hub(config).await {
             Ok(hub) => hub,
             Err(e) => {
-                warn!("no claim with the hold: {e}");
+                warn!("no claim with the arming: {e}");
                 return Ok(None);
             }
         };
@@ -161,7 +161,7 @@ impl ClaimTarget {
                 Err(Error::Common(in_use.into()))
             }
             Err(e) => {
-                warn!("no claim with the hold: {e:?}");
+                warn!("no claim with the arming: {e:?}");
                 Ok(None)
             }
         }
@@ -177,7 +177,7 @@ impl Claimed {
     async fn release(self) {
         if let Err(e) = self.hub.claims().release(self.id).call().await {
             // the hub frees it once this program's last connection closes
-            debug!("the claim of a hold is not released: {e:?}");
+            debug!("the claim of an armed level is not released: {e:?}");
         }
     }
 }
@@ -189,26 +189,26 @@ mod tests {
     use ww_client_server::PathKind;
     use ww_client_server::resource_path;
 
-    /// The first command of a program that takes a hold on a level with `#[claim]`.
+    /// The first command of a program that arms a level with `#[claim]`.
     async fn first_command(claims: bool) -> Command {
         let (tx, mut commands) = tokio::sync::mpsc::channel(4);
         let commander = crate::Commander::new(tx);
         let path = resource_path([0]);
-        let mut hold = commander.prepare_hold(PathKind::absolute(&path), "bench");
-        hold.claim = Some(ClaimTarget::new(Weak::new(), &path));
+        let mut arm = commander.prepare_arm(PathKind::absolute(&path), UNib32(0), "bench");
+        arm.asking.claim = Some(ClaimTarget::new(Weak::new(), &path));
         if !claims {
-            hold = hold.without_claim();
+            arm = arm.without_claim();
         }
         tokio::select! {
-            _ = hold.take() => panic!("nobody answers"),
+            _ = arm.send() => panic!("nobody answers"),
             command = commands.recv() => command.expect("a command"),
         }
     }
 
     #[tokio::test]
-    async fn a_hold_is_taken_with_its_claim_or_alone() {
+    async fn a_level_is_armed_with_its_claim_or_alone() {
         assert!(matches!(first_command(true).await, Command::Run(_)));
         let alone = first_command(false).await;
-        assert!(matches!(alone, Command::SendMessage { .. }), "the hold");
+        assert!(matches!(alone, Command::SendMessage { .. }), "the arming");
     }
 }

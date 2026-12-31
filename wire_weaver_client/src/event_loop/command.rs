@@ -67,8 +67,8 @@ pub enum Command {
     /// Renderers of the connection's typed common-error details (API-80): the event loop picks a request's by its
     /// path, its common error carries it.
     DetailRenderers(Arc<crate::detail::DetailRenderers>),
-    /// The connection's holds: the event loop doesn't send a request that waited while the hold on its level was lost
-    /// (SRV-118).
+    /// The connection's armed levels: the event loop doesn't send a request that waited while its level was lost
+    /// (SRV-122).
     Holds(crate::client::hold::state::HoldRegistry),
     /// The device the next [Command::Connect] reaches, as the log lines of its link setup name it. Sent before it on
     /// every connect; without it they name no device.
@@ -202,7 +202,7 @@ pub enum Command {
         trace_event_tx: mpsc::UnboundedSender<TraceEvent>,
     },
 
-    /// Runs this on the event loop's runtime, connected or not: it starts a task there (a hold's feeder, SRV-118).
+    /// Runs this on the event loop's runtime, connected or not: it starts a task there (the pings of an armed level, SRV-122).
     Run(Box<dyn FnOnce() + Send>),
 
     /// Report the link to a tap of `tap` from now on, or to none: what [ClientConfig::tap](crate::ClientConfig::tap)

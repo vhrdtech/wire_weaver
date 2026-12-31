@@ -37,6 +37,7 @@ ww_hub_api = { workspace = true, features = ["std"] }
 ww_local_socket = { workspace = true, features = ["socket"] }
 ww_si.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
+ww_tap.workspace = true
 
 [lints]
 workspace = true

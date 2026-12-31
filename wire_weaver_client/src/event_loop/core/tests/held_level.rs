@@ -1,8 +1,8 @@
-//! Requests that wait while the hold on their level is lost (SRV-118): they would run after the safe state.
+//! Requests that wait while their level is lost (SRV-122): they would run after the safe values.
 
 use super::send_order::Done;
 use super::*;
-use crate::client::hold::state::{HoldRegistry, HoldShared, Place};
+use crate::client::hold::state::{HoldRegistry, Place, Shared};
 use std::sync::Arc;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{
@@ -19,12 +19,12 @@ fn at(place: u32) -> PathKindOwned {
     }
 }
 
-/// The connection's holds, with one at `[0]` taken now.
-fn held(p: &mut Pair, now: Instant) -> Place {
+/// The connection's levels, with one at `[0]` armed now.
+fn armed(p: &mut Pair, now: Instant) -> Place {
     let registry = HoldRegistry::default();
-    let mut place = registry.take(at(0), "motor").expect("free");
-    let hold = HoldShared::new(at(0), "motor".into(), Millis::new(500), now);
-    place.taken(Arc::new(hold));
+    let mut place = registry.place(at(0), "motor").expect("free");
+    let level = Shared::new(at(0), "motor".into(), Millis::new(500), now);
+    place.taken(Arc::new(level));
     p.cmd(now, Command::Holds(registry));
     place
 }
@@ -70,7 +70,7 @@ fn sent(p: &mut Pair) -> Vec<u8> {
 fn assert_lost(mut done: Done) {
     let answer = done.try_recv().expect("answered");
     assert!(
-        matches!(answer, Err(crate::Error::HoldLost(_))),
+        matches!(answer, Err(crate::Error::ArmingLost(_))),
         "{answer:?}"
     );
 }
@@ -80,7 +80,7 @@ async fn a_write_that_waits_for_a_seq_is_not_sent_after_the_loss() {
     let now = super::now();
     let mut p = Pair::new();
     connect(&mut p, now);
-    let _place = held(&mut p, now);
+    let _place = armed(&mut p, now);
     p.tx.max_seq = 1;
     let _first = write(&mut p, now, 1, 10);
     let on = write(&mut p, now, 0, 11);
@@ -98,7 +98,7 @@ async fn a_write_that_waits_for_the_link_is_not_sent_after_the_loss() {
     let now = super::now();
     let mut p = Pair::new();
     connect_until_link_setup(&mut p, now);
-    let _place = held(&mut p, now);
+    let _place = armed(&mut p, now);
     let on = write(&mut p, now, 0, 11);
     let _beside = write(&mut p, now, 1, 12);
 
@@ -109,7 +109,7 @@ async fn a_write_that_waits_for_the_link_is_not_sent_after_the_loss() {
     assert_lost(on);
 }
 
-/// A forwarded request asks its sender's check when it goes out, not when it is handed over (the ww hub's holds).
+/// A forwarded request asks its sender's check when it goes out, not when it is handed over (the ww hub's armed levels).
 #[test]
 fn a_forwarded_request_is_checked_when_it_goes_out() {
     use crate::event_loop::command::{ForwardTag, Forwarded};
@@ -129,7 +129,7 @@ fn a_forwarded_request_is_checked_when_it_goes_out() {
         let timeout = Duration::from_secs(1);
         let check = move || {
             if over.load(Ordering::Relaxed) {
-                Err(crate::Error::User("the hold is over".into()))
+                Err(crate::Error::User("its arming ended".into()))
             } else {
                 Ok(())
             }
@@ -147,7 +147,7 @@ fn a_forwarded_request_is_checked_when_it_goes_out() {
     forward(ForwardTag::Answered(1), 11);
     forward(ForwardTag::Answered(2), 12);
 
-    // one goes out while the hold is open, the other one waits until it is over
+    // one goes out while the level is armed, the other one waits until it is over
     reply(&mut p, now, 1, &[0]);
     assert_eq!(p.take_sent().len(), 1);
     over.store(true, Ordering::Relaxed);

@@ -1,10 +1,12 @@
 //! Levels a program arms through the trait `ww_arming::Arming` (SRV-122): it takes a level, pings, and the device writes
 //! the level's safe values when the pings stop. See [Commander::prepare_arm](crate::Commander::prepare_arm).
 
-use crate::client::hold::kept::{Ask, Asking, Ending, KeptLevel, Protocol, Terms};
-use crate::client::hold::state::{HoldRegistry, LevelLost, Loss, Sign};
+use crate::client::hold::clock;
+use crate::client::hold::kept::{Ask, Asking, Ending, KeptLevel, Terms};
+use crate::client::hold::state::{HoldRegistry, Sign};
+use crate::rt::StdInstant;
 use crate::{CallError, DecodeReply, Error, Promise};
-use std::fmt::{Debug, Formatter};
+use std::fmt::{Debug, Display, Formatter};
 use std::time::Duration;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned, UNib32};
@@ -20,7 +22,12 @@ pub(crate) mod paths;
 pub(crate) mod tell;
 
 /// A level this program had armed and has no more: which one, since when and why. See [Error::ArmingLost].
-pub type ArmingLost = LevelLost<ArmingLoss>;
+#[derive(Clone, Debug)]
+pub struct ArmingLost {
+    level: String,
+    pub(crate) since: StdInstant,
+    why: ArmingLoss,
+}
 
 /// Why a level is no longer armed.
 #[derive(Clone, Debug)]
@@ -38,16 +45,32 @@ pub enum ArmingLoss {
     },
 }
 
-impl Loss for ArmingLoss {
-    const HAS: &'static str = "armed";
-
-    fn silent(time: Millis<u32>) -> Self {
-        ArmingLoss::Silent { time }
+impl ArmingLost {
+    pub(crate) fn new(level: String, since: StdInstant, why: ArmingLoss) -> Self {
+        ArmingLost { level, since, why }
     }
 
-    fn describe(&self, level: &str, ago: Duration, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(f, "the arming of {level} was lost {ago:?} ago: ")?;
-        let end = match self {
+    /// The level, by its name in the API: `supply[1]`.
+    pub fn level(&self) -> &str {
+        &self.level
+    }
+
+    /// Why.
+    pub fn why(&self) -> &ArmingLoss {
+        &self.why
+    }
+
+    /// The time since it ended, or since this program learned of it where nobody knows more.
+    pub fn ago(&self) -> Duration {
+        clock::now().saturating_duration_since(self.since)
+    }
+}
+
+impl Display for ArmingLost {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let ago = Duration::from_millis(self.ago().as_millis().try_into().unwrap_or(u64::MAX));
+        write!(f, "the arming of {} was lost {ago:?} ago: ", self.level)?;
+        let end = match &self.why {
             ArmingLoss::Ended(end) => end,
             ArmingLoss::Unknown => {
                 return f.write_str(
@@ -73,8 +96,12 @@ impl Loss for ArmingLoss {
             failed => write!(f, ", {failed} safe values failed"),
         }
     }
+}
 
-    fn into_error(lost: ArmingLost) -> Error {
+impl std::error::Error for ArmingLost {}
+
+impl From<ArmingLost> for Error {
+    fn from(lost: ArmingLost) -> Self {
         Error::ArmingLost(Box::new(lost))
     }
 }
@@ -109,22 +136,22 @@ pub(crate) struct ArmingCalls {
 }
 
 impl ArmingCalls {
-    /// The calls of the trait mounted at item `mount`.
+    /// The calls of the trait mounted at item `mount` of `level`, for the program whose levels `registry` has.
     pub(crate) fn mounted_at(
         mount: UNib32,
-    ) -> impl FnOnce(&HoldRegistry, &PathKindOwned) -> Result<Self, Error> {
-        move |registry, level| {
-            let PathKindOwned::Absolute { path } = level else {
-                return Err(Error::User(
-                    "a level is armed by its path: the API of this device isn't known".into(),
-                ));
-            };
-            let mut arming = path.clone();
-            arming.push(ResourceIndex::new(mount));
-            registry.note_arming(arming);
-            let id = registry.arm_id();
-            Ok(ArmingCalls { id, mount })
-        }
+        registry: &HoldRegistry,
+        level: &PathKindOwned,
+    ) -> Result<Self, Error> {
+        let PathKindOwned::Absolute { path } = level else {
+            return Err(Error::User(
+                "a level is armed by its path: the API of this device isn't known".into(),
+            ));
+        };
+        let mut arming = path.clone();
+        arming.push(ResourceIndex::new(mount));
+        registry.note_arming(arming);
+        let id = registry.arm_id();
+        Ok(ArmingCalls { id, mount })
     }
 
     fn call(&self, level: &PathKindOwned, method: u32, args: Vec<u8>) -> Ask {
@@ -144,12 +171,9 @@ impl ArmingCalls {
         let args = DisarmArgs { id: self.id, how }.to_ww_bytes_owned()?;
         Ok(self.call(level, calls::DISARM, args))
     }
-}
 
-impl Protocol for ArmingCalls {
-    type Loss = ArmingLoss;
-
-    fn take(
+    /// Takes `level` for the program named `who`.
+    pub(crate) fn take(
         &self,
         level: &PathKindOwned,
         time: Option<Millis<u32>>,
@@ -165,7 +189,8 @@ impl Protocol for ArmingCalls {
         Ok(self.call(level, calls::ARM, args.to_ww_bytes_owned()?))
     }
 
-    fn taken(answer: &[u8]) -> Result<Terms, Error> {
+    /// The device's answer to it.
+    pub(crate) fn taken(answer: &[u8]) -> Result<Terms, Error> {
         let granted = Granted::from_ww_bytes_owned(answer)?;
         Ok(Terms {
             time: Millis::new(granted.time.get().0),
@@ -173,12 +198,14 @@ impl Protocol for ArmingCalls {
         })
     }
 
-    fn sign(&self, level: &PathKindOwned) -> Result<Ask, Error> {
+    /// A sign of life for `level`.
+    pub(crate) fn sign(&self, level: &PathKindOwned) -> Result<Ask, Error> {
         let args = PingArgs { id: self.id }.to_ww_bytes_owned()?;
         Ok(self.call(level, calls::PING, args))
     }
 
-    fn signed(answer: &[u8]) -> Result<Sign<ArmingLoss>, Error> {
+    /// What the device's answer to it says.
+    pub(crate) fn signed(answer: &[u8]) -> Result<Sign, Error> {
         let answer: Result<(), CallError<NotArmed>> = DecodeReply::decode_reply(answer);
         let why = match answer {
             Ok(()) => return Ok(Sign::Kept),
@@ -187,16 +214,19 @@ impl Protocol for ArmingCalls {
             Err(CallError::Device(_)) => return Ok(Sign::Unclear),
             Err(e) => return Err(Error::Other(e.to_string())),
         };
-        Ok(Sign::Over { why, ago: None })
+        Ok(Sign::Over(why))
     }
 
+    /// Whether a sign that failed with this error never reached the device, so that it says nothing about the level.
+    ///
     /// A device never answers a ping with `InUse`. The ww hub does, for another program's claim, until it was told of the
     /// level: right after a handover, or always where it is older than `Hub::armed`.
-    fn is_kept_out(e: &Error) -> bool {
+    pub(crate) fn is_kept_out(e: &Error) -> bool {
         matches!(e.common(), Some(RawCommonErrorOwned::InUse { .. }))
     }
 
-    fn lost(&self, level: &PathKindOwned) -> Result<Ask, Error> {
+    /// The program is gone.
+    pub(crate) fn lost(&self, level: &PathKindOwned) -> Result<Ask, Error> {
         self.disarm(level, End::Lost)
     }
 }
@@ -250,8 +280,7 @@ impl PreparedArm {
     /// `InUse` with the other program's name while it has the level or its claim, [Error::User] while this program has
     /// the level armed already, and for a level named by a global trait of a device whose API isn't known.
     pub async fn send(self) -> Result<Armed, Error> {
-        let calls = ArmingCalls::mounted_at(self.mount);
-        let kept = self.asking.take(calls).await?;
+        let kept = self.asking.take(self.mount).await?;
         Ok(Armed { kept })
     }
 
@@ -261,8 +290,7 @@ impl PreparedArm {
     ///
     /// As [send](Self::send).
     pub fn blocking_send(self) -> Result<Armed, Error> {
-        let calls = ArmingCalls::mounted_at(self.mount);
-        let kept = self.asking.blocking_take(calls)?;
+        let kept = self.asking.blocking_take(self.mount)?;
         Ok(Armed { kept })
     }
 
@@ -290,7 +318,7 @@ impl PreparedArm {
 /// Dropping it tells the device that the program is lost: the level goes to its safe values. Only
 /// [disarm](Self::disarm) says that the program is done.
 pub struct Armed {
-    kept: KeptLevel<ArmingCalls>,
+    kept: KeptLevel,
 }
 
 /// The level and the time, never the id.
@@ -374,7 +402,7 @@ impl Armed {
 /// The end of an arming, see [Armed::disarm].
 #[must_use = "PreparedDisarm ends the arming as lost, unless send() or blocking_send() is used"]
 pub struct PreparedDisarm {
-    ending: Ending<ArmingCalls>,
+    ending: Ending,
     how: End,
     timeout_override: Option<Duration>,
 }

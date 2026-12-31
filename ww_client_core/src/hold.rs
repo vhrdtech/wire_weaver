@@ -1,14 +1,14 @@
-//! When a program gives the next sign of life for a level it holds (SRV-118) or has armed (SRV-122), and when it has to
+//! When a program gives the next sign of life for a level it has armed (SRV-122), and when it has to
 //! take the level for lost.
 
 use ww_client_server::terms::Millis;
 
 use crate::time::{Span, Time};
 
-/// Signs of life in one hold time. Two in a row may be lost: the third goes out with a part of the time left for it.
+/// Signs of life in the time of one arming. Two in a row may be lost: the third goes out with a part of the time left for it.
 pub const FEEDS_PER_TIME: u32 = 4;
 
-/// The times of one hold on the holder's own clock: the client's loop asks it what is due.
+/// The times of one arming on the program's own clock: the client's loop asks it what is due.
 #[derive(Clone, Copy, Debug)]
 pub struct Feeding<T: Time> {
     time: T::Span,
@@ -20,7 +20,7 @@ pub struct Feeding<T: Time> {
 }
 
 impl<T: Time> Feeding<T> {
-    /// A hold granted for `time`, asked for at `taken`.
+    /// An arming granted for `time`, asked for at `taken`.
     pub fn new(time: Millis<u32>, taken: T) -> Self {
         Feeding {
             time: T::Span::from_millis(time),
@@ -41,14 +41,14 @@ impl<T: Time> Feeding<T> {
         self.in_flight = true;
     }
 
-    /// The device answered the last one: the hold is open.
+    /// The device answered the last one: the level is armed.
     pub fn answered(&mut self) {
         if core::mem::take(&mut self.in_flight) {
             self.answered = self.sent;
         }
     }
 
-    /// From when on the device may have ended the hold, without another answer. The device counts from when a sign
+    /// From when on the device may have ended the arming, without another answer. The device counts from when a sign
     /// arrived, so it never ends one earlier.
     pub fn lost_at(&self) -> T {
         self.answered.after(self.time)

@@ -7,7 +7,7 @@ pub mod dyn_client;
 pub mod dyn_observe;
 pub mod dyn_positioned;
 pub mod dynamic;
-pub mod hold;
+pub(crate) mod hold;
 pub(crate) mod inner_views;
 pub mod introspect;
 pub mod keyed;

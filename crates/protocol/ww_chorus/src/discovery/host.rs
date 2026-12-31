@@ -475,7 +475,7 @@ impl HostPresence {
         if !self.speaks() || now < self.next_at {
             return None;
         }
-        self.next_at = now + self.half_periods(2);
+        self.next_at = now + self.half_periods::<2>();
         self.sent_at = Some(now);
         self.announced_at.get_or_insert(now);
         let seconds = now.saturating_sub(self.started_at) / 1_000_000;
@@ -533,15 +533,15 @@ impl HostPresence {
     }
 
     fn settles_at(&self) -> u64 {
-        self.started_at + self.half_periods(3) + u64::from(self.host.0 >> 14)
+        self.started_at + self.half_periods::<3>() + u64::from(self.host.0 >> 14)
     }
 
     /// Silence after which a host has left, as a node is offline: 3 periods and a half.
     fn timeout(&self) -> u64 {
-        self.half_periods(2 * OFFLINE_AFTER + 1)
+        self.half_periods::<{ 2 * OFFLINE_AFTER + 1 }>()
     }
 
-    fn half_periods(&self, count: u64) -> u64 {
-        count * u64::from(self.period.get()) * 500
+    fn half_periods<const N: u64>(&self) -> u64 {
+        N * u64::from(self.period.get()) * 500
     }
 }

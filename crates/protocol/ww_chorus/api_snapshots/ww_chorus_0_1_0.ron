@@ -1,6 +1,6 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 3af65cf2702e8967f331dfa8ff46b2edb0c623e6b97fd77657d97ca6d19ffd7f
+// shrink_wrap sha256: 620d164174543dd77e62741678fd463258c62e3fab6f494f8102e4f831eca36e
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
@@ -273,14 +273,14 @@
         188,
         206,
         39,
-        122,
-        97,
-        25,
-        126,
-        160,
-        240,
-        228,
-        43,
+        72,
+        4,
+        192,
+        132,
+        28,
+        83,
+        168,
+        87,
     ]),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "One Chorus message on Data1: its kind first, then only what that kind needs.",
@@ -458,6 +458,12 @@
         ], ident: "Bulk", fields: Unnamed([
             (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 22), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 12, since: None),
+        (docs: [
+            "A host\'s announcement, once a second to All (CBUS-27): one classic CAN frame with its kind. Nodes ignore it, and",
+            "so do hosts of a build that doesn\'t know the kind.",
+        ], ident: "Host", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 23), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 13, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "The item a request is about: a trait and the item\'s resource path inside it, as in the trait\'s own",
@@ -622,18 +628,18 @@
             "Offers a transfer, or goes on with it. Every node it reaches answers with a report.",
         ], ident: "Announce", fields: Named([
             (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 23)),
+                Type(OutOfLine(type_idx: 24)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "The transfer.",
             ], slot: None, series_opaque: false),
             (ident: Some("round"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 24)),
+                Type(OutOfLine(type_idx: 25)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "The number of this question.",
             ], slot: None, series_opaque: false),
-            (ident: Some("offer"), default: None, since: None, ty: OutOfLine(type_idx: 25), docs: [
+            (ident: Some("offer"), default: None, since: None, ty: OutOfLine(type_idx: 26), docs: [
                 "What it brings.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 0, since: None),
@@ -641,7 +647,7 @@
             "One chunk. Not answered.",
         ], ident: "Chunk", fields: Named([
             (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 23)),
+                Type(OutOfLine(type_idx: 24)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "The transfer.",
@@ -661,13 +667,13 @@
             "Asks every node it reaches for a report.",
         ], ident: "Query", fields: Named([
             (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 23)),
+                Type(OutOfLine(type_idx: 24)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "The transfer.",
             ], slot: None, series_opaque: false),
             (ident: Some("round"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 24)),
+                Type(OutOfLine(type_idx: 25)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "The number of this question.",
@@ -677,18 +683,18 @@
             "A node\'s answer to an announcement or a query, to the sender alone.",
         ], ident: "Report", fields: Named([
             (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 23)),
+                Type(OutOfLine(type_idx: 24)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "The transfer.",
             ], slot: None, series_opaque: false),
             (ident: Some("round"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 24)),
+                Type(OutOfLine(type_idx: 25)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "The question\'s number.",
             ], slot: None, series_opaque: false),
-            (ident: Some("progress"), default: None, since: None, ty: OutOfLine(type_idx: 26), docs: [
+            (ident: Some("progress"), default: None, since: None, ty: OutOfLine(type_idx: 27), docs: [
                 "How far the node is.",
             ], slot: None, series_opaque: false),
         ]), discriminant: 3, since: None),
@@ -696,7 +702,7 @@
             "The sender gives up: the nodes forget the transfer. Not answered.",
         ], ident: "Abort", fields: Named([
             (ident: Some("transfer"), default: None, since: None, ty: Instance(type_idx: 3, args: [
-                Type(OutOfLine(type_idx: 23)),
+                Type(OutOfLine(type_idx: 24)),
                 Type(NumericAny(Base(U8))),
             ]), docs: [
                 "The transfer.",
@@ -705,6 +711,24 @@
     ], path: Some([
         "bulk",
     ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 5, type_name: "HostHeartbeat", signature: [
+        215,
+        55,
+        83,
+        106,
+        127,
+        64,
+        166,
+        253,
+        142,
+        106,
+        151,
+        50,
+        66,
+        223,
+        7,
+        250,
+    ]),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "A bulk transfer of one sender: `Seq<Transfer, u8>` numbers them.",
     ], ident: "Transfer", generics: [], fields: Unit, sparse: false, path: Some([
@@ -754,7 +778,7 @@
         ]), docs: [
             "Bytes of the whole.",
         ], slot: None, series_opaque: false),
-        (ident: Some("crc"), default: None, since: None, ty: OutOfLine(type_idx: 27), docs: [
+        (ident: Some("crc"), default: None, since: None, ty: OutOfLine(type_idx: 28), docs: [
             "The checksum of the whole.",
         ], slot: None, series_opaque: false),
         (ident: Some("trait_gid"), default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [
@@ -812,7 +836,7 @@
         (docs: [
             "The verdict: the node didn\'t take it, or it went wrong.",
         ], ident: "Failed", fields: Unnamed([
-            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 28), docs: [], slot: None, series_opaque: false),
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 29), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 4, since: None),
     ], path: Some([
         "bulk",

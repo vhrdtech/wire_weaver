@@ -12,7 +12,6 @@ use wire_weaver::lock::{AccessMode, BUTTON_WINDOW_DEFAULT, NodeLock};
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::un::U23;
-use wire_weaver_client::WwClient;
 use wire_weaver_client::can::discovery::{
     BoardError, BusDiscovery, DiscoveryConfig, DiscoveryEvent,
 };

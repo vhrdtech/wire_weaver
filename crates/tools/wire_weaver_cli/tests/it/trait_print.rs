@@ -76,6 +76,7 @@ round_trips! {
     cfg_variants_narrow: "tests/cfg_variants_narrow_api", "CfgVariants";
     chorus_bus: "tests/chorus_bus_api", "Robot";
     chorus_node_joint_board_joint_board: "tests/chorus_node_api", "joint_board::JointBoard";
+    chorus_node_locked_board_locked_board: "tests/chorus_node_api", "locked_board::LockedBoard";
     chorus_node_torso_torso: "tests/chorus_node_api", "torso::Torso";
     client_docs: "tests/client_docs_api", "RootApi";
     client_routes: "tests/client_routes_api", "Routes";

@@ -462,25 +462,25 @@ three numbers:
 These are the blocking server's costs at the firmware's profile `fw-z` (`opt-level = "z"`):
 
 ```console
---8<-- "docs/generated/measured/holds.txt:58:75"
+--8<-- "docs/generated/measured/holds.txt:30:47"
 
---8<-- "docs/generated/measured/holds.txt:134:151"
+--8<-- "docs/generated/measured/holds.txt:106:123"
 ```
 
 ??? note "The async server at `fw-z`"
 
     ```console
-    --8<-- "docs/generated/measured/holds.txt:77:94"
+    --8<-- "docs/generated/measured/holds.txt:49:66"
 
-    --8<-- "docs/generated/measured/holds.txt:153:170"
+    --8<-- "docs/generated/measured/holds.txt:125:142"
     ```
 
 ??? note "Both servers at `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/holds.txt:96:132"
+    --8<-- "docs/generated/measured/holds.txt:68:104"
 
-    --8<-- "docs/generated/measured/holds.txt:172:208"
+    --8<-- "docs/generated/measured/holds.txt:144:180"
     ```
 
 The client library sends a ping each quarter of the level's time. A level with 500 ms gets eight pings a second, and the

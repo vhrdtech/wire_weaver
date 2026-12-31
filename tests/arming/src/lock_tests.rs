@@ -29,6 +29,13 @@ fn a_locked_machine_refuses_what_it_should() {
         .ask(HOST_A, |seq| call(seq, LASER_HEAD))
         .refused(err_seq::REQUEST_DENIED);
     assert!(device.ran().is_empty());
+
+    // the same request reaches the slot of an open machine
+    let mut device = Device::connected();
+    arm(&mut device, HOST_A, LASER, A);
+    device.queue(HOST_A, |seq| call(seq, LASER_HEAD));
+    device.run();
+    assert_eq!(device.ran(), ["laser.head"]);
 }
 
 #[test]

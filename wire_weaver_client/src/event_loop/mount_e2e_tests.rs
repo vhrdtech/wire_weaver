@@ -203,6 +203,8 @@ struct Slot {
     write_fails: bool,
     /// The device is of a build that doesn't know `ExtendedKind::InLoad`.
     knows_no_loads: bool,
+    /// The slot can't tell its presence: its handler fails.
+    presence_fails: bool,
 }
 
 impl Slot {
@@ -224,6 +226,9 @@ impl Slot {
         let seq = request.seq.0;
         let (tags, loads, kind) = opened(request.kind);
         match (&ids[..], kind) {
+            ([SLOT, PRESENCE], RequestKindOwned::Read) if self.presence_fails => {
+                vec![failed(seq, ErrorKind::Internal)]
+            }
             ([SLOT, PRESENCE], RequestKindOwned::Read) => {
                 assert!(tags.is_empty(), "the slot's own items carry no tag of it");
                 vec![value(seq, &self.presence().to_ww_bytes_owned().unwrap())]
@@ -446,6 +451,7 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
         commit_fails: false,
         write_fails: false,
         knows_no_loads: false,
+        presence_fails: false,
     }));
     let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
     let mut cmd = Commander::new(cmd_tx.clone());
@@ -610,6 +616,13 @@ impl Bench {
         for answer in answers {
             self.events.send(answer).unwrap();
         }
+    }
+
+    /// What the device holds back is lost with the link, and it holds back nothing more.
+    fn lose_held(&self) {
+        let mut slot = self.slot.locked();
+        slot.hold = None;
+        slot.late.clear();
     }
 
     /// A commit of the whole mounted API in `cmd`, whose path from the device is `ids`, that the device got but holds
@@ -1389,4 +1402,148 @@ async fn an_old_hub_refuses_a_view_with_tags() {
     b.slot.locked().load = None;
     let view = b.view().await.unwrap();
     assert_eq!(call(view.commander(), 1).await.unwrap(), 1);
+}
+
+/// A log kept in memory.
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.locked().write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The warnings logged on this thread from now on, where the client's tasks run in these tests.
+struct Warnings {
+    log: Log,
+    _logged: tracing::subscriber::DefaultGuard,
+}
+
+impl Warnings {
+    fn capture() -> Self {
+        let log = Log::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::WARN)
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish();
+        Warnings {
+            log,
+            _logged: tracing::subscriber::set_default(subscriber),
+        }
+    }
+
+    fn text(&self) -> String {
+        String::from_utf8(self.log.0.locked().clone()).unwrap()
+    }
+}
+
+/// What a view asks when another module came, and the device leaves unanswered until the link goes.
+const ASKED_OF_A_MODULE: [&[u32]; 2] = [&[SLOT, PRESENCE], &[SLOT, API]];
+
+/// The link closes for good while the view learns another module: its follower ends, and nothing is wrong with the API.
+#[tokio::test]
+async fn a_close_while_a_view_learns_is_no_warning() {
+    for asked in ASKED_OF_A_MODULE {
+        let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+        let view = b.view().await.unwrap();
+        let mut status = view.status();
+        status.mark_unchanged();
+        let warnings = Warnings::capture();
+        b.hold(asked);
+        b.load(Module::disk());
+        b.announce();
+        b.held().await;
+
+        b.cmd.disconnect().asynch().await.unwrap();
+        // closed once the follower returned
+        let followed = tokio::time::timeout(Duration::from_secs(10), status.changed()).await;
+        assert!(followed.expect("the follower ends").is_err(), "{asked:?}");
+        assert_eq!(warnings.text(), "", "{asked:?}");
+    }
+}
+
+/// The link goes while the view learns another module, and comes back: the view learns it then, its introspection data
+/// too, also at a slot that doesn't count its loads.
+#[tokio::test]
+async fn a_view_learns_once_the_link_is_back() {
+    for asked in ASKED_OF_A_MODULE {
+        for load in [None, Some(1)] {
+            let mut b = bench(Module::lamp(), load, crate::DEFAULT_MAX_SEQ).await;
+            let view = b.view().await.unwrap();
+            let warnings = Warnings::capture();
+            b.hold(asked);
+            b.load(Module::disk());
+            b.announce();
+            b.held().await;
+
+            b.lose_held();
+            b.reconnect().await;
+            handled(&view, "disk", load.map(|load| load + 1)).await;
+            let learned = view.commander().device_introspect();
+            assert!(learned.is_some(), "{asked:?} {load:?}");
+            assert_eq!(call(view.commander(), 3).await.unwrap(), 3);
+            assert_eq!(warnings.text(), "", "{asked:?} {load:?}");
+        }
+    }
+}
+
+/// The link goes while the view observes its level again in the module that came: no warning, and it is observed once
+/// the link is back.
+#[tokio::test]
+async fn a_view_resumes_once_the_link_is_back() {
+    let lamp = Module::lamp();
+    let mut b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    let root = DynResource::root(cmd.device_introspect().unwrap().api_bundle);
+    let _on = root
+        .observe(cmd, BTreeMap::from([(ON, on_change(Duration::ZERO))]))
+        .await
+        .unwrap();
+    let observed = |b: &Bench| b.seen().iter().filter(|s| s.path.is_empty()).count();
+    assert_eq!(observed(&b), 1);
+
+    let warnings = Warnings::capture();
+    // the same API again: nothing to learn, only to observe
+    b.hold(&[SLOT, API]);
+    b.load(lamp);
+    b.announce();
+    b.held().await;
+    b.lose_held();
+    b.reconnect().await;
+    let again = async {
+        while observed(&b) < 2 {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), again)
+        .await
+        .expect("the level is observed again");
+    assert_eq!(warnings.text(), "");
+}
+
+/// A slot that can't tell what is mounted, on a link that is up, is still a warning.
+#[tokio::test]
+async fn a_view_that_cannot_learn_warns() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let _view = b.view().await.unwrap();
+    let warnings = Warnings::capture();
+    b.slot.locked().presence_fails = true;
+    b.load(Module::disk());
+    b.announce();
+    let warned = async {
+        while !warnings.text().contains("the mounted API is not usable") {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), warned)
+        .await
+        .expect("the view warns");
 }

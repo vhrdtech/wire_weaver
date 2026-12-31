@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Closing a link while a mount view learns its API no longer warns of an unusable API (SRV-129). See `wire_weaver_client`.
+
 ## [0.30.0] - 2026-12-31
 
 - `WW_HUB=off` now keeps `ww dfu` and rework commands away from the hub (SRV-32). See `ww_plugin`.

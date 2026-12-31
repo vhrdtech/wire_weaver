@@ -509,6 +509,39 @@ impl From<wire_weaver::shrink_wrap::Error> for Error {
 // }
 
 impl Error {
+    /// Says only that the link or the event loop is gone, as at any close: nothing about what was asked. A task in the
+    /// background that gets it has nothing to warn of, whoever uses the connection is told by its state. What a
+    /// transport failed with ([Error::Transport]) isn't one of them.
+    pub(crate) fn is_link_gone(&self) -> bool {
+        matches!(
+            self,
+            Error::EventLoopNotRunning
+                | Error::RxDispatcherNotRunning
+                | Error::Disconnected
+                | Error::CmdTxDropped
+                | Error::ExitRequested
+                | Error::NoPingFromDevice
+        )
+    }
+
+    /// [Self::is_link_gone] of a failed download, which reads a stream: it also ends with the link.
+    pub(crate) fn is_link_gone_in(e: &anyhow::Error) -> bool {
+        use crate::{RawStreamEvent, StreamError};
+        if let Some(e) = e.downcast_ref::<Error>() {
+            return e.is_link_gone();
+        }
+        match e.downcast_ref::<StreamError>() {
+            Some(StreamError::Closed) => true,
+            Some(StreamError::UnexpectedEvent(event)) => {
+                matches!(event, RawStreamEvent::Disconnected)
+            }
+            Some(StreamError::Other(e)) => e.is_link_gone(),
+            _ => false,
+        }
+    }
+}
+
+impl Error {
     /// The device has no implementation of the called item: its handler returned `Unimplemented`
     /// (`RpcResult`, `GetResult`, `SetResult`), or the device's API doesn't have it ([Error::NotImplementedByDevice],
     /// known locally from introspection), or it says it can't ([Error::Unsupported], known from the connection). For
@@ -962,6 +995,31 @@ mod tests {
         assert_eq!(e.to_string(), "'T::m' is not implemented by the device");
         let e: call::CallError<u8> = CallError::<u8>::Client(Error::Disconnected).into();
         assert!(matches!(e, call::CallError::Unavailable(Some(_))));
+    }
+
+    #[test]
+    fn a_link_that_is_gone_is_told_from_a_failure() {
+        use crate::{RawStreamEvent, StreamError};
+        let gone = [
+            Error::Disconnected.into(),
+            Error::EventLoopNotRunning.into(),
+            StreamError::Closed.into(),
+            StreamError::UnexpectedEvent(RawStreamEvent::Disconnected).into(),
+            StreamError::Other(Error::Disconnected).into(),
+        ];
+        for e in &gone {
+            assert!(Error::is_link_gone_in(e), "{e}");
+        }
+        let failed = [
+            Error::Timeout.into(),
+            Error::Transport("not encoded".into()).into(),
+            remote(ww_client_server::ErrorKind::Unavailable).into(),
+            StreamError::Other(Error::Timeout).into(),
+            anyhow::anyhow!("not decoded"),
+        ];
+        for e in &failed {
+            assert!(!Error::is_link_gone_in(e), "{e}");
+        }
     }
 
     #[test]

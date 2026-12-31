@@ -1306,6 +1306,10 @@ impl Keeper {
         commander.clear_const_cache();
         let resumed = match commander.resume_streams().await {
             Ok(n) => n,
+            Err(e) if e.is_link_gone() => {
+                debug!("streams wait for the next reconnect: {e}");
+                0
+            }
             Err(e) => {
                 warn!("resuming streams after a reconnect: {e}");
                 0
@@ -1842,6 +1846,13 @@ async fn learn_facts(
         ),
         false => None,
     };
+    if let Some(Err(e)) = &sent
+        && commander.view_state().is_some()
+        && crate::Error::is_link_gone_in(e)
+    {
+        // a view learns again once the link is back: taken as learned, the API would stay without its data
+        return Err(crate::Error::Disconnected);
+    }
     let local = commander.clone();
     off_runtime(move || learn_sent(&local, learning, sent)).await
 }
@@ -1957,6 +1968,10 @@ fn take_sent(
         Ok(None) => {
             debug!("device has introspection disabled and its API is not in the cache");
             true
+        }
+        Err(e) if crate::Error::is_link_gone_in(&e) => {
+            debug!("no device introspection data, the link went: {e:#}");
+            false
         }
         Err(e) => {
             warn!("Failed to get device introspection data: {e:#}");

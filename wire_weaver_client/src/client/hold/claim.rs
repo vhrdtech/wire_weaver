@@ -94,6 +94,7 @@ impl ClaimTarget {
                     }
                 }
                 Ok(None) => {}
+                Err(e) if e.is_link_gone() => debug!("no claim, the connection is gone: {e}"),
                 Err(e) => warn!("the hold goes on without its claim: {e}"),
             }
         }

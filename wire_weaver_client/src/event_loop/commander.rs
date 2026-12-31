@@ -906,8 +906,8 @@ impl Commander {
         let mut resumed = 0;
         for (shared, cmd, done_rx) in self.resume_commands()? {
             self.transport().send_command(cmd).await?;
-            let ok = matches!(done_rx.await, Ok(Ok(_)));
-            resumed += self.resumed(&shared, ok);
+            let answer = done_rx.await.unwrap_or(Err(Error::EventLoopNotRunning));
+            resumed += self.resumed(&shared, answer);
         }
         let transport = self.transport();
         for route in self.observed_levels() {
@@ -1063,8 +1063,10 @@ impl Commander {
         let mut resumed = 0;
         for (shared, cmd, done_rx) in self.resume_commands()? {
             self.transport().send_command_blocking(cmd)?;
-            let ok = matches!(done_rx.blocking_recv(), Ok(Ok(_)));
-            resumed += self.resumed(&shared, ok);
+            let answer = done_rx
+                .blocking_recv()
+                .unwrap_or(Err(Error::EventLoopNotRunning));
+            resumed += self.resumed(&shared, answer);
         }
         let transport = self.transport();
         for route in self.observed_levels() {
@@ -1119,7 +1121,9 @@ impl Commander {
             (Some(cursor), Some(answer)) => SinkLink::continues(cursor, answer),
             _ => false,
         };
-        if cursor.is_some() && !continues {
+        if matches!(&answer, Some(Err(e)) if e.is_link_gone()) {
+            debug!("a credit sink session was not resumed: {answer:?}");
+        } else if cursor.is_some() && !continues {
             warn!("a credit sink session could not be resumed: {answer:?}");
         }
         link.resume(Resumed {
@@ -1154,6 +1158,10 @@ impl Commander {
     ) -> usize {
         match route.resumed(generation, answer) {
             Ok(()) => 1,
+            Err(e) if e.is_link_gone() => {
+                debug!("a level was not observed again: {e}");
+                0
+            }
             Err(e) => {
                 warn!("observing a level could not be resumed: {e}");
                 0
@@ -1312,11 +1320,12 @@ impl Commander {
         Ok(commands)
     }
 
-    fn resumed(&self, shared: &Shared, ok: bool) -> usize {
-        if ok {
-            return 1;
+    fn resumed(&self, shared: &Shared, answer: Result<Vec<u8>, Error>) -> usize {
+        match answer {
+            Ok(_) => return 1,
+            Err(e) if e.is_link_gone() => debug!("a stream was not resumed, it ends: {e}"),
+            Err(e) => warn!("a stream could not be resumed, it ends: {e}"),
         }
-        warn!("a stream could not be resumed, it ends");
         shared.lock().ended();
         shared.wake();
         0

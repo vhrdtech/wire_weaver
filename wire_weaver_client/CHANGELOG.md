@@ -9,6 +9,8 @@
 
 ### Fixes
 
+- A link that closes while a mount view learns its API or resumes streams logs no warning any more (SRV-129).
+- A mount view whose link went during the download learns the API's introspection data after the reconnect (SRV-129).
 - A client whose property is `+observe` uses an older device where it is not: reads and writes work (EVO-118).
 - Observing only properties the device doesn't observe fails with `Error::Unsupported` naming them, instead of waiting forever (EVO-118).
 - A kept observer ends after a reconnect onto a device that observes none of its properties (EVO-118).

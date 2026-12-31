@@ -178,7 +178,10 @@ impl GlobalPaths {
                 let sent = Introspect::new(transport, api_version, api_hash.clone(), self.resolver)
                     .get_as_sent()
                     .await
-                    .map_err(|e| Error::Other(format!("{e:#}")))?;
+                    .map_err(|e| match Error::is_link_gone_in(&e) {
+                        true => Error::Disconnected,
+                        false => Error::Other(format!("{e:#}")),
+                    })?;
                 let Some((sent, size)) = sent else {
                     return Ok::<_, Error>(None);
                 };
@@ -199,6 +202,10 @@ impl GlobalPaths {
             .await;
         match fetched {
             Ok(api) => api.clone(),
+            Err(e) if e.is_link_gone() => {
+                debug!("a global trait path is not resolved: {e}");
+                None
+            }
             Err(e) => {
                 warn!("no introspection data to resolve a global trait path with: {e}");
                 None

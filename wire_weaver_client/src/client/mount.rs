@@ -449,6 +449,12 @@ impl Follower {
             let presence = match &fresh {
                 Some(MountPresenceOwned::Up { .. }) | None => match parts.learn().await {
                     Ok(presence) => presence,
+                    Err(e) if e.is_link_gone() => {
+                        // as after `Disconnected`, which the observer tells too, unless it ends
+                        debug!("mount slot {:?}: not learned, {e}", self.slot);
+                        gap = true;
+                        continue;
+                    }
                     Err(e) => {
                         warn!(
                             "mount slot {:?}: the mounted API is not usable: {e}",
@@ -474,6 +480,11 @@ impl Follower {
                     match parts.view.resume_streams().await {
                         Ok(n) if n > 0 => debug!("mount slot {:?}: {n} resumed", self.slot),
                         Ok(_) => {}
+                        Err(e) if e.is_link_gone() => {
+                            debug!("mount slot {:?}: streams wait, {e}", self.slot);
+                            gap = true;
+                            continue;
+                        }
                         Err(e) => warn!("mount slot {:?}: streams not resumed: {e}", self.slot),
                     }
                 }

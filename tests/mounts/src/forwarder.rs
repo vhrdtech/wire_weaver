@@ -2,10 +2,18 @@
 //! the TV of `mounts_api` mounts it at its hub slot and forwards to it with `wire_weaver_server::mount`, a client
 //! reaches the hub through the TV.
 
+use std::future::pending;
+use std::io;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::task::{self, Poll};
 
-use tokio::sync::Semaphore;
+use futures_util::FutureExt;
+use futures_util::future::{BoxFuture, Fuse, FusedFuture};
+use futures_util::io::{AsyncRead, AsyncWrite};
+
+use tokio::sync::{Semaphore, watch};
 use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::{MountNameOwned, MountPresenceOwned};
 use wire_weaver::{EventWriter, MessageSink};
@@ -76,6 +84,7 @@ macro_rules! backend_entries {
     };
 }
 
+pub mod desk;
 pub mod slot_tv;
 
 /// The hub process: adds, hangs, toggles its lamp.
@@ -216,6 +225,8 @@ pub struct HubSocket {
     path: Arc<Mutex<PathBuf>>,
     /// Each link opened takes one for good.
     links: Arc<Semaphore>,
+    /// The links that opened, in that order: what [cut](Self::cut) ends.
+    opened: Arc<Mutex<Vec<watch::Sender<bool>>>>,
 }
 
 impl HubSocket {
@@ -229,12 +240,25 @@ impl HubSocket {
         HubSocket {
             path: Arc::new(Mutex::new(path.into())),
             links: Arc::new(Semaphore::new(links)),
+            opened: Arc::default(),
         }
     }
 
     /// `links` more links open.
     pub fn let_open(&self, links: usize) {
         self.links.add_permits(links);
+    }
+
+    /// Ends the link that opened as number `link`, from 0, and waits until the TV read the end of its stream.
+    pub async fn cut(&self, link: usize) {
+        let cut = self.opened.lock().unwrap()[link].clone();
+        cut.send_replace(true);
+        cut.closed().await;
+    }
+
+    /// Links that opened so far.
+    pub fn opened(&self) -> usize {
+        self.opened.lock().unwrap().len()
     }
 
     /// Links that open from now on reach the process at `path`.
@@ -244,16 +268,70 @@ impl HubSocket {
 }
 
 impl Connect for HubSocket {
-    type Stream = <LocalSocket as Connect>::Stream;
-    type Opening = <LocalSocket as Connect>::Opening;
+    type Stream = HubStream;
+    type Opening = BoxFuture<'static, io::Result<HubStream>>;
 
     fn connect(&self) -> Self::Opening {
-        let HubSocket { path, links } = self.clone();
+        let HubSocket {
+            path,
+            links,
+            opened,
+        } = self.clone();
         Box::pin(async move {
             links.acquire().await.expect("never closed").forget();
             let path = path.lock().unwrap().clone();
-            LocalSocket::new(path).connect().await
+            let stream = LocalSocket::new(path).connect().await?;
+            let (cut, mut is_cut) = watch::channel(false);
+            opened.lock().unwrap().push(cut);
+            let ended: BoxFuture<'static, ()> = Box::pin(async move {
+                if is_cut.wait_for(|cut| *cut).await.is_err() {
+                    pending::<()>().await;
+                }
+            });
+            Ok(HubStream {
+                stream,
+                ended: Mutex::new(ended.fuse()),
+            })
         })
+    }
+}
+
+/// A link to the hub until [HubSocket::cut] ends it.
+pub struct HubStream {
+    stream: <LocalSocket as Connect>::Stream,
+    /// Locked by nobody: a server's backend has to be `Sync`.
+    ended: Mutex<Fuse<BoxFuture<'static, ()>>>,
+}
+
+impl AsyncRead for HubStream {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut task::Context<'_>,
+        buf: &mut [u8],
+    ) -> Poll<io::Result<usize>> {
+        let ended = self.ended.get_mut().unwrap();
+        if ended.is_terminated() || ended.poll_unpin(cx).is_ready() {
+            return Poll::Ready(Ok(0));
+        }
+        Pin::new(&mut self.stream).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for HubStream {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut task::Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.stream).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut task::Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_flush(cx)
+    }
+
+    fn poll_close(mut self: Pin<&mut Self>, cx: &mut task::Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_close(cx)
     }
 }
 
@@ -262,11 +340,10 @@ pub mod tv {
     use super::*;
 
     pub struct Tv {
-        pub mounts: Mounts<HubSocket>,
         pub forwarder: Forwarder<HubSocket, TokioClock>,
         pub valid: Vec<UNib32>,
         pub observe: api_impl::ObserveState,
-        /// Where updates to observers are built, as a TV that is a backend itself needs; `None` sends none.
+        /// Where updates to observers are built, as a view of the slot and a front of this TV need; `None` sends none.
         pub update_buf: Option<Vec<u8>>,
         /// What `poll` got from the mount table, for the tests.
         pub seen: Arc<Mutex<Vec<MountEvent>>>,
@@ -281,7 +358,6 @@ pub mod tv {
             seen: Arc<Mutex<Vec<MountEvent>>>,
         ) -> Self {
             Tv {
-                mounts: mounts.clone(),
                 forwarder: Forwarder::new(mounts, connection, clock),
                 valid: vec![],
                 observe: api_impl::ObserveState::new(Default::default()),
@@ -294,7 +370,7 @@ pub mod tv {
             &mut self,
             _cx: &mut Context<'_, impl EventOut>,
         ) -> GetResult<MountPresenceOwned, CommonError<'_>> {
-            Value(self.mounts.presence(&super::hub_api_path()))
+            Value(self.forwarder.presence(&super::hub_api_path()))
         }
 
         async fn hub_request(
@@ -426,6 +502,7 @@ mod tests {
     mod other_api;
     mod refused_write;
     mod slot_over_wire;
+    mod staged;
     mod ww;
     use std::path::Path;
     use std::time::Duration;
@@ -586,15 +663,21 @@ mod tests {
         /// The TV whose clients are `peer` as its transport sees them, asking `hook` before every request.
         fn start_with(path: &str, peer: Peer, hook: Option<Hook>) -> Self {
             let listener = InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(peer);
-            Self::serve(At::InProcess(path.to_owned(), listener), hook)
+            Self::serve(At::InProcess(path.to_owned(), listener), hook, false)
+        }
+
+        /// The TV sending property updates: a client's view follows its slot.
+        fn start_updating(path: &str) -> Self {
+            let listener = InProcessListener::new(path, MESSAGE_LEN_MAX);
+            Self::serve(At::InProcess(path.to_owned(), listener), None, true)
         }
 
         /// A TV that is a backend itself, on the local socket at `path`.
         fn start_backend(path: &Path) -> Self {
-            Self::serve(At::Socket(path.to_owned()), None)
+            Self::serve(At::Socket(path.to_owned()), None, true)
         }
 
-        fn serve(at: At, hook: Option<Hook>) -> Self {
+        fn serve(at: At, hook: Option<Hook>, sends_updates: bool) -> Self {
             let clock = TokioClock::new();
             let own = ww_self::compressed::bundle_bytes(&tv::api_impl::WW_SELF_BYTES).unwrap();
             let own = Arc::new(ApiBundleOwned::from_ww_bytes_owned(&own).unwrap());
@@ -612,7 +695,6 @@ mod tests {
             if let Some(hook) = hook {
                 server = server.authorize(hook, Some(own.clone()));
             }
-            let is_backend = matches!(at, At::Socket(_));
             let path = match &at {
                 At::InProcess(path, _) => path.clone(),
                 At::Socket(_) => String::new(),
@@ -620,7 +702,7 @@ mod tests {
             let served = tokio::spawn(async move {
                 let make = move |connection: &Connection| {
                     let mut tv = tv::Tv::new(&for_backends, connection, clock, seen.clone());
-                    tv.update_buf = is_backend.then(|| vec![0; MESSAGE_LEN_MAX]);
+                    tv.update_buf = sends_updates.then(|| vec![0; MESSAGE_LEN_MAX]);
                     tv
                 };
                 let forever = std::future::pending::<()>();
@@ -664,7 +746,7 @@ mod tests {
         async fn hub_up(&self, up: bool) {
             soon("the hub's presence", async {
                 while matches!(
-                    self.mounts.presence(&hub_api_path()),
+                    self.mounts.backend_presence(&hub_api_path()),
                     MountPresenceOwned::Up { .. }
                 ) != up
                 {

@@ -27,3 +27,12 @@ pub trait Lamp {
     /// Whether the lamp is on: observed through the forwarder when the backend goes away.
     property!(ro+observe on: bool);
 }
+
+/// A desk whose level waits for a commit: what is staged through a link of the forwarder that fails.
+#[ww_api_root]
+#[effect(edit)]
+trait Desk {
+    /// How high the desk stands, applied by the next commit.
+    #[staged]
+    property!(rw level: u8);
+}

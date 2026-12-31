@@ -3570,6 +3570,7 @@ name = "mounts"
 version = "0.1.0"
 dependencies = [
  "futures-lite",
+ "futures-util",
  "mount_backend_api",
  "mounts_api",
  "serve_trait",

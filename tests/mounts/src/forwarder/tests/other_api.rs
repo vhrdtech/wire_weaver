@@ -24,7 +24,7 @@ fn other_tag() -> ApiTag {
 impl TvProcess {
     /// The tag of the hash the hub slot announces and its load counter, once a hub is up there.
     fn announced(&self) -> Option<(ApiTag, u8)> {
-        match self.mounts.presence(&hub_api_path()) {
+        match self.mounts.backend_presence(&hub_api_path()) {
             MountPresenceOwned::Up { hash, load, .. } => Some((
                 ApiTag::of_owned(&hash).expect("a slot always announces a hash"),
                 load.expect("the slot counts its loads").0,

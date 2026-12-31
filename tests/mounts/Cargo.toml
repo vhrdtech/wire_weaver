@@ -19,6 +19,7 @@ default = ["std"]
 std = []
 
 [dependencies]
+futures-util = { workspace = true, features = ["std"] }
 mount_backend_api.workspace = true
 mounts_api = { workspace = true, features = ["local"] }
 tests_common = { workspace = true, features = ["ws"] }

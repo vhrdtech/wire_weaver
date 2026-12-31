@@ -1,7 +1,10 @@
 //! Requests that wait for the link to their backend, and what becomes of them. The link never opens here, so nothing
 //! reaches a backend.
 
+use std::time::Duration;
+
 use futures_util::FutureExt;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{SerializeShrinkWrapOwned, UNib32};
 use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use wire_weaver::{ConnectionId, Peer, SerializedEvent, ServerTag};
@@ -41,21 +44,28 @@ fn info() -> DeviceInfoOwned {
     device_info(&[1; 8], 1)
 }
 
-/// The forwarder of one connection, with a hub up at its slot whose link to this connection never opens.
-fn forwarder() -> Forwarder<Silent, StoppedAt> {
-    let connection = Connection {
-        id: ConnectionId(1),
+fn connection(id: u32) -> Connection<()> {
+    Connection {
+        id: ConnectionId(id),
         peer: Peer::Local,
         server: ServerTag::NONE,
         client: PeerMeta::default(),
         client_version: None,
         message_len_max: 512,
         pumps: (),
-    };
+    }
+}
+
+/// The forwarder of one connection, with a hub up at its slot whose link to this connection never opens.
+fn forwarder() -> Forwarder<Silent, StoppedAt> {
     let mounts = Mounts::new(tv());
     mounts.mount(&path(&HUB), Silent, MountOptions::default());
     mounts.came_up(&path(&HUB), info());
-    let mut forwarder = Forwarder::new(&mounts, &connection, StoppedAt(Instant::from_millis(100)));
+    let mut forwarder = Forwarder::new(
+        &mounts,
+        &connection(1),
+        StoppedAt(Instant::from_millis(100)),
+    );
     // a client that reads every error kind: an older one gets the newer kinds as text
     forwarder.model_wire = Some(ww_client_server::WIRE_VERSION);
     forwarder
@@ -315,12 +325,33 @@ fn a_waiting_commit_does_not_go_to_the_next_load() {
     assert_eq!(commit(&mut forwarder, 4, 2), MountAnswer::Forwarded);
 }
 
-/// The load the hub's slot announces.
+/// The load the hub's slot announces to the client.
 fn announced(forwarder: &Forwarder<Silent, StoppedAt>) -> Option<LoadCount> {
-    match forwarder.mounts.presence(&path(&HUB)) {
+    match forwarder.presence(&path(&HUB)) {
         MountPresenceOwned::Up { load, .. } => load,
         other => panic!("{other:?}"),
     }
+}
+
+fn write() -> RequestKind<'static> {
+    RequestKind::Write {
+        data: TailBytes(&[1]),
+    }
+}
+
+/// The link to the hub comes up, as far as the forwarder knows.
+fn link_up(forwarder: &mut Forwarder<Silent, StoppedAt>) {
+    let front = forwarder.links.get_mut(&HUB[..]).expect("just opened");
+    front.opened.link_up();
+    front.writes.link_up();
+}
+
+/// The link to the hub fails, and the next poll finds that.
+fn link_fails(forwarder: &mut Forwarder<Silent, StoppedAt>) {
+    let after = forwarder.clock.0 + Duration::from_secs(60);
+    forwarder.clock = StoppedAt(after);
+    poll(forwarder);
+    assert!(forwarder.links.is_empty());
 }
 
 /// A link that was up fails while the table still knows the hub as up: what was staged through it is lost, also when
@@ -330,19 +361,19 @@ fn a_commit_of_values_that_went_with_a_link_is_refused() {
     let late = Instant::from_millis(60_000);
     for found_by_poll in [true, false] {
         let mut forwarder = forwarder();
-        forward(&mut forwarder, 1, 4, RequestKind::Read);
+        forward(&mut forwarder, 1, 4, write());
         let up = forwarder.mounts.now_up(&path(&HUB)).expect("it is up");
-        let front = forwarder.links.get_mut(&HUB[..]).expect("just opened");
-        front.opened.link_up();
-        forwarder.clock = StoppedAt(late);
+        link_up(&mut forwarder);
         if found_by_poll {
-            poll(&mut forwarder);
-            assert!(forwarder.links.is_empty());
+            link_fails(&mut forwarder);
         } else {
+            forwarder.clock = StoppedAt(late);
+            let front = forwarder.links.get_mut(&HUB[..]).expect("still there");
             let down = front.link.next_event(late);
             assert!(matches!(down, Some(LinkEvent::Down(_))));
             assert!(front.link.is_down());
         }
+        assert_eq!(announced(&forwarder), Some(LoadCount(1)));
         assert_eq!(commit(&mut forwarder, 2, 1), MountAnswer::Changed);
         assert!(forwarder.links.is_empty(), "nothing was sent");
 
@@ -350,7 +381,7 @@ fn a_commit_of_values_that_went_with_a_link_is_refused() {
         assert_eq!(announced(&forwarder), Some(LoadCount(2)));
         let now = forwarder.mounts.now_up(&path(&HUB)).expect("still up");
         assert_eq!(now.id, up.id);
-        forwarder.wait().now_or_never().expect("the table changed");
+        forwarder.wait().now_or_never().expect("the count changed");
         assert_eq!(commit(&mut forwarder, 3, 1), MountAnswer::Changed);
         assert_eq!(announced(&forwarder), Some(LoadCount(2)), "counted once");
         assert_eq!(commit(&mut forwarder, 4, 2), MountAnswer::Forwarded);
@@ -358,6 +389,65 @@ fn a_commit_of_values_that_went_with_a_link_is_refused() {
         // the next backend counts on
         forwarder.mounts.came_up(&path(&HUB), info());
         assert_eq!(announced(&forwarder), Some(LoadCount(3)));
+        assert_eq!(commit(&mut forwarder, 5, 2), MountAnswer::Changed);
+        assert_eq!(commit(&mut forwarder, 6, 3), MountAnswer::Forwarded);
+    }
+}
+
+/// The loss is told to its own connection alone. A reload of the hub reaches every connection.
+#[test]
+fn a_failed_link_changes_the_count_of_its_connection_alone() {
+    let mut first = forwarder();
+    let mut second = Forwarder::new(&first.mounts, &connection(2), StoppedAt(first.clock.0));
+    for forwarder in [&mut first, &mut second] {
+        forward(forwarder, 1, 4, write());
+        link_up(forwarder);
+    }
+    link_fails(&mut first);
+    assert_eq!(commit(&mut first, 2, 1), MountAnswer::Changed);
+    let mut out = [0; 256];
+    let mut told = |forwarder: &mut Forwarder<Silent, StoppedAt>| {
+        let mut out = EventWriter::new(Client::default(), &mut out);
+        let changes = forwarder.poll(&mut out).now_or_never();
+        changes.expect("nothing to wait for")
+    };
+    let presence = MountEvent::Presence {
+        api_path: path(&HUB),
+    };
+    assert_eq!(told(&mut first), std::slice::from_ref(&presence));
+    assert_eq!(told(&mut second), []);
+    assert_eq!(announced(&second), Some(LoadCount(1)));
+    assert_eq!(commit(&mut second, 2, 1), MountAnswer::Forwarded);
+
+    first.mounts.came_up(&path(&HUB), info());
+    for (forwarder, load) in [(&mut first, 3), (&mut second, 2)] {
+        forwarder.wait().now_or_never().expect("the table changed");
+        assert_eq!(told(forwarder), std::slice::from_ref(&presence));
+        assert_eq!(announced(forwarder), Some(LoadCount(load)));
+    }
+}
+
+/// Only a write that may have reached the hub can be lost with a link.
+#[test]
+fn a_link_without_a_write_loses_nothing() {
+    // what was sent, whether the link came up, whether a commit is refused after it failed
+    let cases = [
+        (1, RequestKind::Read, true, false),
+        (1, write(), false, false),
+        (0, write(), false, true),
+        (1, write(), true, true),
+    ];
+    for (seq, kind, comes_up, is_lost) in cases {
+        let mut forwarder = forwarder();
+        let case = format!("{seq} {kind:?} {comes_up}");
+        forward(&mut forwarder, seq, 4, kind);
+        if comes_up {
+            link_up(&mut forwarder);
+        }
+        link_fails(&mut forwarder);
+        let answer = commit(&mut forwarder, 2, 1);
+        assert_eq!(answer == MountAnswer::Changed, is_lost, "{case}");
+        assert_eq!(answer == MountAnswer::Forwarded, !is_lost, "{case}");
     }
 }
 
@@ -365,10 +455,9 @@ fn a_commit_of_values_that_went_with_a_link_is_refused() {
 #[test]
 fn a_failed_link_leaves_other_requests_alone() {
     let mut forwarder = forwarder();
-    forward(&mut forwarder, 1, 4, RequestKind::Read);
-    forwarder.clock = StoppedAt(Instant::from_millis(60_000));
-    poll(&mut forwarder);
-    assert!(forwarder.links.is_empty());
+    forward(&mut forwarder, 1, 4, write());
+    link_up(&mut forwarder);
+    link_fails(&mut forwarder);
     forward(&mut forwarder, 2, 4, RequestKind::Read);
     // by a global path: it names no load
     forward(&mut forwarder, 3, 4, RequestKind::Commit);

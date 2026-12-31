@@ -176,6 +176,20 @@ fn list_without_a_bus_names_the_buses_and_opens_none() {
     assert!(ok && out.contains("loop@RATE short=-"), "{out}");
 }
 
+/// What a script reads is the answer alone: log lines go to stderr, without colour codes where nobody looks.
+#[test]
+fn log_lines_stay_out_of_the_answer() {
+    let scratch = scratch("log_lines");
+    let output = ww(&scratch, &["--can", &node(), "call", "brake"])
+        .env("RUST_LOG", "debug")
+        .output()
+        .expect("ww_loop runs");
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{log}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "false");
+    assert!(log.contains("DEBUG wire_weaver_client"), "{log}");
+}
+
 /// Every way to miss a bus ends in the buses there are, whichever command it is.
 #[test]
 fn a_name_that_opens_nothing_lists_the_buses() {

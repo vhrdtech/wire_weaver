@@ -8,6 +8,7 @@
 
 ### Fixes
 
+- `ww` writes its log lines to stderr, not into the answer a script reads on stdout (SRV-13).
 - `ww hub` commands no longer fail on a busy PC when `ww` itself takes long to start (SRV-13).
 - `ww bus assign` tells why a board refuses, as `locked: press the button of the device` (CBUS-27).
 - `ww hub` commands print no log lines before their answer; `-v` or `RUST_LOG` (any command) shows them.

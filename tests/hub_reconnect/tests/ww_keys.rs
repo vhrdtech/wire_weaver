@@ -231,7 +231,7 @@ async fn ww_hub_commands_print_no_log_lines() {
         let out = ww_logging(args, rust_log).await;
         let (out, err) = text(&out);
         assert!(
-            out.lines().any(is_log_line),
+            err.lines().any(is_log_line) && !out.lines().any(is_log_line),
             "{args:?} {rust_log:?}: {out}{err}"
         );
     }

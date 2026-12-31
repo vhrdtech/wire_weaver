@@ -523,8 +523,8 @@ pub(crate) async fn run() -> Result<()> {
     Ok(())
 }
 
-/// Logs what `max_level` allows. `RUST_LOG`, when set, replaces that with its own filter (`info`,
-/// `wire_weaver_client=debug,warn`).
+/// Logs what `max_level` allows to stderr: stdout is the command's answer. `RUST_LOG`, when set, replaces that with its
+/// own filter (`info`, `wire_weaver_client=debug,warn`).
 fn init_logging(max_level: LevelFilter) {
     use tracing_subscriber::filter::Targets;
     use tracing_subscriber::layer::SubscriberExt;
@@ -541,7 +541,11 @@ fn init_logging(max_level: LevelFilter) {
         None => (default, None),
     };
     tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer())
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(std::io::stderr)
+                .with_ansi(console::colors_enabled_stderr()),
+        )
         .with(filter)
         .init();
     if let Some(e) = refused {

@@ -96,7 +96,7 @@ Someone who sees only the board can count blinks. `app.blink_error(..)` blinks t
 
 ## C and Arduino
 
-`ww_registry_c/include/ww_registry.h` is the same registry for C. Variables become properties, functions become methods, and the medium is packets in and out:
+`crates/device/ww_registry_c/include/ww_registry.h` is the same registry for C. Variables become properties, functions become methods, and the medium is packets in and out:
 
 ```c
 --8<-- "tests/run_time_registry/c/oven.c:start"

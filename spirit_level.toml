@@ -257,7 +257,7 @@ paths = [
     "examples_mcu/sketch_rp2/Cargo.toml",
     "examples_mcu/usb_stm32h725ig/Cargo.toml",
     "mcu/wire_weaver_can_mcan/hil_slots/Cargo.toml",
-    "ww_wasm/Cargo.toml",
+    "crates/device/ww_wasm/Cargo.toml",
 ]
 level = "allow"
 reason = "a package outside any workspace that the map marks unsafe: its [lints.rust] is the workspace's and the crate's, and it allows the unsafe code it holds"
@@ -796,9 +796,9 @@ paths = [
     "docs/assets/src/README.md",
     "docs/std_library/ww_i2c.md",
     "docs/std_library/ww_i2c_hl.md",
-    "wire_weaver_py/README.md",
-    "ww_book/README.md",
-    "ww_snapshots/README.md",
+    "crates/tools/wire_weaver_py/README.md",
+    "crates/tools/ww_book/README.md",
+    "crates/model/ww_snapshots/README.md",
 ]
 level = "allow"
 reason = "long sentences on pages the read-through did not reach; P2401#30nov-2052b rewrites them"
@@ -808,7 +808,7 @@ expires = "2027-01-31"
 
 [[exceptions]]
 lint = "lock-held-across"
-paths = ["wire_weaver_client/src/client/mount.rs"]
+paths = ["crates/host/wire_weaver_client/src/client/mount.rs"]
 level = "allow"
 reason = "PreparedRead::read().await? returns a value, not a guard; spl takes it for a lock until P2645#23nov-1456 lands"
 expires = "2027-01-31"

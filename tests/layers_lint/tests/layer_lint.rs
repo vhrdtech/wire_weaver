@@ -105,14 +105,13 @@ fn repo_root() -> PathBuf {
 }
 
 /// Every workspace in the repo: the root (`tests/*`, `examples/*`,
-/// `ww_settings/*`, ... are members of it already), `mcu/`, `fuzz/`, `wire_weaver_tool/` (excluded from the root on
 /// purpose, AGENTS.md), and every board under `examples_mcu/`, each its own package outside any workspace.
 fn workspace_manifests(root: &Path) -> Vec<PathBuf> {
     let mut manifests = vec![
         root.join("Cargo.toml"),
         root.join("mcu/Cargo.toml"),
         root.join("fuzz/Cargo.toml"),
-        root.join("wire_weaver_tool/Cargo.toml"),
+        root.join("crates/tools/wire_weaver_tool/Cargo.toml"),
     ];
     let examples_mcu = root.join("examples_mcu");
     let mut boards: Vec<PathBuf> = std::fs::read_dir(&examples_mcu)
@@ -141,7 +140,7 @@ fn metadata_of(manifest: &Path, options: &[&str]) -> Result<Metadata, cargo_meta
         .exec()
 }
 
-/// Every local crate name of one workspace, read with `--locked`: mcu/, fuzz/ and wire_weaver_tool/ are separate
+/// Every local crate name of one workspace, read with `--locked`: mcu/, fuzz/ and crates/tools/wire_weaver_tool/ are separate
 /// workspaces (AGENTS.md) that CI checks in their own job, so a plain `cargo test` of the root workspace may never
 /// have fetched their dependencies; --locked refuses to re-resolve Cargo.lock and fetches only what it pins.
 fn local_crates_and_edges_of(root: &Path, manifest: &Path) -> Graph {

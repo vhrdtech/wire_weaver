@@ -6,7 +6,7 @@ level: advanced
 
 A firmware in C can have an API too. `ww_registry_c` is the C interface of [the registry](run_time_registry.md): the firmware hands its variables and functions to a library at start, and clients see properties, methods, and streams with units and docs. The library allocates nothing, and none of its calls waits for a client.
 
-This page builds an API step by step. The header [`ww_registry.h`](https://github.com/vhrdtech/wire_weaver/blob/master/ww_registry_c/include/ww_registry.h) describes every call. Its functions and error numbers don't change between versions.
+This page builds an API step by step. The header [`ww_registry.h`](https://github.com/vhrdtech/wire_weaver/blob/master/crates/device/ww_registry_c/include/ww_registry.h) describes every call. Its functions and error numbers don't change between versions.
 
 ## A first API
 

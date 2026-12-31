@@ -32,9 +32,9 @@ blinky_api = { path = "../../examples/blinky_api", default-features = false }
 blinky_device = { path = "../../examples/blinky_device", features = ["defmt"] }
 settings_api = { path = "../../examples/settings_api", default-features = false, features = ["defmt"], optional = true }
 wire_weaver_usb_embassy = { path = "../../mcu/wire_weaver_usb_embassy" }
-wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"] }
-ww_client_server = { path = "../../ww_client_server", default-features = false }
-ww_settings = { path = "../../ww_settings/ww_settings", default-features = false, features = ["defmt"], optional = true }
+wire_weaver = { path = "../../crates/protocol/wire_weaver", default-features = false, features = ["defmt"] }
+ww_client_server = { path = "../../crates/protocol/ww_client_server", default-features = false }
+ww_settings = { path = "../../crates/device/ww_settings", default-features = false, features = ["defmt"], optional = true }
 ww_si = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["electrical", "f32"] }
 
 [features]

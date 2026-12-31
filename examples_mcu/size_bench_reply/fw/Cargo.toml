@@ -27,7 +27,7 @@ final = []
 [dependencies]
 shrink_wrap = { git = "https://github.com/romixlab/shrink_wrap", default-features = false }
 size_bench_rt = { git = "https://github.com/romixlab/shrink_wrap" }
-ww_client_server = { path = "../../../ww_client_server", default-features = false, optional = true }
+ww_client_server = { path = "../../../crates/protocol/ww_client_server", default-features = false, optional = true }
 
 # The critical section portable-atomic takes wire_weaver's event lock in, on a target without compare-and-swap
 # (SRV-66): one core, nothing else runs. Linked only where a lock is taken, so a reply image doesn't change.

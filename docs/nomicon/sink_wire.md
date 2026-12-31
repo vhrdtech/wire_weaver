@@ -5,7 +5,7 @@ level: nomicon
 # Credit sinks on the wire
 
 A [[credit sink]] is its own [[resource]] kind, `ApiItemKind::FlowSink { ty, flow: FlowControl::Credit }` in
-[the API model](../nomicon/model_bundle.md). It speaks the protocol of [reliable streams](stream_acks.md) the other way
+[the API model](model_bundle.md). It speaks the protocol of [reliable streams](stream_acks.md) the other way
 round: the host is the sender and the device the receiver, with the same `Ack`, `Resend` and `Query`.
 
 The state machines are [`SinkCredit`] on the device and [`SinkTx`] on the host, which is sans-IO. Generated code and

@@ -75,7 +75,7 @@ The revision of a board is often known at run time only, because one firmware im
 reads resistor straps. [`wire_weaver::api_id::with_board`] appends the board and the label together:
 
 ```rust
---8<-- "wire_weaver/src/api_id.rs:with_board"
+--8<-- "crates/protocol/wire_weaver/src/api_id.rs:with_board"
 ```
 
 [`wire_weaver::api_id::Board`] turns `B135` and `B` into `b135b`. A firmware for one revision can build it in a constant.

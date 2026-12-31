@@ -1,5 +1,5 @@
 # The crate map of this repository: the layer of every crate in every workspace (the root workspace, mcu/,
-# examples_mcu/*, fuzz/ and wire_weaver_tool/), which layers each layer may depend on, and the crates of other
+# examples_mcu/*, fuzz/ and crates/tools/wire_weaver_tool/), which layers each layer may depend on, and the crates of other
 # repositories taken by git (docs/evolution/crate_layers.md). spirit_level reads it as its crate map
 # (spirit_level.toml `[map-file]`); tests/layers_lint (TEST-36) reads it too, with its own `[api]` and `[[allow]]`
 # tables. A crate `cargo metadata` finds but the map does not list fails both.
@@ -349,7 +349,7 @@ rp2 = { layer = "runtime", workspace = "examples_mcu/rp2", unsafe = true }
 sketch_rp2 = { layer = "runtime", workspace = "examples_mcu/sketch_rp2", unsafe = true }
 size_bench_reply = { layer = "runtime", workspace = "examples_mcu/size_bench_reply" }
 usb_fdcan_h725ig = { layer = "runtime", workspace = "examples_mcu/usb_stm32h725ig", unsafe = true }
-wire_weaver_tool = { layer = "runtime", workspace = "wire_weaver_tool" }
+wire_weaver_tool = { layer = "runtime", workspace = "crates/tools/wire_weaver_tool" }
 # an empty crate under the name of ww_stdlib's, see its README
 ww_indication = { layer = "runtime", workspace = "examples_mcu/usb_stm32h725ig", no_std = true }
 wire_weaver_can_mcan = { layer = "runtime", workspace = "mcu" }
@@ -357,7 +357,7 @@ can_mcan_hil = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil" }
 can_mcan_hil_slots = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil_slots", unsafe = true }
 can_slots_bench_api = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil_slots", no_std = true }
 wire_weaver_usb_embassy = { layer = "runtime", workspace = "mcu" }
-ww_wasm = { layer = "runtime", workspace = "ww_wasm", no_std = true, unsafe = true }
+ww_wasm = { layer = "runtime", workspace = "crates/device/ww_wasm", no_std = true, unsafe = true }
 ww_ecc_flash = { layer = "runtime", workspace = "mcu", unsafe = true }
 
 # Crates of other repositories, taken by git without a pin (Cargo.lock records the commit), each with its layer.

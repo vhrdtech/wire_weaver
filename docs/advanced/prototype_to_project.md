@@ -13,7 +13,7 @@ A prototype [built at start](run_time_registry.md) has no [[API crate]]. Its API
 Suppose that a prototype of an oven registers these items:
 
 ```rust
---8<-- "wire_weaver_cli/tests/it/trait_print.rs:prototype"
+--8<-- "crates/tools/wire_weaver_cli/tests/it/trait_print.rs:prototype"
 ```
 
 Connect the board and name a directory for the crate:

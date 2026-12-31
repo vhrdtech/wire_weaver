@@ -60,7 +60,7 @@ test-all:
     just test-ecc-flash
     # wire_weaver_can_mcan's queues (mcu/ workspace)
     just test-can-mcan
-    # the wasm module images on wasefire-interpreter and wasmi (ww_wasm/ workspace, nightly)
+    # the wasm module images on wasefire-interpreter and wasmi (crates/device/ww_wasm/ workspace, nightly)
     just test-wasm
     # facade!'s compile errors (CLT-64): trybuild, too slow for nextest's hang limit
     just test-facade-ui
@@ -115,7 +115,7 @@ test-can-mcan:
     cargo test -q -p wire_weaver_can_mcan --features g0,slot-servo
 
 # ww_wasm's module ABI and both interpreters running the example images in a mount slot (SRV-85)
-[working-directory('ww_wasm')]
+[working-directory('crates/device/ww_wasm')]
 test-wasm:
     cargo test -q --features wasefire,wasmi
 
@@ -134,8 +134,8 @@ wasm-modules out="examples_mcu/usb_stm32h725ig/modules":
     cd examples_mcu/wasm_module && cargo build -q --release
     cd examples_mcu/wasm_module && cargo build -q --release --no-default-features --features evolved --target-dir target/evolved
     mkdir -p {{ out }}
-    cd ww_wasm && cargo run -q --features wasefire --bin ww-wasm-prepare -- ../examples_mcu/wasm_module/target/wasm32-unknown-unknown/release/wasm_module.wasm {{ justfile_directory() }}/{{ out }}/calc.wasm
-    cd ww_wasm && cargo run -q --features wasefire --bin ww-wasm-prepare -- ../examples_mcu/wasm_module/target/evolved/wasm32-unknown-unknown/release/wasm_module.wasm {{ justfile_directory() }}/{{ out }}/calc_evolved.wasm
+    cd crates/device/ww_wasm && cargo run -q --features wasefire --bin ww-wasm-prepare -- ../../../examples_mcu/wasm_module/target/wasm32-unknown-unknown/release/wasm_module.wasm {{ justfile_directory() }}/{{ out }}/calc.wasm
+    cd crates/device/ww_wasm && cargo run -q --features wasefire --bin ww-wasm-prepare -- ../../../examples_mcu/wasm_module/target/evolved/wasm32-unknown-unknown/release/wasm_module.wasm {{ justfile_directory() }}/{{ out }}/calc_evolved.wasm
 
 # The committed module images are the ones examples_mcu/wasm_module builds now. On wasm-modules-canonical-host
 # (CI's host) this is byte for byte: `just wasm-modules` refreshes them there. Elsewhere LLVM's wasm32 backend
@@ -146,7 +146,7 @@ check-wasm-modules:
     cd examples_mcu/wasm_module && cargo build -q --release
     cd examples_mcu/wasm_module && cargo build -q --release --no-default-features --features evolved --target-dir target/evolved
     mkdir -p target/wasm-modules
-    cd ww_wasm && cargo build -q --features wasefire --bin ww-wasm-prepare --bin ww-wasm-compare
+    cd crates/device/ww_wasm && cargo build -q --features wasefire --bin ww-wasm-prepare --bin ww-wasm-compare
     ww_wasm/target/debug/ww-wasm-prepare examples_mcu/wasm_module/target/wasm32-unknown-unknown/release/wasm_module.wasm target/wasm-modules/calc.wasm
     ww_wasm/target/debug/ww-wasm-prepare examples_mcu/wasm_module/target/evolved/wasm32-unknown-unknown/release/wasm_module.wasm target/wasm-modules/calc_evolved.wasm
     ww_wasm/target/debug/ww-wasm-compare --host {{ wasm-modules-host }} --canonical-host {{ wasm-modules-canonical-host }} target/wasm-modules/calc.wasm examples_mcu/usb_stm32h725ig/modules/calc.wasm
@@ -172,7 +172,7 @@ test-printed-crates:
 
 # ww_lz4's blocks of a few streams decoded by C liblz4 (python-lz4 with the earlier bytes as dictionary)
 test-lz4-c:
-    cargo run -q -p ww_lz4 --example liblz4_vectors | uv run -q --script ww_lz4/tests/liblz4/check.py
+    cargo run -q -p ww_lz4 --example liblz4_vectors | uv run -q --script crates/protocol/ww_lz4/tests/liblz4/check.py
 
 # The conformance corpus through Python (TEST-23): wire_weaver_py of this checkout as the `wire_weaver` module
 [working-directory('tests/conformance_py')]
@@ -246,7 +246,7 @@ registry-c *targets='thumbv6m-none-eabi thumbv7m-none-eabi thumbv7em-none-eabihf
     rustup target add {{ targets }}
     out=target/registry-c/out
     mkdir -p "$out"
-    cp ww_registry_c/include/ww_registry.h "$out/"
+    cp crates/device/ww_registry_c/include/ww_registry.h "$out/"
     for target in {{ targets }}; do
         RUSTFLAGS='--cfg sha2_backend_soft="compact"' cargo rustc -q --locked -p ww_registry_c --lib --crate-type staticlib --profile registry-c --features port-lock,panic-handler --target "$target" --target-dir target/registry-c
         mkdir -p "$out/$target"
@@ -302,9 +302,9 @@ spl: book-assemble
 
 # Build the shrink_wrap C runtime and sw_requantize.c (also with SW_NO_F64) on their own, warnings are errors (SW-43, CLT-54); the generated fixed-layout and head+tail C readers are checked in the shrink_wrap repository
 lint-c:
-    cc -std=c99 -Wall -Wextra -Werror -pedantic -Wconversion -Wsign-conversion -c shrink_wrap_c/shrink_wrap.c -o /dev/null
-    cc -std=c99 -Wall -Wextra -Werror -pedantic -Wconversion -Wsign-conversion -c shrink_wrap_c/sw_requantize.c -o /dev/null
-    cc -std=c99 -Wall -Wextra -Werror -pedantic -Wconversion -Wsign-conversion -DSW_NO_F64 -c shrink_wrap_c/sw_requantize.c -o /dev/null
+    cc -std=c99 -Wall -Wextra -Werror -pedantic -Wconversion -Wsign-conversion -c crates/device/shrink_wrap_c/shrink_wrap.c -o /dev/null
+    cc -std=c99 -Wall -Wextra -Werror -pedantic -Wconversion -Wsign-conversion -c crates/device/shrink_wrap_c/sw_requantize.c -o /dev/null
+    cc -std=c99 -Wall -Wextra -Werror -pedantic -Wconversion -Wsign-conversion -DSW_NO_F64 -c crates/device/shrink_wrap_c/sw_requantize.c -o /dev/null
 
 # cargo check everything
 check: check-core check-mcu check-wasm check-examples-mcu
@@ -371,8 +371,8 @@ check-wasm:
     # Checking the client for a browser page
     CARGO_BUILD_WARNINGS=deny cargo check -q --locked -p wire_weaver_client --lib --no-default-features --features ws,clock_sync --target wasm32-unknown-unknown
     # Checking ww_wasm
-    cd ww_wasm && CARGO_BUILD_WARNINGS=deny cargo clippy -q --all-targets --features guest,wasefire,wasmi -- -D warnings
-    cd ww_wasm && CARGO_BUILD_WARNINGS=deny cargo clippy -q --lib --features wasefire,wasmi,defmt --target thumbv7em-none-eabihf -- -D warnings
+    cd crates/device/ww_wasm && CARGO_BUILD_WARNINGS=deny cargo clippy -q --all-targets --features guest,wasefire,wasmi -- -D warnings
+    cd crates/device/ww_wasm && CARGO_BUILD_WARNINGS=deny cargo clippy -q --lib --features wasefire,wasmi,defmt --target thumbv7em-none-eabihf -- -D warnings
     cd examples_mcu/wasm_module && CARGO_BUILD_WARNINGS=deny cargo clippy -q -- -D warnings
     just check-wasm-modules
 
@@ -506,7 +506,7 @@ api_fixtures := "examples/bench_supply_api examples/blinky_api examples/blinky_a
 # published.
 save-snapshots *args:
     cargo build -q -p wire_weaver_cli --example ww_generic
-    for crate in ww_tap ww_timebase ww_trace_context ww_link ww_client_server ww_arming ww_chorus ww_chorus_api tests/wire_line_fixture_api tests/skipped_dep_api tests/global_fixture_api tests/array_vec_api {{ api_fixtures }}; do \
+    for crate in crates/protocol/ww_tap crates/protocol/ww_timebase crates/protocol/ww_trace_context crates/protocol/ww_link crates/protocol/ww_client_server crates/protocol/ww_arming crates/protocol/ww_chorus crates/protocol/ww_chorus_api tests/wire_line_fixture_api tests/skipped_dep_api tests/global_fixture_api tests/array_vec_api {{ api_fixtures }}; do \
         target/debug/examples/ww_generic api save $crate {{ args }} || exit 1; \
     done
 

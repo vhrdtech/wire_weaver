@@ -28,12 +28,12 @@ panic-semihosting = { version = "0.7", features = ["exit"] }
 static_cell = "2.1"
 
 flash_budget_api = { path = "../../../tests/flash_budget_api", default-features = false }
-wire_weaver = { path = "../../../wire_weaver", default-features = false, features = ["defmt"] }
-ww_arming = { path = "../../../ww_arming", default-features = false, optional = true }
-ww_client_server = { path = "../../../ww_client_server", default-features = false }
-ww_device = { path = "../../../ww_device" }
-ww_link = { path = "../../../ww_link" }
-ww_stream = { path = "../../../ww_stream", default-features = false }
+wire_weaver = { path = "../../../crates/protocol/wire_weaver", default-features = false, features = ["defmt"] }
+ww_arming = { path = "../../../crates/protocol/ww_arming", default-features = false, optional = true }
+ww_client_server = { path = "../../../crates/protocol/ww_client_server", default-features = false }
+ww_device = { path = "../../../crates/device/ww_device" }
+ww_link = { path = "../../../crates/protocol/ww_link" }
+ww_stream = { path = "../../../crates/protocol/ww_stream", default-features = false }
 
 # Cortex-M0+ has no compare-and-swap: ww_stream's atomics go through critical sections there
 [target.thumbv6m-none-eabi.dependencies]

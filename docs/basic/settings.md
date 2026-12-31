@@ -143,6 +143,6 @@ flash](../advanced/ecc_flash.md) explains why, and how the driver turns such a w
 
 - [The settings store](../advanced/settings_store.md) covers the store in full. It explains groups and keys, when a
   write happens and what is stored. It also says how much flash to give the store, and what a power cut does.
-- [Changing your API](../basic/changing_your_api.md) keeps an API working while it changes. Settings follow their own
+- [Changing your API](changing_your_api.md) keeps an API working while it changes. Settings follow their own
   rules there: add fields at new slots, and never reuse a removed field's slot.
 - [Choosing a transport](transports.md), the next chapter, starts the chapters on connecting a device.

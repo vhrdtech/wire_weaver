@@ -24,5 +24,5 @@ version, not by a path. The device finds the trait wherever it sits in its tree:
 
 ## By absolute path: not yet
 
-Finding a trait's absolute path in the device's [[introspection]] data ([the API model](../nomicon/model_bundle.md)) and
+Finding a trait's absolute path in the device's [[introspection]] data ([the API model](model_bundle.md)) and
 building an [[attachment]] from it would reach arrays too. That is not implemented.

@@ -56,7 +56,7 @@ Any storage can hold a [[reliable stream]] by implementing `StreamStore`. For a 
 `LogStore` is usually less work.
 
 ```rust
---8<-- "ww_stream/src/store/mod.rs:stream_store"
+--8<-- "crates/protocol/ww_stream/src/store/mod.rs:stream_store"
 ```
 
 A full store either refuses the push with `PushError::Full`, or forgets its oldest [[events]] and moves `state().oldest` on,

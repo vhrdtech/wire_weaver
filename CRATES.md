@@ -355,8 +355,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_quantity`](ww_quantity) | runtime | ww_si quantities known only from introspection data: units, values, text input and conversion for dynamic WireWeaver clients |
 | [`ww_registry`](ww_registry) | runtime | A device API built at start with a few calls, no macro and no heap: properties on static cells, methods as functions, units from the types |
 | [`ww_registry_c`](ww_registry_c) | runtime | The C interface of ww_registry: a device API built at start from C variables and functions |
-| [`ww_settings`](ww_settings/ww_settings) | runtime | Power-cut safe settings store for devices: a struct of fields with defaults, kept as an evolvable shrink_wrap record in NOR flash |
-| [`ww_settings_derive`](ww_settings/ww_settings_derive) | runtime | #[derive(Settings)] for ww_settings groups |
+| [`ww_settings`](crates/device/ww_settings) | runtime | Power-cut safe settings store for devices: a struct of fields with defaults, kept as an evolvable shrink_wrap record in NOR flash |
+| [`ww_settings_derive`](crates/device/ww_settings_derive) | runtime | #[derive(Settings)] for ww_settings groups |
 | [`ww_sketch`](ww_sketch) | runtime | Prototypes in a few lines: cells, methods and plots of a sketch, served beside its blocking loop |
 | [`ww_stream`](ww_stream) | runtime | Counted and reliable WireWeaver streams: positions, loss accounting, acknowledgements, stores, backfill |
 | [`ww_tap`](ww_tap) | runtime | Link tap: the hook a transport reports frames, messages and link events of a WireWeaver link to |

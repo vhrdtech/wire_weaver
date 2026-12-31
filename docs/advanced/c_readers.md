@@ -37,23 +37,23 @@ These Rust types have a fixed layout. The test writes the C header of both with 
 `write_c` of each type:
 
 ```rust
---8<-- "shrink_wrap_c/tests/book.rs:types"
+--8<-- "crates/device/shrink_wrap_c/tests/book.rs:types"
 ```
 
 ```rust
---8<-- "shrink_wrap_c/tests/book.rs:header"
+--8<-- "crates/device/shrink_wrap_c/tests/book.rs:header"
 ```
 
 The C program checks a buffer once with `demo_header_view`, then reads fields through the view:
 
 ```c
---8<-- "shrink_wrap_c/tests/book/read_header.c:view"
+--8<-- "crates/device/shrink_wrap_c/tests/book/read_header.c:view"
 ```
 
 A buffer that is cut off is refused, and the view stays empty:
 
 ```c
---8<-- "shrink_wrap_c/tests/book/read_header.c:cut"
+--8<-- "crates/device/shrink_wrap_c/tests/book/read_header.c:cut"
 ```
 
 The program prints:

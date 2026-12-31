@@ -26,7 +26,7 @@ format version, `ww_self::VERSION`, is in every bundle.
 A device sends one `ApiBundle`:
 
 ```rust
---8<-- "ww_self/src/lib.rs:api_bundle"
+--8<-- "crates/model/ww_self/src/lib.rs:api_bundle"
 ```
 
 - `magic` and `ww_self_version` tell a reader what it holds and which format version it was written in.
@@ -50,7 +50,7 @@ The test that writes this file is [`examples/thermometer/tests/it/book.rs:model_
 One trait's worth of API is an `ApiLevel`. A [[trait level]] lists its items:
 
 ```rust
---8<-- "ww_self/src/lib.rs:api_level"
+--8<-- "crates/model/ww_self/src/lib.rs:api_level"
 ```
 
 `compact_id` is the trait's number in the `ww_global` registry, which the [[server]] answers
@@ -60,7 +60,7 @@ One trait's worth of API is an `ApiLevel`. A [[trait level]] lists its items:
 Each item of a level is an `ApiItem`:
 
 ```rust
---8<-- "ww_self/src/lib.rs:api_item"
+--8<-- "crates/model/ww_self/src/lib.rs:api_item"
 ```
 
 `id` is the item's [[resource]] index, assigned in declaration order, and the index a [[request]]'s path carries. `since` is
@@ -70,7 +70,7 @@ item had before a rename, so recordings of it keep their ids.
 An item is flat, or one of an array of resources:
 
 ```rust
---8<-- "ww_self/src/lib.rs:multiplicity"
+--8<-- "crates/model/ww_self/src/lib.rs:multiplicity"
 ```
 
 For an array, `index_type_idx` points at the type of its index.
@@ -113,7 +113,7 @@ bundle names and the negotiation at connect.
 Types and traits are in a bundle as a `TypeLocation` and an `ApiLevelLocation`:
 
 ```rust
---8<-- "ww_self/src/lib.rs:type_location"
+--8<-- "crates/model/ww_self/src/lib.rs:type_location"
 ```
 
 `InLine` holds the definition. `SkippedFullVersion` holds only the name, the crate and a signature, for a definition

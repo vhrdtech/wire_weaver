@@ -204,13 +204,13 @@ A server on a PC, such as the [[hub]], a simulator or a test bench, usually keep
 values. With `no_alloc = false` its handlers take and give [[owned]] types. The hub's own API is served this way:
 
 ```rust
---8<-- "ww_hub/src/api.rs:codegen"
+--8<-- "crates/host/ww_hub/src/api.rs:codegen"
 ```
 
 A handler then returns an owned value, here a `Vec` of the owned form of a user type:
 
 ```rust
---8<-- "ww_hub/src/api.rs:owned_handler"
+--8<-- "crates/host/ww_hub/src/api.rs:owned_handler"
 ```
 
 | In the API | `no_alloc = true` handler | `no_alloc = false` handler |

@@ -123,7 +123,7 @@ that slot copies it out. Until it does, the table receives nothing more.
 A server that doesn't wait therefore holds
 up the others, but no datagram is lost to it.
 
-A host waiting for `accept()` holds up nobody. `wire_weaver_client/src/udp.rs` serves two hosts both ways in its
+A host waiting for `accept()` holds up nobody. `crates/host/wire_weaver_client/src/udp.rs` serves two hosts both ways in its
 tests, and `tests/host_server` many hosts on one port.
 
 There is no authentication: anyone who can reach the port can take a slot. Put the device on a trusted network, or
@@ -138,7 +138,7 @@ use a medium with access control.
 - `EmbassyNetUdpSocket` gives up on a send after 1 s (`set_send_timeout`), for example when the network interface is
   down. The link then goes down instead of blocking the event loop.
 - A `udp_server()` borrows its socket and is not `Send`, as with the other `embassy` based media. On `tokio`, run it
-  on a `LocalSet`. `wire_weaver_client/src/udp.rs` has a device on `tokio::net::UdpSocket` in its tests.
+  on a `LocalSet`. `crates/host/wire_weaver_client/src/udp.rs` has a device on `tokio::net::UdpSocket` in its tests.
 
 ## Simulated UDP in tests
 

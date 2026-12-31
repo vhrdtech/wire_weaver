@@ -16,4 +16,4 @@ std = ["chorus_bus_api/std", "ww_api/std"]
 
 [dependencies]
 chorus_bus_api = { path = "../../../../tests/chorus_bus_api", default-features = false }
-ww_api = { path = "../../../../ww_api", default-features = false }
+ww_api = { path = "../../../../crates/model/ww_api", default-features = false }

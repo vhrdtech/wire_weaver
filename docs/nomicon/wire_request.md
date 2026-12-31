@@ -23,7 +23,7 @@ ww_client_server = { version = "0.3", default-features = false }
 A [[request]] is a struct of five fields:
 
 ```rust
---8<-- "ww_client_server/src/lib.rs:request"
+--8<-- "crates/protocol/ww_client_server/src/lib.rs:request"
 ```
 
 | Field | What it says |

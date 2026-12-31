@@ -25,4 +25,4 @@ serde-wincode = "0.1.2"
 serde_bytes = "0.11"
 serde_json = "1.0"
 wincode = "0.6.3"
-wire_weaver = { path = "../../wire_weaver", features = ["std", "serde"] }
+wire_weaver = { path = "../../crates/protocol/wire_weaver", features = ["std", "serde"] }

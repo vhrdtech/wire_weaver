@@ -21,7 +21,7 @@ A counted or [[reliable stream]] sends `EventKind::StreamItem` instead of `Strea
 units sit in the [[stream session]]:
 
 ```rust
---8<-- "ww_client_server/src/stream.rs:head"
+--8<-- "crates/protocol/ww_client_server/src/stream.rs:head"
 ```
 
 A host turns a run of heads into "what did I just lose": the next head's `pos` is `pos + units` of this one plus its

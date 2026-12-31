@@ -73,7 +73,7 @@ The way out is to keep the last number for a variant that carries an enum of its
 that second enum:
 
 ```rust
---8<-- "ww_api/tests/full_enum.rs:extended"
+--8<-- "crates/model/ww_api/tests/full_enum.rs:extended"
 ```
 
 The number can only be saved before the version that gives it away is published. So `ww api check` warns when an ordinary
@@ -92,7 +92,7 @@ quiet in these cases:
 * **The enum is full on purpose.** The attribute `#[full_enum("reason")]` says so, and the reason is required:
 
 ```rust
---8<-- "ww_api/tests/full_enum.rs:full"
+--8<-- "crates/model/ww_api/tests/full_enum.rs:full"
 ```
 
 A weaker note tells when a new variant leaves few numbers free. Few means at most an eighth of all numbers, and never
@@ -242,7 +242,7 @@ warn about this, since both versions read each other's values correctly.
 same bytes back. The type below keeps the change that a hash covers:
 
 ```rust
---8<-- "ww_api/tests/verbatim.rs:verbatim"
+--8<-- "crates/model/ww_api/tests/verbatim.rs:verbatim"
 ```
 
 The derive names the owned type of a field `ChangeBytes<'i>` `ChangeBytesOwned`, so a `T` with a lifetime needs the

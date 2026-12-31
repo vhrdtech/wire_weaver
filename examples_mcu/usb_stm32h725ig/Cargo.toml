@@ -49,13 +49,13 @@ blinky_device = { path = "../../examples/blinky_device", features = ["defmt"] }
 foc_observe_api = { path = "../../examples/foc_observe_api", default-features = false }
 power_stage_api = { path = "../../examples/power_stage_api", default-features = false }
 wire_weaver_usb_embassy = { path = "../../mcu/wire_weaver_usb_embassy" }
-wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"] }
-ww_client_server = { path = "../../ww_client_server", default-features = false }
-ww_stream = { path = "../../ww_stream", default-features = false }
+wire_weaver = { path = "../../crates/protocol/wire_weaver", default-features = false, features = ["defmt"] }
+ww_client_server = { path = "../../crates/protocol/ww_client_server", default-features = false }
+ww_stream = { path = "../../crates/protocol/ww_stream", default-features = false }
 flash_budget_api = { path = "../../tests/flash_budget_api", default-features = false }
 wasm_slot_api = { path = "../../examples/wasm_slot_api", default-features = false, optional = true }
-ww_device = { path = "../../ww_device", features = ["defmt"] }
-ww_wasm = { path = "../../ww_wasm", features = ["defmt"], optional = true }
+ww_device = { path = "../../crates/device/ww_device", features = ["defmt"] }
+ww_wasm = { path = "../../crates/device/ww_wasm", features = ["defmt"], optional = true }
 embedded-alloc = { version = "0.7", default-features = false, features = ["llff"], optional = true }
 ww_si = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["electrical", "angle", "dimensionless", "time", "f32", "u32", "i32"] }
 

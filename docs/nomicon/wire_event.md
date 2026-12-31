@@ -8,7 +8,7 @@ A [[server]] answers a [[request]] with an [[event]], and sends events by itself
 event has a number and either a kind or an error:
 
 ```rust
---8<-- "ww_client_server/src/lib.rs:event"
+--8<-- "crates/protocol/ww_client_server/src/lib.rs:event"
 ```
 
 `seq` is the request's number, or 0 for an event nobody asked for. `result` is a `Result`, so the first bit after

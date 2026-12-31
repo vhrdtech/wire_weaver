@@ -1,7 +1,7 @@
 //! Compiles the C firmware and the Arduino sketch of the tests against the headers a user gets; warnings are errors.
 
 fn main() {
-    let header = "../../ww_registry_c/include";
+    let header = "../../crates/device/ww_registry_c/include";
     let library = "../../arduino/WireWeaver/src";
     for path in ["c", header, library] {
         println!("cargo::rerun-if-changed={path}");

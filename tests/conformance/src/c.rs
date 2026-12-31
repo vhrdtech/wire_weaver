@@ -8,7 +8,7 @@
 //!   prefix, every field compared with the case's value;
 //! * a `head_tail` type (SW-46): its generated C view and tail walker, the same way.
 //!
-//! The requantize cases (STD-63) run through `sw_requantize()` (`shrink_wrap_c/sw_requantize.c`, CLT-54) in one
+//! The requantize cases (STD-63) run through `sw_requantize()` (`crates/device/shrink_wrap_c/sw_requantize.c`, CLT-54) in one
 //! generated program: [requantize].
 //!
 //! The generated C readers have no writers yet, so those cases are decode only (their gap mark says so). Every
@@ -381,7 +381,8 @@ fn compile_and_run(name: &str, program: &str, sources: &[&str]) -> String {
     // target/conformance_c, next to the build of this crate
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/conformance_c");
     std::fs::create_dir_all(&dir).unwrap();
-    let runtime = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../shrink_wrap_c");
+    let runtime =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../crates/device/shrink_wrap_c");
     let src = dir.join(format!("{name}.c"));
     let exe = dir.join(name);
     std::fs::write(&src, program).unwrap();

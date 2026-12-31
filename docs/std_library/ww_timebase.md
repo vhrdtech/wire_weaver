@@ -28,7 +28,7 @@ truncated timestamp and correlate device time with its own.
 ## `Clock`
 
 ```rust
---8<-- "ww_timebase/src/lib.rs:trait"
+--8<-- "crates/protocol/ww_timebase/src/lib.rs:trait"
 ```
 
 The calls:

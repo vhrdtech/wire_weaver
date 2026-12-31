@@ -26,9 +26,9 @@ After SRV-51 and SRV-52 the shared reply paths (`reply_call`, `reply_value`, `re
 The erased value is two words, made at the call site:
 
 ```rust
---8<-- "ww_client_server/src/dispatch.rs:erased"
+--8<-- "crates/protocol/ww_client_server/src/dispatch.rs:erased"
 
---8<-- "ww_client_server/src/dispatch.rs:erased_new"
+--8<-- "crates/protocol/ww_client_server/src/dispatch.rs:erased_new"
 ```
 
 Another option is to make the per-type wrappers `#[inline(never)]`: one small function per type that matches and calls the erased path. It is 7.5 KB worse in Portwright, because LLVM inlines the serializer thunks back into those wrappers. `des` stays generic: it is the type's decoder and a `BufReader`, nothing to share.

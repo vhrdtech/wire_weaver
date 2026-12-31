@@ -235,6 +235,16 @@ const NO_SUCH_SWITCH: &[u8] = b"\x0dno such bit-rate switch\x7a";
 /// As [NODE_ID_OUT_OF_RANGE].
 const SWITCH_RUNS: &[u8] = b"\x0danother bit-rate switch runs\x4b";
 
+/// The longest a board listens before it takes a fixed node id, on a bus whose boards send a heartbeat each `period`: a
+/// period and a half, and up to 262 ms by the hash of its unique id.
+pub fn listen_max(period: Millis<u16>) -> Micros<u64> {
+    listening(period, UidHash(u16::MAX))
+}
+
+fn listening(period: Millis<u16>, uid_hash: UidHash) -> Micros<u64> {
+    Micros::new(u64::from(period.get()) * 1500 + u64::from(uid_hash.0) * 4)
+}
+
 /// [SWITCH_TRIAL] in µs.
 const TRIAL: u64 = SWITCH_TRIAL.get() as u64 * 1000;
 
@@ -1090,8 +1100,7 @@ impl<'a> NodeDiscovery<'a> {
     /// unique-id hash, up to 262 ms. Of two boards that start together the one with the lower hash is done first and
     /// keeps the id.
     fn listen(&self) -> Micros<u64> {
-        let period = u64::from(self.config.heartbeat_period.get());
-        Micros::new(period * 1500 + u64::from(self.uid_hash.0) * 4)
+        listening(self.config.heartbeat_period, self.uid_hash)
     }
 
     /// xorshift32: random enough to spread pseudo-ids and retries.

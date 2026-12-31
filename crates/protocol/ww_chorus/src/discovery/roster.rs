@@ -164,6 +164,11 @@ impl<const N: usize> Roster<N> {
         self
     }
 
+    /// The time between two heartbeats of a node, as [Roster::new] took it.
+    pub const fn heartbeat_period(&self) -> Millis<u16> {
+        self.period
+    }
+
     /// The node it runs on.
     pub const fn own(&self) -> NodeId {
         self.own

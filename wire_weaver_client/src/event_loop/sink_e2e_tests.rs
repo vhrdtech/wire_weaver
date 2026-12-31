@@ -43,6 +43,8 @@ struct Dev {
     lose_from: Option<usize>,
     /// This many writes, the next ones, are lost on the way
     writes_to_lose: usize,
+    /// The next open is lost on the way, which this tells
+    open_to_lose: Option<oneshot::Sender<()>>,
 }
 
 impl Dev {
@@ -52,6 +54,7 @@ impl Dev {
             got: vec![],
             lose_from: None,
             writes_to_lose: 0,
+            open_to_lose: None,
         })
     }
 
@@ -94,6 +97,10 @@ impl WireWeaverAsyncApiBackend for Dev {
                 resume: Some(cursor),
                 ..
             } => {
+                if let Some(lost) = self.open_to_lose.take() {
+                    _ = lost.send(());
+                    return Ok(&[]);
+                }
                 let opened = self.credit.open(cursor);
                 if let Some(sideband) = self.credit.take_ack() {
                     send_sideband(out, sideband).await;
@@ -503,4 +510,71 @@ async fn late_duplicate_open_resets_nothing() {
     flush(&mut sink).await;
     let dev = host.exits().await;
     assert_eq!(dev.got, bytes);
+}
+
+/// Sends the first half, then loses the link twice, the second time with the sink's reopen on its way. The sink and
+/// the device after that.
+async fn lose_the_reopen(host: &mut Host, bytes: &[u8]) -> (Sink<TailBytesOwned>, Box<Dev>) {
+    let mut sink = host.sink().await;
+    send_all(&mut sink, &bytes[..bytes.len() / 2]).await;
+    flush(&mut sink).await;
+    let mut dev = host.disconnect_keep().await;
+
+    let (lost, open_lost) = oneshot::channel();
+    dev.open_to_lose = Some(lost);
+    host.reconnect(dev).await;
+    let cmd = host.cmd.clone();
+    let resuming = tokio::spawn(async move { cmd.resume_streams().await });
+    open_lost.await.expect("the sink is opened again");
+    let dev = host.disconnect_keep().await;
+    let resumed = resuming.await.expect("no panic");
+    assert!(!matches!(resumed, Ok(1..)), "{resumed:?}");
+    (sink, dev)
+}
+
+/// The link goes again while a session's reopen is on its way: where a keeper reconnects, the session goes on with the
+/// next link, nothing lost or sent twice.
+#[tokio::test(start_paused = true)]
+async fn a_reopen_that_loses_the_link_waits_for_the_next() {
+    let bytes = data(1000);
+    let mut host = Host::connect(Dev::new()).await;
+    host.cmd.supervise_kept();
+    let (mut sink, dev) = lose_the_reopen(&mut host, &bytes).await;
+
+    host.reconnect(dev).await;
+    assert_eq!(host.cmd.resume_streams().await.expect("resumed"), 1);
+    send_all(&mut sink, &bytes[500..]).await;
+    flush(&mut sink).await;
+    drop(sink);
+    assert_eq!(host.exits().await.got, bytes);
+}
+
+/// The same, and no link comes any more: the sink ends.
+#[tokio::test(start_paused = true)]
+async fn a_sink_that_waits_ends_with_the_connection() {
+    let bytes = data(1000);
+    let mut host = Host::connect(Dev::new()).await;
+    host.cmd.supervise_kept();
+    let (mut sink, _dev) = lose_the_reopen(&mut host, &bytes).await;
+    host.cmd.end_kept_streams();
+    let sent = tokio::time::timeout(Duration::from_secs(2), sink.send_bytes(&bytes[500..550]));
+    let sent = sent.await.expect("the sink waits for nothing");
+    assert!(
+        matches!(sent, Err(StreamError::Other(crate::Error::Disconnected))),
+        "{sent:?}"
+    );
+}
+
+/// The same without a keeper, which would end what waits: the sink ends at once.
+#[tokio::test(start_paused = true)]
+async fn a_reopen_without_a_keeper_ends_with_its_link() {
+    let bytes = data(1000);
+    let mut host = Host::connect(Dev::new()).await;
+    let (mut sink, _dev) = lose_the_reopen(&mut host, &bytes).await;
+    let sent = tokio::time::timeout(Duration::from_secs(2), sink.send_bytes(&bytes[500..550]));
+    let sent = sent.await.expect("the sink waits for nothing");
+    assert!(
+        matches!(sent, Err(StreamError::Other(crate::Error::Disconnected))),
+        "{sent:?}"
+    );
 }

@@ -72,6 +72,8 @@ device before the link went, and calls aren't idempotent in general.
 - It subscribes [[observed|observe]] [[trait levels|trait level]] again (`ObserveEvent::Resumed`).
 - It registers [[sinks|sink]] again.
 
+If the link goes again meanwhile, they wait for the next one.
+
 Plain [[streams|stream]] end with the link; open them again after `Reconnected`. Streams and
 [[observers|observer]] open only while connected, so open them after `Connected`.
 

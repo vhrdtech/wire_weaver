@@ -15,6 +15,7 @@ use crate::client::hold::kept::Asking;
 use crate::client::hold::state::HoldRegistry;
 use crate::client::inner_views::InnerViews;
 use crate::client::introspect::Downloads;
+use crate::client::kept::Kept;
 use crate::client::keyed::KeyCaches;
 use crate::client::mount_tags::{MountBinding, MountFacts, MountTags, ThroughHub, ViewState};
 use crate::client::observe::{
@@ -36,7 +37,7 @@ use crate::event_loop::rx_dispatcher::ResponseReceiver;
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::event_loop::rx_dispatcher::StreamUpdateReceiver;
 use crate::global_paths::GlobalPaths;
-use crate::locked::RwLocked;
+use crate::locked::{Locked, RwLocked};
 use crate::{
     AckMode, DEFAULT_REQUEST_TIMEOUT, PositionedStream, PreparedRead, PreparedStreamOpen,
     PreparedWrite, Sink, StreamHandle,
@@ -122,6 +123,8 @@ pub struct Commander {
     downloads: Downloads,
     /// The registries of the mount views by their prefix, for the views of one slot share theirs
     mounted_observes: MountedObserves,
+    /// What waits for a resume, and until when
+    kept: Kept,
     /// The configuration and the stopped event loop's command channel, for [Commander::reconnect]; None for a
     /// Commander made by hand or connected with `connect_blocking`.
     reconnect: Option<Arc<Reconnect>>,
@@ -300,6 +303,8 @@ pub(crate) struct WeakCommander {
     /// Introspection downloads take turns, those of the mount views too
     downloads: Downloads,
     mounted_observes: MountedObserves,
+    /// What waits for a resume, and until when
+    kept: Kept,
     #[cfg(feature = "hub")]
     hub_link: Option<HubLink>,
     #[cfg(feature = "clock_sync")]
@@ -338,6 +343,7 @@ impl WeakCommander {
             through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
+            kept: self.kept.clone(),
             // the keeper holds the Reconnect itself
             reconnect: None,
             #[cfg(feature = "hub")]
@@ -509,6 +515,7 @@ impl Commander {
             through_hub: ThroughHub::default(),
             downloads: Downloads::default(),
             mounted_observes: MountedObserves::default(),
+            kept: Kept::default(),
             reconnect: None,
             #[cfg(feature = "hub")]
             hub_link: None,
@@ -964,6 +971,7 @@ impl Commander {
             let Some((path_kind, queue_bytes, cursor)) = link.kept() else {
                 continue;
             };
+            let gone = link.gone();
             link.mount.move_to(&transport.mount);
             let sideband_rx = transport
                 .register(&path_kind, queue_bytes, Some(link.clone()))
@@ -976,7 +984,15 @@ impl Commander {
                 }
                 None => None,
             };
-            resumed += Self::sink_resumed(&link, cursor, sideband_rx, answer);
+            resumed += self.sink_resumed(
+                &link,
+                gone,
+                cursor,
+                Resumed {
+                    sideband_rx,
+                    answer,
+                },
+            );
         }
         Ok(resumed)
     }
@@ -1021,6 +1037,10 @@ impl Commander {
         self.clones.store(false, Ordering::SeqCst);
         self.note_docs_updated(&info);
         if let Err(e) = learn_again(self, info).await {
+            if e.is_link_gone() {
+                // nothing to leave: a disconnect now would stop a keeper that connects again
+                return Err(e);
+            }
             // the link just came up on the wrong API: leave the Commander disconnected, not stuck on a connection
             // this `reconnect` (or `reconnect_as`) can't take over without a fresh `disconnect().keep_streams()`
             _ = self.disconnect().asynch().await;
@@ -1058,6 +1078,7 @@ impl Commander {
                 return T::try_from_cmd(self.clone());
             }
             Err(Error::ReconnectedOnAnotherLine { .. }) => info,
+            Err(e) if e.is_link_gone() => return Err(e),
             Err(e) => {
                 _ = self.disconnect().asynch().await;
                 return Err(e);
@@ -1126,6 +1147,7 @@ impl Commander {
             let Some((path_kind, queue_bytes, cursor)) = link.kept() else {
                 continue;
             };
+            let gone = link.gone();
             link.mount.move_to(&transport.mount);
             let sideband_rx =
                 transport.register_blocking(&path_kind, queue_bytes, Some(link.clone()))?;
@@ -1141,7 +1163,15 @@ impl Commander {
                 }
                 None => None,
             };
-            resumed += Self::sink_resumed(&link, cursor, sideband_rx, answer);
+            resumed += self.sink_resumed(
+                &link,
+                gone,
+                cursor,
+                Resumed {
+                    sideband_rx,
+                    answer,
+                },
+            );
         }
         Ok(resumed)
     }
@@ -1153,27 +1183,34 @@ impl Commander {
         sinks.iter().filter_map(Weak::upgrade).collect()
     }
 
-    /// Hand a sink what its resume brought, 1 for a credit sink session that goes on.
+    /// Hand a sink what its resume brought, 1 for a credit sink session that goes on. `gone`: the links that went for it
+    /// before the resume.
     fn sink_resumed(
+        &self,
         link: &SinkLink,
+        gone: u32,
         cursor: Option<StreamCursor>,
-        sideband_rx: StreamUpdateReceiver,
-        answer: Option<Result<Vec<u8>, Error>>,
+        resumed: Resumed,
     ) -> usize {
-        let continues = match (cursor, &answer) {
+        let answer = &resumed.answer;
+        let continues = match (cursor, answer) {
             (Some(cursor), Some(answer)) => SinkLink::continues(cursor, answer),
             _ => false,
         };
-        if matches!(&answer, Some(Err(e)) if e.is_link_gone()) {
+        if matches!(answer, Some(Err(e)) if e.is_link_gone()) {
             debug!("a credit sink session was not resumed: {answer:?}");
+            if self.kept.waits() {
+                return 0;
+            }
         } else if cursor.is_some() && !continues {
             warn!("a credit sink session could not be resumed: {answer:?}");
         }
-        link.resume(Resumed {
-            sideband_rx,
-            answer,
-        });
-        continues as usize
+        let is_up = link.resume(resumed, gone);
+        if !is_up && !self.kept.waits() {
+            // nobody would resume or end it
+            link.end(Error::Disconnected);
+        }
+        (is_up && continues) as usize
     }
 
     fn observed_levels(&self) -> Vec<Arc<dyn LevelRoute>> {
@@ -1366,6 +1403,10 @@ impl Commander {
     fn resumed(&self, shared: &Shared, answer: Result<Vec<u8>, Error>) -> usize {
         match answer {
             Ok(_) => return 1,
+            Err(e) if e.is_link_gone() && self.kept.waits() => {
+                debug!("a stream was not resumed, it waits: {e}");
+                return 0;
+            }
             Err(e) if e.is_link_gone() => debug!("a stream was not resumed, it ends: {e}"),
             Err(e) => warn!("a stream could not be resumed, it ends: {e}"),
         }
@@ -1609,6 +1650,7 @@ impl Commander {
             through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
+            kept: self.kept.clone(),
             // the link's Commander reconnects, the view learns the mounted API again
             reconnect: None,
             // its levels are the device's, the hub names them by their whole path
@@ -1621,6 +1663,7 @@ impl Commander {
             clock_sync: None,
             inner_views: InnerViews::default(),
         };
+        view.kept.add_view(&view.streams, &view.sinks);
         view.detail_renderers.set(&view.prefix, None);
         view
     }
@@ -1661,6 +1704,7 @@ impl Commander {
             through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
+            kept: self.kept.clone(),
             #[cfg(feature = "hub")]
             hub_link: self.hub_link.clone(),
             #[cfg(feature = "clock_sync")]
@@ -1718,29 +1762,31 @@ impl Commander {
         &self.transport_cmd_tx
     }
 
-    /// Ends the streams, observed levels and sinks waiting for a resume: no reconnect comes (CLT-40 gave up).
+    /// Ends the streams, observed levels and sinks waiting for a resume, those of mount views included: no reconnect
+    /// comes (CLT-40 gave up).
     pub(crate) fn end_kept_streams(&self) {
-        let streams: Vec<Arc<Shared>> = {
-            let streams = self.streams.lock().unwrap_or_else(|e| e.into_inner());
-            streams.iter().filter_map(Weak::upgrade).collect()
-        };
-        for shared in streams {
-            shared.lock().ended();
-            shared.wake();
+        let own = (self.streams.clone(), self.sinks.clone());
+        for (streams, sinks) in self.kept.of_views().into_iter().chain([own]) {
+            let streams: Vec<Arc<Shared>> =
+                streams.locked().iter().filter_map(Weak::upgrade).collect();
+            for shared in streams {
+                shared.lock().ended();
+                shared.wake();
+            }
+            let sinks: Vec<Arc<SinkLink>> =
+                sinks.locked().iter().filter_map(Weak::upgrade).collect();
+            for link in sinks {
+                link.end(Error::Disconnected);
+            }
         }
         for route in self.observed_levels() {
             route.on_detached();
         }
-        for link in self.kept_sinks() {
-            if link.kept().is_some() {
-                // a closed sideband and no session: the handle sees the connection gone
-                let (_, sideband_rx) = event_queue(1);
-                link.resume(Resumed {
-                    sideband_rx,
-                    answer: Some(Err(Error::Disconnected)),
-                });
-            }
-        }
+    }
+
+    /// A keeper resumes what waits with the next link, or ends it.
+    pub(crate) fn supervise_kept(&self) {
+        self.kept.supervise();
     }
 
     /// After a reconnect learned another revision of the device's API (CLT-81; `before`, the facts it replaced): ends
@@ -1810,14 +1856,10 @@ impl Commander {
             };
             if let Err(reason) = holds(&path) {
                 warn!("sink {path:?} ends, the device's API changed: {reason}");
-                let (_, sideband_rx) = event_queue(1);
-                link.resume(Resumed {
-                    sideband_rx,
-                    answer: Some(Err(Error::IncompatibleResource {
-                        resource: format!("{path:?}"),
-                        device: Box::new(now.connected_device.user_api_version.clone()),
-                        reason,
-                    })),
+                link.end(Error::IncompatibleResource {
+                    resource: format!("{path:?}"),
+                    device: Box::new(now.connected_device.user_api_version.clone()),
+                    reason,
                 });
             }
         }

@@ -44,6 +44,8 @@ struct Dev {
     newer_codec: bool,
     /// What the counted stream was asked: `"open"`, `"open raw"`, `"close"`
     counted_log: Vec<&'static str>,
+    /// The next resume is lost on the way, which this tells
+    resume_to_lose: Option<oneshot::Sender<()>>,
 }
 
 impl Dev {
@@ -55,6 +57,7 @@ impl Dev {
             epoch: tokio::time::Instant::now(),
             newer_codec: false,
             counted_log: vec![],
+            resume_to_lose: None,
         })
     }
 
@@ -96,6 +99,17 @@ impl WireWeaverAsyncApiBackend for Dev {
             .get()
             .0;
         let now_ms = self.now_ms();
+        let is_resume = matches!(
+            request.kind,
+            RequestKind::StreamOpen {
+                resume: Some(_),
+                ..
+            }
+        );
+        if is_resume && let Some(lost) = self.resume_to_lose.take() {
+            _ = lost.send(());
+            return Ok(&[]);
+        }
         let mut raw_open = true;
         let opened: Opened = match request.kind {
             RequestKind::StreamOpen { resume, raw, .. } => match (stream, resume) {
@@ -874,4 +888,67 @@ async fn reconnect_with_keep_streams_resumes_streams() {
     tokio::task::spawn_blocking(move || drop(cmd))
         .await
         .unwrap();
+}
+
+/// The link goes again while a stream's reopen is on its way: where a keeper reconnects, the stream waits for the next
+/// link and goes on; without one it ends.
+#[tokio::test(start_paused = true)]
+async fn a_reopen_that_loses_the_link() {
+    for keeps_trying in [true, false] {
+        let (produce_tx, produce_rx) = mpsc::unbounded_channel();
+        let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
+        let (device, residual) = start_event_loop(Dev::new(), produce_rx, &cmd_tx, cmd_rx).await;
+        let cmd = Commander::new(cmd_tx.clone());
+        if keeps_trying {
+            cmd.supervise_kept();
+        }
+        let mut s = cmd
+            .prepare_stream_open::<(), PositionedStream<TailBytesOwned>>(
+                path(RELIABLE),
+                Some(ww_self::Delivery::Reliable),
+                Ok(vec![]),
+            )
+            .call()
+            .await
+            .unwrap();
+        cmd.disconnect().keep_streams().await.unwrap();
+        let cmd_rx = residual.await.unwrap().cmd_rx;
+        let (mut dev, produce_rx) = device.await.unwrap();
+        assert!(matches!(next(&mut s).await, StreamEvent::Disconnected));
+
+        let (lost, resume_lost) = oneshot::channel();
+        dev.resume_to_lose = Some(lost);
+        let (device, residual) = start_event_loop(dev, produce_rx, &cmd_tx, cmd_rx).await;
+        let resuming = cmd.clone();
+        let resuming = tokio::spawn(async move { resuming.resume_streams().await });
+        resume_lost.await.expect("the stream is opened again");
+        cmd.disconnect().keep_streams().await.unwrap();
+        let resumed = resuming.await.unwrap();
+        assert!(!matches!(resumed, Ok(1..)), "{resumed:?}");
+        let cmd_rx = residual.await.unwrap().cmd_rx;
+        let (dev, produce_rx) = device.await.unwrap();
+        if !keeps_trying {
+            let end = tokio::time::timeout(Duration::from_secs(2), s.recv_event());
+            let end = end.await.expect("the stream waits for nothing");
+            assert!(end.is_err(), "{end:?}");
+            continue;
+        }
+
+        let (_device, _residual) = start_event_loop(dev, produce_rx, &cmd_tx, cmd_rx).await;
+        assert_eq!(cmd.resume_streams().await.unwrap(), 1);
+        produce_tx
+            .send(Produce::Items {
+                stream: RELIABLE,
+                from: 0,
+                to: 1,
+            })
+            .unwrap();
+        loop {
+            match next(&mut s).await {
+                StreamEvent::Item { pos, .. } => break assert_eq!(pos, 0),
+                StreamEvent::Resumed { .. } | StreamEvent::BackfillDone => {}
+                ev => panic!("{ev:?}"),
+            }
+        }
+    }
 }

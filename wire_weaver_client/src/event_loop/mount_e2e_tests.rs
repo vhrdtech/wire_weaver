@@ -1529,6 +1529,35 @@ async fn a_view_resumes_once_the_link_is_back() {
     assert_eq!(warnings.text(), "");
 }
 
+/// What a view's sink waits for ends with the device's connection.
+#[tokio::test(start_paused = true)]
+async fn a_views_sink_ends_with_the_connection() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let on = path(&[ON]);
+    let sink = view
+        .commander()
+        .prepare_credit_sink(PathKind::absolute(&on));
+    let mut sink: crate::Sink<wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned> =
+        sink.await.unwrap();
+    b.cmd.disconnect().keep_streams().await.unwrap();
+    let mut closed = within_a_second(sink.send_bytes(&[1])).await;
+    assert!(closed.is_none(), "waits for a resume: {closed:?}");
+    b.cmd.end_kept_streams();
+    closed = within_a_second(sink.send_bytes(&[1])).await;
+    assert!(
+        matches!(closed, Some(Err(crate::StreamError::Closed))),
+        "{closed:?}"
+    );
+}
+
+/// What `sent` comes to within a second of the paused clock.
+async fn within_a_second<T>(sent: impl Future<Output = T>) -> Option<T> {
+    tokio::time::timeout(Duration::from_secs(1), sent)
+        .await
+        .ok()
+}
+
 /// A slot that can't tell what is mounted, on a link that is up, is still a warning.
 #[tokio::test]
 async fn a_view_that_cannot_learn_warns() {

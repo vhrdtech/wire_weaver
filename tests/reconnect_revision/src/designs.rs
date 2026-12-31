@@ -143,7 +143,7 @@ fn start(path: &str, design: Design, on: On) -> (TestDevice, Ran) {
 }
 
 /// Knows no API but the client's own, so that it has to ask a device for another one.
-fn unknowing(name: &str) -> &'static Resolver {
+pub(crate) fn unknowing(name: &str) -> &'static Resolver {
     let cache = std::env::temp_dir()
         .join("ww_tests_cache")
         .join(format!("{}-{name}", std::process::id()));
@@ -171,21 +171,21 @@ async fn keep_trying(
     (client, events)
 }
 
-async fn until(
+pub(crate) async fn until(
     events: &mut broadcast::Receiver<ConnectionEvent>,
     is_it: impl Fn(&ConnectionEvent) -> bool,
 ) {
     while !is_it(&events.recv().await.expect("the connection's events")) {}
 }
 
-async fn is_gone(events: &mut broadcast::Receiver<ConnectionEvent>) {
+pub(crate) async fn is_gone(events: &mut broadcast::Receiver<ConnectionEvent>) {
     until(events, |e| {
         matches!(e, ConnectionEvent::Disconnected { .. })
     })
     .await;
 }
 
-async fn is_back(events: &mut broadcast::Receiver<ConnectionEvent>) {
+pub(crate) async fn is_back(events: &mut broadcast::Receiver<ConnectionEvent>) {
     until(events, |e| matches!(e, ConnectionEvent::Reconnected { .. })).await;
 }
 

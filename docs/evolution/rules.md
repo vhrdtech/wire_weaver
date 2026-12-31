@@ -46,6 +46,11 @@ Renaming still breaks Rust code, and Python and `ww` scripts that name it change
 catch-all the wire stays readable: a reader of the new version takes an older writer's value as the catch-all. So
 the [[wire version]] needs no bump of its own. Without a catch-all the removal also breaks the wire.
 
+A type that only the removed variant used can leave with it, on the same terms: a new reader takes the variant as the
+catch-all and never reads what was in it. A removed type with any other way onto the wire breaks the wire. That is one
+that a trait, a settings group, or a type that stays uses, and one that nothing in the crate uses, since other crates
+may.
+
 ### The last number of an enum
 
 Every variant of an enum has a number on the wire, its [[discriminant]]. The width of `ww_repr` decides how many numbers

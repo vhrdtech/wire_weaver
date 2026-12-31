@@ -6,6 +6,7 @@
 
 ### Fixes
 
+- A removed type that only a removed variant used no longer asks for a new wire line, just a breaking crate version (EVO-120).
 - The value type of a `Niched` is compared by meaning: a unit's or scale's new path is no longer a break (EVO-17).
 
 ### Documentation
@@ -15,6 +16,7 @@
 
 ### Breaking
 
+- `Rule::TypeOfRemovedVariant` is a new variant: add an arm to exhaustive matches (EVO-120).
 - A changed, added or removed `schedule!` of a bus API is breaking (CBUS-23).
 - A removed `#[lifecycle]` or `#[safe]` value, or a hold becoming required, is breaking (API-85).
 - `Superseded::bytes` is `Superseded::definition`; `already_kept` tells that only the record beside it is new (EVO-111).

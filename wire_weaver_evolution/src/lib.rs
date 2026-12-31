@@ -66,6 +66,7 @@ mod moved;
 #[cfg(feature = "source")]
 pub mod pins;
 pub mod recorded;
+mod removed_types;
 mod rule;
 mod settings;
 pub mod snapshot_files;
@@ -1445,6 +1446,8 @@ impl<'a> Checker<'a> {
         let old_types = own_types(self.old);
         let new_types = own_types(self.new);
         let renamed = renamed_types(self.old, self.new);
+        let mut removed = vec![];
+        let mut variants_gone = vec![];
         for (name, old_ty) in &old_types {
             let new_ty = match new_types.get(name) {
                 Some(new_ty) => new_ty,
@@ -1464,7 +1467,7 @@ impl<'a> Checker<'a> {
                         new_ty
                     }
                     None => {
-                        self.breaks(Rule::Removed, format!("type {name} removed"));
+                        removed.push((name, *old_ty));
                         continue;
                     }
                 },
@@ -1484,13 +1487,42 @@ impl<'a> Checker<'a> {
                 continue;
             }
             self.bounds_raised(&path, raised);
+            if finding.as_ref().is_none_or(|f| f.rule.keeps_wire())
+                && let (TypeOwned::Enum(old), TypeOwned::Enum(new)) = (*old_ty, *new_ty)
+            {
+                let gone = variants_removed(old, new);
+                variants_gone.extend(gone.map(|variant| (type_index(self.old, old_ty), variant)));
+            }
             self.breaking.extend(finding);
             self.compare_idents(name, old_ty, new_ty);
         }
+        self.types_removed(&removed, &variants_gone);
         for name in new_types.keys() {
             let renamed_to = |old: &String| !new_types.contains_key(old) && renamed[old] == *name;
             if !old_types.contains_key(name) && !renamed.keys().any(renamed_to) {
                 self.adds(format!("type {name} added"));
+            }
+        }
+    }
+
+    /// `removed` are types only the old version has, `variants_gone` the variants it took out of enums a new reader
+    /// still reads, by the index of the enum.
+    fn types_removed(
+        &mut self,
+        removed: &[(&String, &TypeOwned)],
+        variants_gone: &[(usize, &ww_self::VariantOwned)],
+    ) {
+        let indices = removed.iter().map(|(_, ty)| type_index(self.old, ty));
+        let kept = removed_types::only_in_variants(self.old, &indices.collect(), variants_gone);
+        for (name, ty) in removed {
+            match kept.contains(&type_index(self.old, ty)) {
+                true => self.breaks(
+                    Rule::TypeOfRemovedVariant,
+                    format!(
+                        "type {name} removed with the only variant that used it (breaks Rust code)"
+                    ),
+                ),
+                false => self.breaks(Rule::Removed, format!("type {name} removed")),
             }
         }
     }
@@ -1628,17 +1660,11 @@ impl<'a> Checker<'a> {
                 }
                 // the wire side is the type check's: with a catch-all, a reader of the new version takes an old
                 // writer's value as it, without one the type check finds a break of its own
-                for old_variant in &old.variants {
-                    if !new
-                        .variants
-                        .iter()
-                        .any(|v| v.discriminant == old_variant.discriminant)
-                    {
-                        self.breaks(
-                            Rule::VariantRemoved,
-                            format!("{name}::{} removed (breaks Rust code)", old_variant.ident),
-                        );
-                    }
+                for old_variant in variants_removed(old, new) {
+                    self.breaks(
+                        Rule::VariantRemoved,
+                        format!("{name}::{} removed (breaks Rust code)", old_variant.ident),
+                    );
                 }
             }
             _ => {}
@@ -2014,6 +2040,25 @@ fn own_types(bundle: &ApiBundleOwned) -> BTreeMap<String, &TypeOwned> {
         .collect()
 }
 
+/// The index of `def`, one of `bundle`'s own definitions.
+fn type_index(bundle: &ApiBundleOwned, def: &TypeOwned) -> usize {
+    let is_def = |location: &TypeLocationOwned| matches!(location, TypeLocationOwned::InLine { ty, .. } if std::ptr::eq(ty, def));
+    let found = bundle.types.iter().position(is_def);
+    found.expect("own types are borrowed from the bundle")
+}
+
+/// The variants of `old` whose discriminant `new` doesn't have.
+fn variants_removed<'a>(
+    old: &'a ww_self::ItemEnumOwned,
+    new: &'a ww_self::ItemEnumOwned,
+) -> impl Iterator<Item = &'a ww_self::VariantOwned> {
+    old.variants.iter().filter(|v| {
+        !new.variants
+            .iter()
+            .any(|n| n.discriminant == v.discriminant)
+    })
+}
+
 /// The own types of `old` that `new` has under another name, by their [own_types] names: a struct or enum of `new`
 /// whose `#[moved_from(crate::Old)]` (EVO-97, [ApiBundleOwned::moved_types]) names one of `old`'s by its path in the
 /// crate.
@@ -2181,6 +2226,7 @@ mod tests {
     mod moved_type;
     mod observe_gained;
     mod older_format;
+    mod removed_types;
     mod root_cause;
     mod settings;
     mod short_name;

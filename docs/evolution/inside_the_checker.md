@@ -22,6 +22,7 @@ The checks live in `wire_weaver_evolution`. They are the same for `ww api check`
 | `compat::TypeCheck` | Types and markers, including [units by meaning](units_by_meaning.md#in-code). |
 | `Rule` | The rule each finding names. |
 | `check::last_number` | Enums that run out of numbers (EVO-115), from the source only. |
+| `removed_types` | Removed types that only a removed variant used (EVO-120). |
 | `layout` | Fields added into padding bits. |
 | `superseded` | The kept definitions, with what their bytes leave out (EVO-111). |
 | `pins` | `refresh-pins`. |

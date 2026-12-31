@@ -31,6 +31,15 @@ impl Drop for Hub {
     }
 }
 
+/// Runs a hub and asks it something: what that takes of API snapshots is in the home in `scratch` then.
+#[cfg(unix)]
+pub(crate) fn load_api(scratch: &std::path::Path) {
+    let runtime = std::env::temp_dir().join(format!("ww-load-{}", std::process::id()));
+    std::fs::create_dir_all(&runtime).expect("a runtime dir");
+    let hub = Hub::start_in(scratch.to_path_buf(), runtime, &[]);
+    hub.run(&["hub", "status"]);
+}
+
 pub(crate) fn wait_until(what: &str, mut is_so: impl FnMut() -> bool) {
     let deadline = Instant::now() + HANG;
     while !is_so() {

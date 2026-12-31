@@ -46,6 +46,15 @@ struct Bench {
     runtime: PathBuf,
 }
 
+impl Drop for Bench {
+    fn drop(&mut self) {
+        // a failed test leaves the hub its programs started
+        if std::thread::panicking() {
+            let _ = self.ww(&["hub", "stop"]).output();
+        }
+    }
+}
+
 impl Bench {
     /// `None` in the test's own process, once the child that ran the test `test` passed.
     fn new(test: &str) -> Option<Bench> {
@@ -53,7 +62,7 @@ impl Bench {
         let marks = marks(&scratch).display().to_string();
         let env = [
             (wire_weaver_client::hub::EXE_ENV, WW),
-            // a hub a failed test leaves behind goes soon
+            // a hub the test's process starts and leaves behind goes soon
             (ww_hub::IDLE_EXIT_ENV, "5"),
             (can_cli::MARKS_ENV, &marks),
             BOARD,

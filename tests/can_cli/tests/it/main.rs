@@ -5,6 +5,8 @@
 mod board;
 mod hub;
 
+#[cfg(unix)]
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -20,13 +22,32 @@ fn node() -> String {
 fn scratch(name: &str) -> PathBuf {
     let dir = scratch_without_snapshots(name);
     #[cfg(unix)]
-    if let Some(run) = std::env::var_os("WIRE_WEAVER_HOME") {
-        let shared = Path::new(&run).join("snapshots");
-        std::fs::create_dir_all(&shared).expect("the run's snapshots");
-        std::os::unix::fs::symlink(&shared, dir.join("home").join("snapshots"))
-            .expect("a link to them");
-    }
+    share_snapshots(&dir);
     dir
+}
+
+/// Links the snapshots of the test run into `scratch`, filled by the first test that asks. The others wait for it:
+/// computing them in every test at once takes a crowded PC longer than a holder has to let go of its board.
+#[cfg(unix)]
+fn share_snapshots(scratch: &Path) {
+    let Some(run) = std::env::var_os("WIRE_WEAVER_HOME") else {
+        return;
+    };
+    let shared = Path::new(&run).join("snapshots");
+    std::fs::create_dir_all(&shared).expect("the run's snapshots");
+    std::os::unix::fs::symlink(&shared, scratch.join("home").join("snapshots"))
+        .expect("a link to them");
+
+    let filled = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(Path::new(&run).join("can_cli_filled"))
+        .expect("the lock of the run's snapshots");
+    filled.lock().expect("locked");
+    if filled.metadata().expect("its size").len() == 0 {
+        hub::load_api(scratch);
+        (&filled).write_all(b"filled").expect("marked");
+    }
 }
 
 /// [scratch] for a test of an API nobody knows yet: a snapshot another test's `ww` learned of the board is not there.

@@ -124,7 +124,7 @@ impl ApiGate {
         let path = path.iter().collect::<Result<Vec<_>, _>>()?;
         let is_observe = matches!(request.kind.innermost()?, RequestKind::Observe { .. });
         if path.is_empty() && !is_observe {
-            // of the whole device: its introspection data, a commit, a hold
+            // of the whole device: its introspection data, a commit
             return Ok(());
         }
         let (old, new) = (&before.connected_device, &now.connected_device);

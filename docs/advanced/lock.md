@@ -44,6 +44,9 @@ open therefore finishes after the lock closed, also when the host connects again
 at its open, so the host's `open()` or first `send()` fails with `Denied`. A session is open until the host closes it.
 If a host may disappear in mid transfer, let the firmware end the session with `SinkCredit::close`.
 
+A credit sink of an API in a mount slot is an exception. The device does not know the effect of an item in a slot, so the
+session opens on a locked device, but its writes are dropped. The host sees a timeout after 30 s, not the refusal.
+
 A plain [[sink]] has no session, so the device asks the lock for every write. A write gets no answer, and the host does
 not learn that it was refused.
 

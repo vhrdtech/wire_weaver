@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `link_setup_timeout` covers local sockets and the ww hub too (CLT-30). See `wire_weaver_client`.
 - A connect no longer waits on the search of Cargo's folders (INT-22). See `wire_weaver_client`.
 
 ## [0.29.0] - 2026-12-31

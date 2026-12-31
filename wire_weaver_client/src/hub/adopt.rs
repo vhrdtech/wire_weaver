@@ -101,7 +101,8 @@ impl HubSide {
     /// The tunnel this program goes on through, to the adopted link.
     pub(crate) async fn tunnel(&self, key: &str, id: u64) -> Result<Tunnel, OpenError> {
         let preamble = Preamble::new(Target::Device(key.to_string())).with_adopt(id);
-        crate::local_socket::open_preamble(&self.socket, preamble).await
+        let answer_timeout = crate::byte_stream::LOCAL_ANSWER_TIMEOUT;
+        crate::local_socket::open_preamble(&self.socket, preamble, answer_timeout).await
     }
 }
 

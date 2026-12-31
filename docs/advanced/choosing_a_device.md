@@ -66,7 +66,8 @@ like the filters.
 | `--timeout-ms`            | how long a request waits for its answer, in milliseconds   | 1000                                                 |
 | `--link-setup-timeout-ms` | how long connecting waits for the device, in milliseconds  | 1000 on USB and WebSocket, 10000 through a probe     |
 
-Raise the second one if connecting fails with `LinkSetup was not received from device after several retries`.
+Raise the second one if connecting fails with `LinkSetup was not received from device after several retries`, or with
+`no answer to the preamble within 2s` from a local socket or the ww hub.
 
 ## Completing values in the shell
 

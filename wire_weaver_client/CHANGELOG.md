@@ -101,6 +101,7 @@
 
 ### Fixes
 
+- `link_setup_timeout` also limits how long a local socket and the ww hub may take to answer (CLT-30).
 - A connect asks the device for its API before scanning all of `CARGO_HOME` or fetching (INT-22).
 - A program that ends while a connection is being set up no longer prints a panic or "rx task panicked" (CLT-104).
 - A `DynResource` of a mounted API used with the device's own `Commander` is an error, nothing is sent (SRV-129).

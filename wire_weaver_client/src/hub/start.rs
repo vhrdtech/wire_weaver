@@ -266,7 +266,11 @@ fn newer(a: &str, b: &str) -> bool {
 async fn probe(socket: &Path) -> Option<String> {
     match tokio::time::timeout(
         PROBE_TIMEOUT,
-        crate::local_socket::open(socket, Target::Hub),
+        crate::local_socket::open(
+            socket,
+            Target::Hub,
+            crate::byte_stream::LOCAL_ANSWER_TIMEOUT,
+        ),
     )
     .await
     {

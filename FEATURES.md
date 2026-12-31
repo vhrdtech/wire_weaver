@@ -1265,7 +1265,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-30 Link setup budget per transport** · `v0.5.x` — Each transport has its own link setup timeout (RTT
   10 s, in-process 250 ms, the others 1 s), so a connect through a debug probe gets the time it needs; retries
   back off from 1/20 of it up to 1/4. `ClientConfig::link_setup_timeout()`, `ww --link-setup-timeout-ms`,
-  `WW_LINK_SETUP_TIMEOUT_MS` and ww.toml override it; on a J-Link with an STM32G0, TR-13 broke RTT connects, not
+  `WW_LINK_SETUP_TIMEOUT_MS` and ww.toml override it, also the 2 s a local socket or the hub has to answer the
+  preamble (`local_socket` tests); on a J-Link with an STM32G0, TR-13 broke RTT connects, not
   the old 250 ms budget. See `docs/transport/keep_trying.md`, `wire_weaver_client/src/event_loop/transport.rs`.
 - 🚧 **CLT-56 Client in a browser page** — `wire_weaver_client` on `wasm32-unknown-unknown` over the page's own WebSocket.
   - Built with `--no-default-features --features ws,clock_sync`. Time, sleeps and tasks come from `rt`: tokio's on a

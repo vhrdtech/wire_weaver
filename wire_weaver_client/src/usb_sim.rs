@@ -481,7 +481,8 @@ pub(crate) async fn try_connect(
     let key = key_for(&path);
     #[cfg(feature = "hub")]
     if let crate::hub::Route::Hub(tunnel) = crate::hub::route(c, &key, false).await? {
-        return crate::local_socket::started(cmd_rx, &key, *tunnel, true);
+        let answer_timeout = c.open_timeout(crate::byte_stream::LOCAL_ANSWER_TIMEOUT);
+        return crate::local_socket::started(cmd_rx, &key, *tunnel, true, answer_timeout);
     }
     let claim = crate::local_socket::hold(c, &key, supervised)?;
     let Some(cmd_rx) = cmd_rx.take() else {

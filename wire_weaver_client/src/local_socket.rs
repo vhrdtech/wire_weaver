@@ -6,6 +6,7 @@
 //! the hub or a service, then carries length-prefixed [ww_link] messages.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use anyhow::bail;
 use tokio::sync::mpsc;
@@ -13,8 +14,8 @@ use ww_byte_stream::{Preamble, Target};
 
 #[cfg(feature = "hub")]
 pub(crate) use crate::byte_stream::refusal;
+use crate::byte_stream::{LOCAL_ANSWER_TIMEOUT, Reach, service_or};
 pub(crate) use crate::byte_stream::{OpenError, Tunnel};
-use crate::byte_stream::{Reach, service_or};
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::Selected;
@@ -75,12 +76,13 @@ pub(crate) async fn try_connect(
     }
     // a device that takes one host at a time is held like a USB device (CLT-38) and reached through the hub when
     // that is the way (CLT-39, CLT-43)
+    let answer_timeout = c.open_timeout(LOCAL_ANSWER_TIMEOUT);
     let mut claim = None;
     if !via_hub && c.ipc_exclusive {
         let key = format!("ipc:{}", path.display());
         #[cfg(feature = "hub")]
         if let crate::hub::Route::Hub(tunnel) = crate::hub::route(c, &key, false).await? {
-            return started(cmd_rx, &key, *tunnel, true);
+            return started(cmd_rx, &key, *tunnel, true, answer_timeout);
         }
         claim = hold(c, &key, supervised)?;
     }
@@ -88,12 +90,13 @@ pub(crate) async fn try_connect(
         Target::Device(key) if via_hub => Some(key.clone()),
         _ => None,
     };
-    let mut tunnel = match open(&path, target).await {
+    let mut tunnel = match open(&path, target, answer_timeout).await {
         Ok(tunnel) => tunnel,
         Err(e) => return Err(held_by(e, key.as_deref()).await),
     };
     tunnel.claim = claim;
-    started(cmd_rx, &path.display().to_string(), tunnel, via_hub)
+    let shown = path.display().to_string();
+    started(cmd_rx, &shown, tunnel, via_hub, answer_timeout)
 }
 
 /// The client's error for a failed open: the hub's "held by another program" names the holder, read from the lock
@@ -133,12 +136,20 @@ pub(crate) fn started(
     shown: &str,
     tunnel: Tunnel,
     via_hub: bool,
+    answer_timeout: Duration,
 ) -> Result<Selected, anyhow::Error> {
     let mut location = format!("local socket {shown}");
     if via_hub && shown.starts_with("ipc:") {
         location = format!("{location} through the ww hub");
     }
-    crate::byte_stream::started(cmd_rx, location, tunnel, via_hub, LOCAL_SOCKET)
+    crate::byte_stream::started(
+        cmd_rx,
+        location,
+        tunnel,
+        via_hub,
+        LOCAL_SOCKET,
+        answer_timeout,
+    )
 }
 
 /// Holds the device `key` in the holders registry before opening it ([ClientConfig::ipc_exclusive](
@@ -188,17 +199,17 @@ async fn users_hub(c: &ValidatedConfig, target: &Target) -> Result<PathBuf, anyh
     )
 )]
 pub(crate) async fn worker(cmd_rx: mpsc::Receiver<Command>) {
-    crate::byte_stream::worker(cmd_rx, LOCAL_SOCKET).await;
+    crate::byte_stream::worker(cmd_rx, LOCAL_SOCKET, LOCAL_ANSWER_TIMEOUT).await;
 }
 
-/// Connects to the socket at `path` and asks for `target`, see [crate::byte_stream::open].
-pub(crate) async fn open(path: &std::path::Path, target: Target) -> Result<Tunnel, OpenError> {
-    crate::byte_stream::open(
-        &Reach::LocalSocket(path.to_owned()),
-        target,
-        crate::byte_stream::LOCAL_ANSWER_TIMEOUT,
-    )
-    .await
+/// Connects to the socket at `path` and asks for `target`, answered within `answer_timeout`
+/// ([LOCAL_ANSWER_TIMEOUT] without a config), see [crate::byte_stream::open].
+pub(crate) async fn open(
+    path: &std::path::Path,
+    target: Target,
+    answer_timeout: Duration,
+) -> Result<Tunnel, OpenError> {
+    crate::byte_stream::open(&Reach::LocalSocket(path.to_owned()), target, answer_timeout).await
 }
 
 /// [open] with `preamble`, to which this program's versions and generations are added.
@@ -209,11 +220,12 @@ pub(crate) async fn open(path: &std::path::Path, target: Target) -> Result<Tunne
 pub(crate) async fn open_preamble(
     path: &std::path::Path,
     preamble: Preamble,
+    answer_timeout: Duration,
 ) -> Result<Tunnel, OpenError> {
     crate::byte_stream::open_preamble(
         &Reach::LocalSocket(path.to_owned()),
         preamble,
-        crate::byte_stream::LOCAL_ANSWER_TIMEOUT,
+        answer_timeout,
     )
     .await
 }
@@ -564,7 +576,6 @@ mod tests {
     use crate::event_loop::device_e2e_tests::{DEV_MAX_MESSAGE, serve, talk};
     use crate::event_loop::transport::{Opened, Transport};
     use futures_util::io::{AsyncReadExt as _, AsyncWriteExt as _};
-    use std::time::Duration;
     use ww_byte_stream::{Answer, Status};
     use ww_device::LinkEvent;
 
@@ -585,6 +596,7 @@ mod tests {
         ) -> Result<Opened<ByteTx, ByteRx>, String> {
             ByteStreamTransport {
                 link_setup_timeout: LOCAL_SOCKET,
+                local_answer_timeout: LOCAL_ANSWER_TIMEOUT,
             }
             .connect(Box::new(self.0.clone()), tap, max_message_len)
             .await
@@ -662,6 +674,7 @@ mod tests {
         let path = socket_path("none");
         let r = ByteStreamTransport {
             link_setup_timeout: LOCAL_SOCKET,
+            local_answer_timeout: LOCAL_ANSWER_TIMEOUT,
         }
         .connect(
             Box::new(StreamTarget {
@@ -693,6 +706,7 @@ mod tests {
         });
         let r = ByteStreamTransport {
             link_setup_timeout: LOCAL_SOCKET,
+            local_answer_timeout: LOCAL_ANSWER_TIMEOUT,
         }
         .connect(
             Box::new(StreamTarget {
@@ -708,6 +722,98 @@ mod tests {
             e.contains("versions or generations are not served") && e.contains("hub 9.0.0"),
             "{e}"
         );
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A server that reads the preamble and answers `Ok` 5 s later, as a hub on a busy PC, then keeps the
+    /// connection.
+    fn answers_late(path: &std::path::Path) -> tokio::task::JoinHandle<()> {
+        let listener = ww_local_socket::listen(path, true).unwrap();
+        tokio::spawn(async move {
+            loop {
+                let (stream, _) = listener.accept().await.unwrap();
+                tokio::spawn(async move {
+                    let (mut rx, mut tx) = stream.split();
+                    Preamble::read(&mut rx).await.unwrap();
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    // a client that gave up has closed
+                    let answer = Answer::new(Status::Ok, "hub 1.0.0").encode();
+                    if tx.write_all(&answer).await.is_ok() {
+                        std::future::pending::<()>().await;
+                    }
+                });
+            }
+        })
+    }
+
+    /// `config` fails with the local socket's 2 s, and connects with a longer link setup timeout.
+    async fn late_answer(config: impl Fn() -> crate::ClientConfig) {
+        let connect = async |config: crate::ClientConfig| {
+            let config = config.validate().unwrap();
+            let (_cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
+            try_connect(&config, &mut Some(cmd_rx), false).await
+        };
+        let Err(e) = connect(config()).await else {
+            panic!("connected within 2 s")
+        };
+        let e = format!("{e:#}");
+        assert!(e.contains("no answer to the preamble within 2s"), "{e}");
+        let longer = config().link_setup_timeout(Duration::from_secs(30));
+        let selected = connect(longer).await;
+        assert!(
+            matches!(selected, Ok(Selected::Device { .. })),
+            "{:?}",
+            selected.err()
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_late_local_socket_connects_within_the_link_setup_timeout() {
+        let path = socket_path("late");
+        let server = answers_late(&path);
+        let at = path.display().to_string();
+        late_answer(|| crate::ClientConfig::new().ipc_path(at.clone())).await;
+        server.abort();
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[cfg(feature = "hub")]
+    #[tokio::test(start_paused = true)]
+    async fn a_late_hub_connects_within_the_link_setup_timeout() {
+        let path = socket_path("late-hub");
+        let server = answers_late(&path);
+        let at = path.display().to_string();
+        late_answer(|| crate::ClientConfig::new().hub_device_at(at.clone(), "usb:c0de:cafe:1"))
+            .await;
+        server.abort();
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// The transport opens its socket again within the same time.
+    #[tokio::test(start_paused = true)]
+    async fn a_reconnect_waits_its_answer_timeout() {
+        let path = socket_path("late-again");
+        let server = answers_late(&path);
+        for (timeout, connects) in [
+            (LOCAL_ANSWER_TIMEOUT, false),
+            (Duration::from_secs(30), true),
+        ] {
+            let r = ByteStreamTransport {
+                link_setup_timeout: LOCAL_SOCKET,
+                local_answer_timeout: timeout,
+            }
+            .connect(
+                Box::new(StreamTarget {
+                    reach: Reach::LocalSocket(path.clone()),
+                    target: Target::Device(String::new()),
+                }),
+                crate::tap::ClientTap::default(),
+                crate::DEFAULT_MAX_MESSAGE_LEN,
+            )
+            .await;
+            assert_eq!(r.is_ok(), connects, "{:?}", r.err());
+        }
+        server.abort();
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

@@ -1301,7 +1301,8 @@ impl ClientConfig {
     /// growing pauses in between, derived from this one value.
     ///
     /// Defaults per transport: USB, UDP and WebSocket 1 s, in-process 5 s, RTT 10 s (writes through a debug probe
-    /// take ~17 ms each, a J-Link needs seconds, a firmware that has just reset even more). Raise it for a slow
+    /// take ~17 ms each, a J-Link needs seconds, a firmware that has just reset even more). A local socket, the ww
+    /// hub's among them, must also answer the connection's first message within this time, 2 s by default. Raise it for a slow
     /// probe or network, lower it to fail fast. Must not be zero.
     pub fn link_setup_timeout(self, timeout: Duration) -> Self {
         let mut c = self;

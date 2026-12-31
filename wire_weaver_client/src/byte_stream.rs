@@ -29,8 +29,9 @@ use crate::event_loop::transport::{
     MessageRx, MessageTx, Opened, Selected, SharedClaim, Transport, handover_requested,
 };
 
-/// A local socket must answer the preamble within this time: a socket nobody serves fails fast. TCP, a command
-/// and an opened stream wait their link setup timeout instead, which covers a login first (ssh).
+/// A local socket, the ww hub's among them, must answer the preamble within this time (2 s), so that a socket nobody
+/// serves fails fast; [ClientConfig::link_setup_timeout](crate::ClientConfig::link_setup_timeout) replaces it. TCP, a
+/// command and an opened stream wait their link setup timeout instead, which covers a login first (ssh).
 pub(crate) const LOCAL_ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The read half of a connection.
@@ -361,7 +362,8 @@ pub(crate) async fn try_connect(
         .await
         .map_err(OpenError::into_error)?;
     let location = tunnel.shown.clone();
-    started(cmd_rx, location, tunnel, false, setup)
+    let local = c.open_timeout(LOCAL_ANSWER_TIMEOUT);
+    started(cmd_rx, location, tunnel, false, setup, local)
 }
 
 /// What to ask for: the service the config names, else `otherwise`.
@@ -377,18 +379,19 @@ pub(crate) fn service_or(c: &ValidatedConfig, otherwise: Target) -> Target {
 }
 
 /// Starts the event loop for an opened tunnel, its link set up within `link_setup_timeout`; the device is shown at
-/// `location`.
+/// `location`. A local socket opened again must answer within `local_answer_timeout`.
 pub(crate) fn started(
     cmd_rx: &mut Option<mpsc::Receiver<Command>>,
     location: String,
     tunnel: Tunnel,
     via_hub: bool,
     link_setup_timeout: Duration,
+    local_answer_timeout: Duration,
 ) -> Result<Selected, anyhow::Error> {
     let Some(cmd_rx) = cmd_rx.take() else {
         bail!("Internal error: cmd_rx is None");
     };
-    tokio::spawn(worker(cmd_rx, link_setup_timeout));
+    tokio::spawn(worker(cmd_rx, link_setup_timeout, local_answer_timeout));
     let info = crate::DeviceInfo {
         location,
         manufacturer: String::new(),
@@ -406,15 +409,25 @@ pub(crate) fn started(
 }
 
 /// The event loop on a byte stream, until its commander is gone.
-pub(crate) async fn worker(cmd_rx: mpsc::Receiver<Command>, link_setup_timeout: Duration) {
+pub(crate) async fn worker(
+    cmd_rx: mpsc::Receiver<Command>,
+    link_setup_timeout: Duration,
+    local_answer_timeout: Duration,
+) {
     debug!("byte stream worker started");
-    crate::event_loop::core::worker(cmd_rx, ByteStreamTransport { link_setup_timeout }).await;
+    let transport = ByteStreamTransport {
+        link_setup_timeout,
+        local_answer_timeout,
+    };
+    crate::event_loop::core::worker(cmd_rx, transport).await;
     debug!("byte stream worker exited");
 }
 
 /// Opens [StreamTarget]s, or goes on with a [Tunnel] opened already.
 pub(crate) struct ByteStreamTransport {
     pub(crate) link_setup_timeout: Duration,
+    /// For a local socket, see [LOCAL_ANSWER_TIMEOUT]
+    pub(crate) local_answer_timeout: Duration,
 }
 
 impl Transport for ByteStreamTransport {
@@ -434,7 +447,7 @@ impl Transport for ByteStreamTransport {
         let tunnel = match handle.downcast::<StreamTarget>() {
             Ok(to) => {
                 let answer_timeout = match to.reach {
-                    Reach::LocalSocket(_) => LOCAL_ANSWER_TIMEOUT,
+                    Reach::LocalSocket(_) => self.local_answer_timeout,
                     _ => self.link_setup_timeout,
                 };
                 open(&to.reach, to.target.clone(), answer_timeout)
@@ -666,6 +679,7 @@ mod tests {
         ) -> Result<Opened<ByteTx, ByteRx>, String> {
             ByteStreamTransport {
                 link_setup_timeout: self.link_setup_timeout(),
+                local_answer_timeout: LOCAL_ANSWER_TIMEOUT,
             }
             .connect(Box::new(self.0.clone()), tap, max_message_len)
             .await

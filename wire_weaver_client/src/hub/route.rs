@@ -78,7 +78,7 @@ async fn pick_route(
         },
         HubMode::Auto => {
             if hub_holds {
-                via_hub(key, HubMode::Auto, "the ww hub holds it").await?
+                via_hub(config, key, HubMode::Auto, "the ww hub holds it").await?
             } else if !count_opens {
                 Route::Direct { note: None }
             } else {
@@ -93,7 +93,7 @@ async fn pick_route(
                             "opened {} times within {:?}",
                             opens.weight, config.hub_opens.window
                         );
-                        via_hub(key, HubMode::Auto, &why).await?
+                        via_hub(config, key, HubMode::Auto, &why).await?
                     }
                     Ok(_) => Route::Direct { note: None },
                     Err(e) => {
@@ -104,7 +104,7 @@ async fn pick_route(
             }
         }
         mode @ (HubMode::Prefer | HubMode::Required) => {
-            via_hub(key, mode, &format!("{MODE_ENV}={mode}")).await?
+            via_hub(config, key, mode, &format!("{MODE_ENV}={mode}")).await?
         }
     };
     if let Route::Direct { note: Some(note) } = &route {
@@ -147,7 +147,7 @@ async fn ask_holder(
                 _ => HubMode::Prefer,
             };
             Ok(Some(
-                via_hub(key, mode, &format!("{program} handed it over")).await?,
+                via_hub(config, key, mode, &format!("{program} handed it over")).await?,
             ))
         }
         handover::Asked::Refused(holder, meta) => {
@@ -198,7 +198,12 @@ pub(crate) async fn holder_now(key: &str) -> Option<holders::Holder> {
     .flatten()
 }
 
-async fn via_hub(key: &str, mode: HubMode, why: &str) -> anyhow::Result<Route> {
+async fn via_hub(
+    config: &ValidatedConfig,
+    key: &str,
+    mode: HubMode,
+    why: &str,
+) -> anyhow::Result<Route> {
     let socket = match ensure_running(true).await {
         Ok(socket) => socket,
         Err(e) if mode == HubMode::Required => {
@@ -210,7 +215,8 @@ async fn via_hub(key: &str, mode: HubMode, why: &str) -> anyhow::Result<Route> {
             });
         }
     };
-    match open(&socket, Target::Device(key.to_string())).await {
+    let answer_timeout = config.open_timeout(crate::byte_stream::LOCAL_ANSWER_TIMEOUT);
+    match open(&socket, Target::Device(key.to_string()), answer_timeout).await {
         Ok(tunnel) => {
             debug!("{key} through the ww hub: {why}");
             Ok(Route::Hub(Box::new(tunnel)))

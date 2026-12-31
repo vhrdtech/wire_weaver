@@ -677,7 +677,8 @@ pub(super) async fn open_node(
     };
     let key = format!("can:{name}:{}", node.get());
     let socket = ensure_running(false).await?;
-    let tunnel = match open(&socket, Target::Device(key.clone())).await {
+    let answer_timeout = crate::byte_stream::LOCAL_ANSWER_TIMEOUT;
+    let tunnel = match open(&socket, Target::Device(key.clone()), answer_timeout).await {
         Ok(tunnel) => tunnel,
         Err(OpenError::Refused { answer, .. }) => {
             return Err(refusal(format!("{key} through the ww hub"), answer).into());

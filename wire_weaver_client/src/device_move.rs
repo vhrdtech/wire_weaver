@@ -260,10 +260,17 @@ pub(crate) async fn connect_hub(
         ConfigPiece::HubApi { path } | ConfigPiece::HubDevice { path, .. } => Some(path.clone()),
         _ => None,
     });
+    let setup = config
+        .link_setup_timeout_ms
+        .map(|ms| std::time::Duration::from_millis(ms.get().into()));
     crate::hub::HubClient::config(|c| {
         let c = match at.clone().flatten() {
             Some(path) => c.hub_api_at(path),
             None => c.hub_api(),
+        };
+        let c = match setup {
+            Some(setup) => c.link_setup_timeout(setup),
+            None => c,
         };
         c.hub_reconnect(None).client_meta(meta.clone())
     })

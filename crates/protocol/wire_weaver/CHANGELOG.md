@@ -40,6 +40,7 @@
 
 ### Features
 
+- `version_bytes::FullVersionBytes`: a crate name and version read as bytes, the same on the wire.
 - `lock::NodeLock`: a locked device refuses lasting changes until a person at it opens its lock (CBUS-26).
 - `Resource::mounts` tells a hook each mount slot a request passes, with its API, tag and load (SRV-130).
 - `EventOut::is_gone`, also of sinks: whether the client on a connection is known to be gone (SRV-81).

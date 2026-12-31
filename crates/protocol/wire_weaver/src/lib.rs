@@ -37,6 +37,7 @@ pub mod slot;
 pub mod stream;
 mod test;
 mod valid_indices;
+pub mod version_bytes;
 
 pub use call_context::{
     CallContext, ConnectionId, Gid, NodeId, Peer, PeerKey, Pid, Principal, ServerTag, SpanId,

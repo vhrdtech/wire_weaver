@@ -9,6 +9,10 @@ license.workspace = true
 repository.workspace = true
 description = "SRV-60: a server built as a firmware is, ww_client_server without `multi` and `streams`, refusing those requests."
 
+[features]
+# crate names in paths are passed over, not read: `just test-lean-server` runs the tests with and without
+brief-paths = ["ww_client_server/brief-paths"]
+
 # No `std` on ww_client_server here: that turns on `multi` and `streams`. Only its own build (`just test-lean-server`,
 # `cargo nextest run -p lean_server --run-ignored only`) leaves them out, a workspace build unifies them in.
 [dependencies]

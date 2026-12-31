@@ -82,9 +82,11 @@ test-all:
     just book-check
 
 # A server with ww_client_server built without `multi` and `streams`, as in a firmware, refusing the corpus's multi,
-# credit sink and Ack requests as not supported (SRV-60); alone, since a workspace build turns the features on
+# credit sink and Ack requests as not supported (SRV-60); alone, since a workspace build turns the features on. Then
+# with `brief-paths`, which passes over crate names
 test-lean-server:
-    cargo nextest run -p lean_server --run-ignored only
+    cargo nextest run -p lean_server --run-ignored all
+    cargo nextest run -p lean_server --run-ignored all --features brief-paths
 
 # The slots of a schedule with the start offset that sets itself, and without it: a workspace build turns `slot-servo` on
 test-slot-servo:

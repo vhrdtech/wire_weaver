@@ -142,3 +142,46 @@ fn a_server_without_a_declaration_has_no_holds() {
         refused(err_seq::REQUEST_KIND_UNKNOWN)
     );
 }
+
+/// A path that names a crate and a trait is refused with the same bytes whether the server reads the names or, with
+/// `brief-paths`, passes over them; what comes after it is read either way.
+#[test]
+#[ignore = "needs ww_client_server without multi and streams, which a workspace build turns on: just test-lean-server"]
+fn a_path_by_names_is_refused() {
+    // seq 1, normal priority, then PathKind::GlobalFull { "some_api" 1.2.3, "Trait", [0] } and a call
+    let request = GLOBAL_FULL;
+    let read = Request::from_ww_bytes(&request).unwrap();
+    assert!(matches!(read.path_kind, PathKind::GlobalFull { .. }));
+    assert!(matches!(read.kind, RequestKind::Call { .. }), "{read:?}");
+    let mut scratch = [0u8; 64];
+    // seq 1, the error of a path that leads nowhere
+    assert_eq!(
+        reply(&request, &mut scratch),
+        [0x01, 0x08, 0x60, 0x0e, 0x01]
+    );
+}
+
+/// As a host writes it, see `the_golden_path_is_a_host_s`.
+const GLOBAL_FULL: [u8; 24] = [
+    0x80, 0x80, 0x80, 0x80, 0x01, 0x42, b's', b'o', b'm', b'e', b'_', b'a', b'p', b'i', 0x12, 0x30,
+    b'T', b'r', b'a', b'i', b't', 0x00, 0x15, 0x09,
+];
+
+#[test]
+#[cfg(not(feature = "brief-paths"))]
+fn the_golden_path_is_a_host_s() {
+    let version = wire_weaver::ww_version::Version::new(1, 2, 3);
+    let name = wire_weaver::ww_version::FullVersion::new("some_api", version);
+    let path = ww_client_server::resource_path([0]);
+    let request = Request {
+        seq: UVlq32Backfill(1),
+        priority: Priority::NORMAL.to_wire(),
+        context: Default::default(),
+        path_kind: PathKind::global(name, None, "Trait", &path),
+        kind: RequestKind::Call {
+            args: TailBytes(&[]),
+        },
+    };
+    let mut buf = [0u8; 64];
+    assert_eq!(request.to_ww_bytes(&mut buf).unwrap(), GLOBAL_FULL);
+}

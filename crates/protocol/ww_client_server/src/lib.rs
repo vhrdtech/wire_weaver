@@ -390,13 +390,33 @@ pub enum PathKind<'i> {
     /// can be used as is) and the trait's name in that crate.
     /// This kind of request is the biggest, because full crate name is used.
     GlobalFull {
-        gid: FullVersion<'i>,
+        gid: FullGid<'i>,
         /// Name of the trait in the `gid` crate, a crate can define several.
-        trait_name: &'i str,
+        trait_name: TraitName<'i>,
         /// Used to identify a trait resource, starting from trait root.
         path_from_trait: RefVec<'i, ResourceIndex>,
     },
 }
+
+/// Crate name and version in a [PathKind::GlobalFull]; only its bytes with the feature `brief-paths`.
+#[cfg(not(all(feature = "brief-paths", not(feature = "std"))))]
+pub type FullGid<'i> = FullVersion<'i>;
+/// Crate name and version in a [PathKind::GlobalFull]; only its bytes with the feature `brief-paths`.
+#[cfg(all(feature = "brief-paths", not(feature = "std")))]
+pub type FullGid<'i> = wire_weaver::version_bytes::FullVersionBytes<'i>;
+/// [FullGid] of a [PathKindOwned].
+#[cfg(feature = "std")]
+pub type FullGidOwned = FullVersionOwned;
+
+/// Trait name in a [PathKind::GlobalFull]; only its bytes with the feature `brief-paths`.
+#[cfg(not(all(feature = "brief-paths", not(feature = "std"))))]
+pub type TraitName<'i> = &'i str;
+/// Trait name in a [PathKind::GlobalFull]; only its bytes with the feature `brief-paths`.
+#[cfg(all(feature = "brief-paths", not(feature = "std")))]
+pub type TraitName<'i> = wire_weaver::version_bytes::StrBytes<'i>;
+/// [TraitName] of a [PathKindOwned].
+#[cfg(feature = "std")]
+pub type TraitNameOwned = String;
 
 /// Operation (call, read, write, etc.) to be performed on a resource.
 ///
@@ -864,6 +884,8 @@ impl PathKind<'_> {
         }
     }
 
+    /// Not with `brief-paths`, which can't name a crate.
+    #[cfg(not(all(feature = "brief-paths", not(feature = "std"))))]
     pub fn global<'a>(
         global_full: FullVersion<'static>,
         global_compact: Option<CompactVersion>,

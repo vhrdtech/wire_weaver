@@ -46,6 +46,10 @@ pub fn receive(data: &[u8]) -> Seen {
                 assert_eq!(token, TOKEN, "DeviceInfo of another session");
                 has_info = true;
             }
+            Ok(Received::SessionRestarted) => {
+                assert!(has_info && !was_up, "restarted out of order");
+                has_info = false;
+            }
             Ok(Received::LinkReady) => {
                 assert!(has_info && !was_up, "LinkReady out of order");
                 assert!(link.is_up());

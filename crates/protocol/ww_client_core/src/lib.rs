@@ -7,10 +7,10 @@
 //! - [LinkRx] reads what arrives: version checks, messages of an earlier session, the peer timeout.
 //!
 //! The caller passes the time in ([Time]), writes each [Transmit] and hands every received message to
-//! [LinkRx::handle]. Two of its answers go on to the sending half:
+//! [LinkRx::handle]. Three of its answers go on to the sending half:
 //!
 //! ```text
-//!  Transmit ◄── LinkTx ◄── device_info, link_ready ◄── LinkRx ◄── (kind, payload)
+//!  Transmit ◄── LinkTx ◄── device_info, greet_again, link_ready ◄── LinkRx ◄── (kind, payload)
 //! ```
 //!
 //! [Requests] matches the answers to who waits for them. Where its entries live and who waits are parameters: maps

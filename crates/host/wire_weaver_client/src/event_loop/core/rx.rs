@@ -473,6 +473,9 @@ impl RxCore {
                         info.make_owned(),
                     ))));
             }
+            Received::SessionRestarted => {
+                self.output.push_back(RxOutput::ToTx(ToTx::GreetAgain));
+            }
             Received::LinkReady => {
                 if std::mem::take(&mut self.relinking) {
                     info!("link goes on through the ww hub");

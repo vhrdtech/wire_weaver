@@ -1662,8 +1662,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`LinkRx::set_peer_timeout`), `event_loop::core::tests::silence_never_ends_a_link_without_a_peer_timeout`.
 - ✅ **CLT-124 One deadline for all of link setup** · `v0.5.x` — the link setup timeout runs from the first hello until the
   device says it is ready. A device that answers the hello and then sends nothing fails the connect at that deadline,
-  also without a peer timeout (CLT-123). Pointers: `ww_client_core` (`LinkTx::device_info`),
-  `event_loop::core::tests::a_device_that_never_gets_ready_fails_link_setup`.
+  also without a peer timeout (CLT-123). An older hello that arrives late restarts the device's session: the client,
+  on a PC or in firmware, sees it at the `DeviceInfo` with another token and greets again, five times at most, before
+  the same deadline. Pointers: `ww_client_core` (`LinkTx::device_info`, `LinkTx::greet_again`),
+  `event_loop::core::tests::a_device_that_never_gets_ready_fails_link_setup`, `event_loop::core::tests::greet_again`.
 - ✅ **CLT-126 A device can't grow the client's memory** · `v0.5.x` — every queue a device's messages fill is bounded.
   A plain stream's or sink's queue holds as many events as its byte limit (4 MiB at least) has room for at their fixed
   size. Data takes half of the places at most and is dropped and counted; sideband alone filling all ends the link with

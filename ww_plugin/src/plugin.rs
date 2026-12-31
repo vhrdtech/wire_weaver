@@ -58,6 +58,7 @@ pub async fn take_exclusive(
         return Ok(None);
     }
     let key = match (selection.rtt(), selection.can_key()) {
+        _ if selection.hub_only_key().is_some() => selection.hub_only_key().map(str::to_owned),
         // the connect before found the probe already
         (Some(_), _) => selection.rtt_key()?,
         (None, Some(key)) => Some(key),

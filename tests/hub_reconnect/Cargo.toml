@@ -15,6 +15,7 @@ ignored = ["ww_client_server"]
 
 [dependencies]
 anyhow.workspace = true
+clap.workspace = true
 futures-util = { workspace = true, features = ["io", "std"] }
 hub_reconnect_api.workspace = true
 tests_common = { workspace = true, features = ["local_socket"] }

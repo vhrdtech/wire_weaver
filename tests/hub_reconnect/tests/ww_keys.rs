@@ -1,5 +1,6 @@
 //! `ww` reaches a device the hub holds under each key `ww list` shows: `ipc:` and `usbsim:` here.
 
+use clap::Args;
 use std::path::Path;
 use std::process::{Command, Output};
 use std::time::Duration;
@@ -79,6 +80,17 @@ async fn ww_takes_the_keys_the_hub_holds_devices_under() {
         let err = text(&tried).1;
         assert!(!err.contains("No devices found"), "{key}: {err}");
     }
+
+    // a plugin's exclusive claim names the device by its key, not a USB device of this PC
+    let matches = wire_weaver_cli::device::DeviceArgs::augment_args(clap::Command::new("t"))
+        .try_get_matches_from(["t", "--no-config", "-s", &ipc])
+        .unwrap();
+    let selection = wire_weaver_cli::device::Selection::resolve(&matches, false).unwrap();
+    let claim = wire_weaver_cli::plugin::take_exclusive(&selection, &Default::default(), "test")
+        .await
+        .unwrap();
+    assert!(claim.is_some(), "no claim on {ipc}");
+    drop(claim);
 
     let gone = key("ipc", &dir.join("nothing.sock"));
     let missing = ww(&["call", "-s", &gone, "add(1, 1)"]).await;

@@ -130,12 +130,17 @@ impl Bus {
 
 /// An announcement of a host with every role.
 fn announcement(host: HostId) -> ChorusMessage<'static> {
+    announcement_at(100, host)
+}
+
+/// [announcement], sent at `uptime` seconds of the host.
+fn announcement_at(uptime: u32, host: HostId) -> ChorusMessage<'static> {
     ChorusMessage::Host(HostHeartbeat {
         allocator: true,
         time_leader: false,
         starting: false,
         reserved: U2::new(0).unwrap(),
-        uptime: Uptime::new(U23::new(100).unwrap()),
+        uptime: Uptime::new(U23::new(uptime).unwrap()),
         host,
     })
 }
@@ -193,7 +198,11 @@ fn one_false_message_changes_nothing() {
     bus.run(5_000);
     let from = Source::Node(HOST);
     for message in [announcement(LOW), heartbeat(1, UidHash(7), 0)] {
-        bus.deliver(None, from, &message);
+        // one copy from each of three buses, the last one late
+        for wait in [0, 1, 800] {
+            bus.run(wait);
+            bus.deliver(None, from, &message);
+        }
         bus.run(10_000);
         assert_eq!(bus.own(host), HOST);
         assert_eq!(bus.allocators(), [host]);
@@ -207,16 +216,17 @@ fn a_running_host_gives_way_to_what_it_hears_twice() {
     let host = bus.plug(HIGH, true);
     bus.run(5_000);
     // a board's heartbeat takes the node id alone
-    for _ in 0..2 {
-        bus.deliver(None, Source::Node(HOST), &heartbeat(1, UidHash(7), 0));
+    for uptime in 1..3 {
+        bus.deliver(None, Source::Node(HOST), &heartbeat(uptime, UidHash(7), 0));
         bus.run(1_000);
     }
     assert_eq!(bus.own(host), node(62));
     assert_eq!(bus.allocators(), [host]);
 
     // a host with a lower host id takes the role, until it is silent
-    for _ in 0..2 {
-        bus.deliver(None, Source::Node(node(40)), &announcement(LOW));
+    for uptime in 1..3 {
+        let message = announcement_at(uptime, LOW);
+        bus.deliver(None, Source::Node(node(40)), &message);
         bus.run(1_000);
     }
     assert_eq!(bus.own(host), node(62));

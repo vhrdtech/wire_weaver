@@ -508,12 +508,17 @@ mod server {
         async fn buses_feed(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
             // not attached, or opened before: a feed without items
             if let Some(items) = self.bus.as_mut().and_then(crate::bus::Attachment::feed) {
-                self.pumps.add(BUS_FEED, items, |item, buf| {
-                    api_impl::stream_data_ser()
-                        .buses()
-                        .feed(item, buf)
-                        .map(<[u8]>::len)
-                });
+                let item = |item: &_, buf: &mut [u8]| {
+                    let ser = api_impl::stream_data_ser();
+                    ser.buses().feed(item, buf).map(<[u8]>::len)
+                };
+                // the program attaches again when the feed ends
+                let end = |buf: &mut [u8]| {
+                    let ser = api_impl::stream_data_ser();
+                    let close = ww_client_server::StreamSideband::Close;
+                    ser.buses().feed_sideband(close, buf).map(<[u8]>::len)
+                };
+                self.pumps.add_ending(BUS_FEED, items, item, Some(end));
             }
             RpcResult::Ready(())
         }

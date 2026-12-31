@@ -1147,20 +1147,22 @@ impl Contested {
 
     /// The other board says that the id is its own, with the hash that wins: once changes nothing, twice does.
     async fn lose_id(&self) {
-        let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
-            fixed: true,
-            uptime: Uptime::new(U23::new(9).unwrap()),
-            health: Health::Nominal,
-            mode: Mode::Operational,
-            uid_hash: UidHash(0),
-            api_hash: ApiHashBits(0),
-        });
+        let heartbeat = |uptime| {
+            ChorusMessage::Heartbeat(Heartbeat {
+                fixed: true,
+                uptime: Uptime::new(U23::new(uptime).unwrap()),
+                health: Health::Nominal,
+                mode: Mode::Operational,
+                uid_hash: UidHash(0),
+                api_hash: ApiHashBits(0),
+            })
+        };
         let mut other = Host::new(&self.bus, 5);
         let node = ww_chorus::ww_chorus_api::NodeId(UNib32(5));
-        other.send(ALL, heartbeat.clone()).await;
+        other.send(ALL, heartbeat(9)).await;
         self.bus.sleep(Duration::from_millis(5)).await;
         assert_eq!(self.events.borrow()[..], [Event::OwnIdHeard(node)]);
-        other.send(ALL, heartbeat).await;
+        other.send(ALL, heartbeat(10)).await;
         self.bus.sleep(Duration::from_millis(5)).await;
         let lost = [Event::OwnIdHeard(node), Event::IdConflict(node)];
         assert_eq!(self.events.borrow()[..], lost);

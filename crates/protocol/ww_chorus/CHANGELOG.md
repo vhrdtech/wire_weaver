@@ -52,6 +52,7 @@
 - A board with a slow heartbeat has long enough to confirm its id: `allocator::unconfirmed_for` (CBUS-27).
 - The host that hands out node ids is always listed, so its role no longer flaps with nine hosts (CBUS-27).
 - One stray or false heartbeat no longer takes a node's id: only a second one does (CBUS-27).
+- On several buses the copies of one heartbeat or announcement count once in a conflict (CBUS-27, TR-49).
 - False allocation requests no longer fill the allocator's table: unconfirmed boards expire after 5 s (CBUS-27).
 - `time::BoundedClock`: a leader that restarts with another time stays out of its slots until the others follow (CBUS-23).
 - A time leader of a minute waits `HOLD` again also after a takeover from a silent leader (STD-51).

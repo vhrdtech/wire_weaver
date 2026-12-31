@@ -383,7 +383,7 @@ fn an_own_copy_from_another_bus_is_no_conflict() {
     }
 }
 
-/// Two boards with one id find each other, however many copies of a heartbeat come.
+/// Two boards with one id find each other by a second heartbeat: the copies of the first one move nobody.
 #[test]
 fn two_boards_with_one_id_are_a_conflict_on_several_buses() {
     for copies in [2, 3] {
@@ -396,20 +396,49 @@ fn two_boards_with_one_id_are_a_conflict_on_several_buses() {
             assert_eq!(d.node(), Some(node(5)));
             d
         });
-        let beats = all
-            .each_mut()
-            .map(|d| sent(d, ms(4_100)).pop().expect("a heartbeat"));
-        let mut lost = 0;
-        for (d, beat) in all.iter_mut().zip([&beats[1], &beats[0]]) {
-            let events = (0..copies).filter_map(|_| heard(d, ms(4_101), node(5), beat));
-            let events: Vec<_> = events.collect();
-            assert!(events.len() <= 1, "told once: {events:?}");
-            lost += events.len();
-        }
-        assert_eq!(lost, 1, "one of them gives way");
         let lower = boards[0].hash().0 < boards[1].hash().0;
-        assert_eq!(all[0].node().is_some(), lower);
-        assert_eq!(all[1].node().is_some(), !lower);
+        let (keeps, leaves) = if lower { (0, 1) } else { (1, 0) };
+        let own_id = Event::OwnIdHeard(node(5));
+        for (at, told) in [(4_100, own_id), (5_300, Event::IdConflict(node(5)))] {
+            let beats = all
+                .each_mut()
+                .map(|d| sent(d, ms(at)).pop().expect("a heartbeat"));
+            // the last copy comes late
+            let late = |copy| ms(at + if copy + 1 == copies { 800 } else { 1 });
+            let hear = |d: &mut NodeDiscovery<'_>, beat: &[u8]| {
+                let heard = (0..copies).filter_map(|copy| heard(d, late(copy), node(5), beat));
+                heard.collect::<Vec<_>>()
+            };
+            let events = hear(&mut all[leaves], &beats[keeps]);
+            assert_eq!(events, [told], "told once");
+            let events = hear(&mut all[keeps], &beats[leaves]);
+            assert!(events.iter().all(|event| *event == own_id), "{events:?}");
+            assert_eq!(all[keeps].node(), Some(node(5)));
+        }
+        assert_eq!(all[leaves].conflict(), Some(node(5)));
+        assert_eq!(all[leaves].node(), None);
+    }
+}
+
+/// One stray heartbeat moves no board, whatever id it has and however many buses bring it.
+#[test]
+fn the_copies_of_one_stray_heartbeat_move_nobody() {
+    for kept in [KeptId::set(node(5)), KeptId::allocated(node(5))] {
+        let [low, high] = {
+            let mut boards = [7, 8].map(unique_id);
+            boards.sort_by_key(|uid| uid.hash().0);
+            boards
+        };
+        let mut stray = NodeDiscovery::new(config(low), Some(kept), None, 7);
+        sent(&mut stray, ms(0));
+        let stray = sent(&mut stray, ms(3_000)).pop().expect("a heartbeat");
+        let mut d = NodeDiscovery::new(config(high), Some(kept), None, 7);
+        sent(&mut d, ms(0));
+        sent(&mut d, ms(3_000));
+        let events = [4_100, 4_101, 4_900].map(|at| heard(&mut d, ms(at), node(5), &stray));
+        assert_eq!(events, [Some(Event::OwnIdHeard(node(5))), None, None]);
+        assert_eq!(d.node(), Some(node(5)));
+        assert_eq!(d.own_id_heard().get(), 3, "it counts the frames");
     }
 }
 

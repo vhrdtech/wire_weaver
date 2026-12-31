@@ -709,11 +709,21 @@ fn a_roll_call_gets_the_node_info() {
 }
 
 pub(crate) fn heartbeat_from(uid_hash: UidHash, fixed: bool) -> Vec<u8> {
+    heartbeat_at(100, uid_hash, fixed)
+}
+
+/// The board's next one after [heartbeat_from]'s.
+fn next_heartbeat_from(uid_hash: UidHash, fixed: bool) -> Vec<u8> {
+    heartbeat_at(101, uid_hash, fixed)
+}
+
+/// A heartbeat sent at `uptime` seconds of its board.
+fn heartbeat_at(uptime: u32, uid_hash: UidHash, fixed: bool) -> Vec<u8> {
     let mut buf = [0u8; 8];
     ChorusMessage::Heartbeat(Heartbeat {
         fixed,
         uptime: ww_chorus::ww_chorus_api::Uptime::new(
-            wire_weaver::shrink_wrap::un::U23::new(100).unwrap(),
+            wire_weaver::shrink_wrap::un::U23::new(uptime).unwrap(),
         ),
         health: ww_chorus::ww_chorus_api::Health::Nominal,
         mode: Mode::Operational,
@@ -754,7 +764,8 @@ fn the_lower_uid_hash_keeps_the_id() {
     assert_eq!(source, Source::Node(node(5)));
     assert_eq!(heartbeat_of(&bytes).uid_hash, low.hash());
 
-    // the first one makes it speak up, which a keeper that is there answers at once
+    // the first one makes it speak up, which a keeper that is there answers at once. That answer may be a copy of the
+    // first one, from another bus, so the keeper's next heartbeat decides
     let first = handle(&mut loser, now, Source::Node(node(5)), &bytes);
     assert_eq!(first, Some(Event::OwnIdHeard(node(5))));
     assert_eq!(loser.node(), Some(node(5)));
@@ -762,8 +773,13 @@ fn the_lower_uid_hash_keeps_the_id() {
     assert_eq!(source, Source::Node(node(5)));
     handle(&mut keeper, now, source, &own);
     let (_, _, again) = sent(&mut keeper, now).expect("a heartbeat at once");
+    assert_eq!(handle(&mut loser, now, Source::Node(node(5)), &again), None);
+    assert_eq!(loser.node(), Some(node(5)));
+    let now = keeper.poll_at();
+    assert!(now <= ms(1_300), "{now:?}");
+    let (_, _, next) = sent(&mut keeper, now).expect("a heartbeat");
     assert_eq!(
-        handle(&mut loser, now, Source::Node(node(5)), &again),
+        handle(&mut loser, now, Source::Node(node(5)), &next),
         Some(Event::NodeId(None))
     );
     assert_eq!(keeper.node(), Some(node(5)));
@@ -853,7 +869,8 @@ fn a_newcomer_with_a_fixed_id_in_use_reports_it_and_sends_nothing_else() {
         assert_eq!((event, d.node(), d.conflict()), (None, None, None));
         assert!(d.poll_at() > ms(1700), "{:?}", d.poll_at());
         assert_eq!(sent(&mut d, ms(1700)), None);
-        let event = handle(&mut d, ms(1700), Source::Node(node(5)), &there);
+        let next = next_heartbeat_from(hash, true);
+        let event = handle(&mut d, ms(1700), Source::Node(node(5)), &next);
         assert_eq!(event, Some(Event::IdConflict(node(5))));
         assert_eq!((d.node(), d.conflict()), (None, Some(node(5))));
 
@@ -914,7 +931,7 @@ fn of_two_fixed_ids_in_use_the_lower_uid_hash_keeps_it() {
     let event = handle(&mut d, now, at_five, &heartbeat_from(lower, true));
     assert_eq!((event, d.poll_at()), (heard, now), "a heartbeat at once");
     assert_eq!(d.node(), Some(node(5)));
-    let event = handle(&mut d, now, at_five, &heartbeat_from(lower, true));
+    let event = handle(&mut d, now, at_five, &next_heartbeat_from(lower, true));
     assert_eq!(event, Some(Event::IdConflict(node(5))));
     assert_eq!((d.node(), d.conflict()), (None, Some(node(5))));
 
@@ -965,7 +982,7 @@ fn a_single_heartbeat_from_its_own_id_takes_no_node_s_id() {
             &mut d,
             ms(now + 3_500),
             at_five,
-            &heartbeat_from(UidHash(0), true),
+            &next_heartbeat_from(UidHash(0), true),
         );
         let lost = match origin {
             IdOrigin::Allocated => Event::NodeId(None),
@@ -1015,7 +1032,8 @@ fn a_fixed_id_beats_a_movable_one_whatever_the_hashes() {
         all_sent(&mut d, ms(0));
         let fixed = heartbeat_from(hash, true);
         assert_eq!(handle(&mut d, ms(300), at_five, &fixed), heard);
-        let event = handle(&mut d, ms(301), at_five, &fixed);
+        let next = next_heartbeat_from(hash, true);
+        let event = handle(&mut d, ms(1_300), at_five, &next);
         assert_eq!(event, Some(Event::NodeId(None)));
         assert_eq!((d.node(), d.conflict()), (None, None));
     }
@@ -1040,7 +1058,8 @@ fn a_setting_overrides_who_gave_the_id() {
         let fixed = heartbeat_from(UidHash(0), true);
         let first = handle(&mut d, ms(1_900), Source::Node(node(5)), &fixed);
         assert_eq!(first, Some(Event::OwnIdHeard(node(5))));
-        handle(&mut d, ms(1_901), Source::Node(node(5)), &fixed)
+        let next = next_heartbeat_from(UidHash(0), true);
+        handle(&mut d, ms(2_900), Source::Node(node(5)), &next)
     };
     let moves = Some(Event::NodeId(None));
     let stays = Some(Event::IdConflict(node(5)));
@@ -1244,9 +1263,13 @@ fn a_locked_node_gives_way_in_an_id_conflict() {
     let uid = unique_id(25);
     let (d, now) = settled(uid);
     let mut d = d.with_lock(lock(AccessMode::Locked));
-    let lower = heartbeat_from(UidHash(uid.hash().0 - 1), true);
-    for expected in [Event::OwnIdHeard(node(5)), Event::IdConflict(node(5))] {
-        let event = handle(&mut d, now, Source::Node(node(5)), &lower);
+    let lower = UidHash(uid.hash().0 - 1);
+    for (uptime, expected) in [
+        (100, Event::OwnIdHeard(node(5))),
+        (101, Event::IdConflict(node(5))),
+    ] {
+        let heartbeat = heartbeat_at(uptime, lower, true);
+        let event = handle(&mut d, now, Source::Node(node(5)), &heartbeat);
         assert_eq!(event, Some(expected));
     }
     let at = d.poll_at();

@@ -367,10 +367,19 @@ fn allocate(uid: UniqueId, preferred: Option<NodeId>) -> Vec<u8> {
     .to_vec()
 }
 
-/// The node id the allocator's answer gives, checking it is `set_node_id` to All for `uid`.
+/// The node id the answer of the allocator on [HOST] gives, checking it is `set_node_id` to All for `uid`.
 fn given(transmit: Option<ww_chorus::discovery::Transmit<'_>>, uid: UniqueId) -> Option<NodeId> {
+    given_by(HOST, transmit, uid)
+}
+
+/// [given] by the allocator on `host`.
+fn given_by(
+    host: NodeId,
+    transmit: Option<ww_chorus::discovery::Transmit<'_>>,
+    uid: UniqueId,
+) -> Option<NodeId> {
     let transmit = transmit?;
-    assert_eq!(transmit.source, Source::Node(HOST));
+    assert_eq!(transmit.source, Source::Node(host));
     assert_eq!(transmit.destination, Destination::All);
     let ChorusMessage::Call {
         target: ChorusTarget::Item { item, .. },
@@ -557,11 +566,15 @@ fn ids_of_other_hosts_are_not_handed_out() {
 /// The next host starts on it.
 #[test]
 fn the_id_every_host_starts_on_is_never_handed_out() {
+    // a host on another id
     let mut roster = Roster::<N>::new(node(10), Millis::new(1000));
     let mut table = IdAllocator::<N>::new(node(10));
     let a = unique_id(1);
-    let taken = ask(&mut table, &mut roster, ms(0), a, Some(DEFAULT_HOST_NODE));
-    assert_eq!(taken, Some(node(62)));
+    let bytes = allocate(a, Some(DEFAULT_HOST_NODE));
+    let message = ChorusMessage::from_ww_bytes(&bytes).unwrap();
+    let mut buf = [0u8; 96];
+    let answer = table.handle(ms(0), &message, &mut roster, &mut buf);
+    assert_eq!(given_by(node(10), answer, a), Some(node(62)));
     assert!(table.insert(a, DEFAULT_HOST_NODE), "a person may give it");
 }
 
@@ -588,6 +601,33 @@ fn an_id_a_person_gives_gets_into_the_table_with_the_boards_heartbeat() {
     assert!(table.expect(ms(2), a, node(20), &roster));
     assert_eq!(hear(&mut table, ms(1_800), node(20), a), Some(a));
     assert_eq!(table.entries().collect::<Vec<_>>(), [(node(20), a)]);
+}
+
+/// A host on several buses gets the heartbeat that confirms a board from each of them.
+#[test]
+fn the_copies_of_a_heartbeat_confirm_a_board_once() {
+    for copies in [2, 3] {
+        let mut roster = roster();
+        let mut table = IdAllocator::<N>::new(HOST);
+        let (a, b) = (unique_id(1), unique_id(2));
+        let id = ask(&mut table, &mut roster, ms(0), a, None).unwrap();
+        let told = (0..copies).filter_map(|_| hear(&mut table, ms(100), id, a));
+        assert_eq!(told.collect::<Vec<_>>(), [a]);
+        assert_eq!(table.entries().collect::<Vec<_>>(), [(id, a)]);
+
+        // it is given another one: the copies of its heartbeat from the old id take nothing back
+        assert!(table.expect(ms(200), a, node(20), &roster));
+        for _ in 0..copies {
+            assert_eq!(hear(&mut table, ms(201), id, a), None);
+        }
+        assert_eq!(hear(&mut table, ms(1_200), node(20), a), Some(a));
+        assert_eq!(hear(&mut table, ms(1_201), id, a), None);
+        assert_eq!(table.entries().collect::<Vec<_>>(), [(node(20), a)]);
+        assert_ne!(
+            ask(&mut table, &mut roster, ms(1_300), b, None),
+            Some(node(20))
+        );
+    }
 }
 
 /// With a heartbeat each 5 s a board listens for up to 7.8 s before it uses a fixed id.

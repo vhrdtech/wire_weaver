@@ -398,7 +398,7 @@ async fn a_board_behind_the_hub_tells_what_became_of_a_request() {
         let b = lab.program(DiscoveryConfig::new()).await;
         a.ready(2).await;
         lab.sleep(Duration::from_secs(3)).await;
-        assert!(a.discovery().allocates());
+        assert!(!a.discovery().allocates(), "the hub does");
         let uid = discovery_uid(2);
 
         let refused = a.discovery().set_node_id(uid, node(64)).await;

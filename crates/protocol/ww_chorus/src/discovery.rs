@@ -21,7 +21,8 @@
 //! - **Conflict:** a heartbeat from this node's own id, of another board. A fixed id beats a movable one. Of two alike,
 //!   the one that listens gives way to the one there; when both use the id, the lower unique-id hash keeps it and
 //!   sends a heartbeat at once. A node gives way only to the second heartbeat of the other board within 3.5 periods:
-//!   after the first it sends one of its own at once, or listens on, and a single stray or false one changes nothing.
+//!   after the first it sends one of its own at once, or listens on, and a single stray or false one changes nothing,
+//!   however many buses bring a copy of it.
 //!   The node counts what it hears from its own id ([NodeDiscovery::own_id_heard]) and reports it
 //!   ([Event::OwnIdHeard]). A node with a movable id drops it and asks the allocator for a new one. A node with a
 //!   fixed id falls silent: it sends only [Allocator::id_conflict](ww_chorus_api::Allocator) from an anonymous source
@@ -275,6 +276,48 @@ struct Reply {
     kind: ReplyKind,
 }
 
+/// Who claims what its owner has, by a message sent at `uptime` of the sender.
+#[derive(Copy, Clone, Debug)]
+struct Doubt<R, U> {
+    rival: R,
+    uptime: U,
+    /// Raw µs since boot
+    until: u64,
+}
+
+/// What a message that claims an id or a role is next to the [Doubt] of its owner.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Hearing {
+    /// The first of its sender, or the one before is too long ago
+    First,
+    /// The same message again, from another bus of the owner (TR-49)
+    Copy,
+    /// A later one of the same sender: the owner gives way
+    Again,
+}
+
+impl Hearing {
+    /// Of a message of `rival`, heard at `now`. Its `uptime` in seconds tells a later one from a copy: a second message
+    /// within the same second is taken for a copy, and the one after it decides.
+    fn of<R: PartialEq, U: PartialEq>(
+        doubt: &Option<Doubt<R, U>>,
+        rival: &R,
+        uptime: &U,
+        now: u64,
+    ) -> Self {
+        match doubt {
+            Some(doubt) if doubt.rival == *rival && now <= doubt.until => {
+                if doubt.uptime == *uptime {
+                    Hearing::Copy
+                } else {
+                    Hearing::Again
+                }
+            }
+            _ => Hearing::First,
+        }
+    }
+}
+
 /// Where a node stands with its id.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Id {
@@ -349,7 +392,7 @@ pub struct NodeDiscovery<'a> {
     #[cfg(feature = "lock")]
     lock: Option<&'a wire_weaver::lock::NodeLock>,
     /// The board that would take the node's id with a second heartbeat until then, raw µs since boot
-    doubt: Option<(Claim, u64)>,
+    doubt: Option<Doubt<Claim, u8>>,
     own_id_heard: u16,
 }
 
@@ -540,8 +583,8 @@ impl<'a> NodeDiscovery<'a> {
         {
             self.own_id_heard = self.own_id_heard.saturating_add(1);
         }
-        if let Some(claim) = wire::heartbeat_claim(message) {
-            return Taken::Mine(self.heard(now, source, claim));
+        if let Some((claim, uptime)) = wire::heartbeat_claim(message) {
+            return Taken::Mine(self.heard(now, source, claim, uptime));
         }
         self.take(now, source, &mut BufReader::new(message), shared)
             .unwrap_or(Taken::NotMine)
@@ -765,7 +808,13 @@ impl<'a> NodeDiscovery<'a> {
         }
     }
 
-    fn heard(&mut self, now: DeviceMicros<u64>, source: Source, other: Claim) -> Option<Event> {
+    fn heard(
+        &mut self,
+        now: DeviceMicros<u64>,
+        source: Source,
+        other: Claim,
+        uptime: u8,
+    ) -> Option<Event> {
         let Source::Node(from) = source else {
             return None;
         };
@@ -787,7 +836,17 @@ impl<'a> NodeDiscovery<'a> {
             self.next_at = Some(now.raw());
             return used.then_some(Event::OwnIdHeard(from));
         }
-        if !self.repeated(now.raw(), other) {
+        let hearing = Hearing::of(&self.doubt, &other, &uptime, now.raw());
+        if hearing == Hearing::Copy {
+            return None;
+        }
+        if hearing == Hearing::First {
+            let half_period = u64::from(self.config.heartbeat_period.get()) * 500;
+            self.doubt = Some(Doubt {
+                rival: other,
+                uptime,
+                until: now.raw() + DOUBT_HALF_PERIODS * half_period,
+            });
             // a board that is there answers this heartbeat, or sends its next one while this node still listens
             self.next_at = Some(if used {
                 now.raw()
@@ -809,19 +868,6 @@ impl<'a> NodeDiscovery<'a> {
         self.mode = Mode::Initialization;
         self.next_at = Some(now.raw() + self.retry().get());
         Some(Event::NodeId(None))
-    }
-
-    /// Whether the board of `claim` was heard on the node's id before, not long ago. If not it is remembered.
-    fn repeated(&mut self, now: u64, claim: Claim) -> bool {
-        if self
-            .doubt
-            .is_some_and(|(doubted, until)| doubted == claim && now <= until)
-        {
-            return true;
-        }
-        let half_period = u64::from(self.config.heartbeat_period.get()) * 500;
-        self.doubt = Some((claim, now + DOUBT_HALF_PERIODS * half_period));
-        false
     }
 
     /// Takes the node id of a `set_node_id` for this node: a movable one at once, a fixed one after listening.

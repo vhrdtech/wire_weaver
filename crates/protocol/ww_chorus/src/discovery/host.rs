@@ -26,7 +26,7 @@ use ww_si::origins::DeviceMicros;
 use ww_si::{Micros, Millis};
 
 use super::roster::{OFFLINE_AFTER, Roster};
-use super::{Destination, Source, Transmit};
+use super::{Destination, Doubt, Hearing, Source, Transmit};
 use crate::ChorusMessage;
 
 /// The node id a host starts on unless it is told another one: the highest of CAN. An allocator never gives it to a
@@ -120,9 +120,9 @@ pub struct HostPresence {
     /// While it starts: nobody answered that announcement
     id_checked: bool,
     /// Who takes the node id with a second message until then
-    id_doubt: Option<(Rival, u64)>,
+    id_doubt: Option<Doubt<Rival, Uptime>>,
     /// Who takes the role of the allocator with a second announcement until then
-    role_doubt: Option<(HostId, u64)>,
+    role_doubt: Option<Doubt<HostId, Uptime>>,
     role_lost: bool,
     others: [Option<OtherHost>; HOSTS_MAX],
     /// It lost its place among them
@@ -293,8 +293,10 @@ impl HostPresence {
         };
         match message {
             ChorusMessage::Host(heard) => self.host_heard(now, from, heard),
-            ChorusMessage::Heartbeat(Heartbeat { uid_hash, .. }) if from == self.own => {
-                self.contest(now.raw(), Rival::Board(*uid_hash), false);
+            ChorusMessage::Heartbeat(Heartbeat {
+                uid_hash, uptime, ..
+            }) if from == self.own => {
+                self.contest(now.raw(), Rival::Board(*uid_hash), *uptime, false);
                 None
             }
             _ => None,
@@ -312,10 +314,10 @@ impl HostPresence {
         }
         if from == self.own {
             let keeps = self.keeps_from(heard);
-            self.contest(now.raw(), Rival::Host(heard.host), keeps);
+            self.contest(now.raw(), Rival::Host(heard.host), heard.uptime, keeps);
         }
         if heard.allocator && self.allocates {
-            self.dispute_role(now.raw(), heard.host);
+            self.dispute_role(now.raw(), heard.host, heard.uptime);
         }
         if heard.starting && self.settled {
             // it takes the roles nobody tells it about
@@ -364,29 +366,52 @@ impl HostPresence {
         }
     }
 
-    /// `rival` sends from the host's node id, which the host `keeps` or not.
-    fn contest(&mut self, now: u64, rival: Rival, keeps: bool) {
+    /// `rival` sent from the host's node id, at `uptime` of its own; the host `keeps` the id or not.
+    fn contest(&mut self, now: u64, rival: Rival, uptime: Uptime, keeps: bool) {
         if keeps {
             self.speak_up(now, ID_ANSWER_GAP);
             return;
         }
         // one that starts has nothing to lose with its id
-        if !self.settled || is_repeated(self.id_doubt, rival, now) {
+        if !self.settled {
             self.contested.get_or_insert(now);
             return;
         }
-        self.id_doubt = Some((rival, now + self.timeout()));
-        self.speak_up(now, ANSWER_GAP);
+        match Hearing::of(&self.id_doubt, &rival, &uptime, now) {
+            Hearing::Copy => {}
+            Hearing::Again => {
+                self.contested.get_or_insert(now);
+            }
+            Hearing::First => {
+                let until = now + self.timeout();
+                self.id_doubt = Some(Doubt {
+                    rival,
+                    uptime,
+                    until,
+                });
+                self.speak_up(now, ANSWER_GAP);
+            }
+        }
     }
 
-    /// `rival` hands out node ids as this host does.
-    fn dispute_role(&mut self, now: u64, rival: HostId) {
+    /// `rival` hands out node ids as this host does, by its announcement at `uptime` of its own.
+    fn dispute_role(&mut self, now: u64, rival: HostId, uptime: Uptime) {
         if self.host > rival {
-            if is_repeated(self.role_doubt, rival, now) {
-                self.role_lost = true;
-                return;
+            match Hearing::of(&self.role_doubt, &rival, &uptime, now) {
+                Hearing::Copy => return,
+                Hearing::Again => {
+                    self.role_lost = true;
+                    return;
+                }
+                Hearing::First => {
+                    let until = now + self.timeout();
+                    self.role_doubt = Some(Doubt {
+                        rival,
+                        uptime,
+                        until,
+                    });
+                }
             }
-            self.role_doubt = Some((rival, now + self.timeout()));
         }
         self.speak_up(now, ANSWER_GAP);
     }
@@ -519,9 +544,4 @@ impl HostPresence {
     fn half_periods(&self, count: u64) -> u64 {
         count * u64::from(self.period.get()) * 500
     }
-}
-
-/// Whether `doubt` is about `rival` and still counts.
-fn is_repeated<R: PartialEq + Copy>(doubt: Option<(R, u64)>, rival: R, now: u64) -> bool {
-    doubt.is_some_and(|(doubted, until)| doubted == rival && now <= until)
 }

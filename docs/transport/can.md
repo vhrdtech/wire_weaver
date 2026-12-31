@@ -377,7 +377,8 @@ reason, because a node knows a connection by the host's node id. A host that doe
 and takes it when the other host has been silent for 3.5 s.
 
 A running host gives up its node id or its role only when a second such message follows within 3.5 s. A single stray
-frame, or a false one, changes nothing.
+frame, or a false one, changes nothing. A message with the same uptime as the first one is taken for a copy of it, from
+another bus of the host, and doesn't count.
 
 The programs that share a bus through the hub are one host with one announcement. A program that only listens
 (`ww list --can` without `--roll-call`) announces nothing. `ww list --can` and
@@ -449,6 +450,10 @@ A node that has to leave its id does so only after a second heartbeat of the sam
 the first one it sends a heartbeat of its own at once, reports `Event::OwnIdHeard`, and counts it
 (`NodeDiscovery::own_id_heard`). One false heartbeat therefore changes nothing. While the node still listens, the first
 one makes it listen for longer.
+
+A node on [several buses](#several-buses) gets a copy of each heartbeat from every bus. Copies have the same uptime, in
+seconds, and count as one heartbeat. A second heartbeat within the same second also counts as a copy, so the next one
+decides.
 
 A node with a movable id then drops it and asks the allocator for a new one. A node with a fixed id becomes silent
 instead: it sends nothing under that id, answers no request, and reports the conflict. The report is

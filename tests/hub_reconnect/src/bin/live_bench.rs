@@ -8,8 +8,22 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use clap::Parser;
 use wire_weaver_client::hub::HubMode;
 use wire_weaver_client::{ClientConfig, ClientKind, ClientMeta, DynClient, DynResource};
+
+/// Live link handover on a real board.
+#[derive(Parser)]
+enum Args {
+    /// Hold a USB device directly, with 20 calls of a method in flight all the time.
+    Hold {
+        serial: String,
+        method: String,
+        secs: u64,
+    },
+    /// Call a method once through the hub.
+    Ask { serial: String, method: String },
+}
 
 fn main() -> Result<(), String> {
     // `LIVE_BENCH_LOG=debug` shows frame prefix reports, also in a hub this program hosts (`WW_HUB_EXE` set to it)
@@ -25,14 +39,15 @@ fn main() -> Result<(), String> {
         .init();
     // first, before any runtime: the hub runs its own
     ww_hub::main_if_hub();
-    let rt = tokio::runtime::Runtime::new().unwrap();
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.as_slice() {
-        [op, serial, method, secs] if op == "hold" => {
-            rt.block_on(hold(serial, method, secs.parse().map_err(|_| "SECS")?))
-        }
-        [op, serial, method] if op == "ask" => rt.block_on(ask(serial, method)),
-        _ => Err("usage: live_bench hold SERIAL METHOD SECS | live_bench ask SERIAL METHOD".into()),
+    let args = Args::parse();
+    let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
+    match args {
+        Args::Hold {
+            serial,
+            method,
+            secs,
+        } => rt.block_on(hold(&serial, &method, secs)),
+        Args::Ask { serial, method } => rt.block_on(ask(&serial, &method)),
     }
 }
 

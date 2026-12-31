@@ -11,7 +11,21 @@
 //!   as `hold` does, and every 50 ms `state <calls ok> <calls failed> <slowest batch µs> <ticks> <ticks out of
 //!   order>` (CLT-44: a live link handover must show no failed call and no tick out of order)
 
+use clap::Parser;
 use wire_weaver_client::hub::{HubClient, ensure_running};
+
+/// A client of the user's hub, or a program that holds a device directly.
+#[derive(Parser)]
+enum Args {
+    /// Find the user's hub or start one, and print its version.
+    Ensure,
+    /// Ask the running hub to exit.
+    Stop,
+    /// Hold the device served on a local socket.
+    Hold { socket: String, kind: String },
+    /// Hold the simulated USB device on a local socket.
+    HoldUsb { socket: String, kind: String },
+}
 
 fn main() -> Result<(), String> {
     // a hub's stderr goes to hub.log in the runtime dir
@@ -21,12 +35,13 @@ fn main() -> Result<(), String> {
         .try_init();
     // first, before any runtime: the hub runs its own
     ww_hub::main_if_hub();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = Args::parse();
     let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-    match args.as_slice() {
-        [hold, socket, kind] if hold == "hold" => rt.block_on(hold_device(socket, kind)),
-        [hold, socket, kind] if hold == "hold-usb" => rt.block_on(hold_usb(socket, kind)),
-        _ => rt.block_on(client(args.first().cloned().unwrap_or_default())),
+    match args {
+        Args::Ensure => rt.block_on(ensure()),
+        Args::Stop => rt.block_on(stop()),
+        Args::Hold { socket, kind } => rt.block_on(hold_device(&socket, &kind)),
+        Args::HoldUsb { socket, kind } => rt.block_on(hold_usb(&socket, &kind)),
     }
 }
 
@@ -214,24 +229,26 @@ fn route_line(
     }
 }
 
-async fn client(arg: String) -> Result<(), String> {
-    let socket = ensure_running(arg == "ensure")
-        .await
-        .map_err(|e| e.to_string())?;
-    let hub = HubClient::config(|c| {
+async fn ensure() -> Result<(), String> {
+    let hub = connect(true).await?;
+    let info = hub.info().call().await.map_err(|e| format!("{e:?}"))?;
+    println!("{} {}", info.hub_version, info.pid);
+    Ok(())
+}
+
+async fn stop() -> Result<(), String> {
+    let hub = connect(false).await?;
+    hub.shutdown().call().await.map_err(|e| format!("{e:?}"))
+}
+
+/// Connects to the user's hub. With `start`, one is started when none runs.
+async fn connect(start: bool) -> Result<HubClient, String> {
+    let socket = ensure_running(start).await.map_err(|e| e.to_string())?;
+    HubClient::config(|c| {
         c.hub_api_at(socket.display().to_string())
             .hub_reconnect(None)
     })
     .connect()
     .await
-    .map_err(|e| format!("{e:#}"))?;
-    match arg.as_str() {
-        "ensure" => {
-            let info = hub.info().call().await.map_err(|e| format!("{e:?}"))?;
-            println!("{} {}", info.hub_version, info.pid);
-        }
-        "stop" => hub.shutdown().call().await.map_err(|e| format!("{e:?}"))?,
-        other => return Err(format!("unknown command {other:?}")),
-    }
-    Ok(())
+    .map_err(|e| format!("{e:#}"))
 }

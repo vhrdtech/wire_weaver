@@ -115,6 +115,8 @@
 ### Fixes
 
 - With `WW_HUB=off`, `hub::Exclusive::take` and `hub::Lend::take` answer `None` without asking the hub (SRV-32).
+- Under load, tokio's paused clock no longer runs ahead of a client with work: calls timed out or failed (CLT-50).
+- Credit sinks and reliable streams time `Query` and `Ack` by tokio's clock, which a paused test clock moves (CLT-23, API-34).
 - `link_setup_timeout` also limits how long a local socket and the ww hub may take to answer (CLT-30).
 - A connect asks the device for its API before scanning all of `CARGO_HOME` or fetching (INT-22).
 - Docs a device sends none of are searched in the background and used from the next connect (INT-22).

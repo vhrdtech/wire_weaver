@@ -41,6 +41,8 @@ struct Dev {
     got: Vec<u8>,
     /// Writes are lost on the way once this many bytes arrived, until the link goes
     lose_from: Option<usize>,
+    /// This many writes, the next ones, are lost on the way
+    writes_to_lose: usize,
 }
 
 impl Dev {
@@ -49,6 +51,7 @@ impl Dev {
             credit: SinkCredit::new(CAPACITY).with_threshold(CAPACITY / 2),
             got: vec![],
             lose_from: None,
+            writes_to_lose: 0,
         })
     }
 
@@ -122,6 +125,10 @@ impl WireWeaverAsyncApiBackend for Dev {
                 let Some((units, pos, data)) = kind.as_sink_write() else {
                     return Err(ShrinkWrapError::OutOfBoundsRev);
                 };
+                if self.writes_to_lose > 0 {
+                    self.writes_to_lose -= 1;
+                    return Ok(&[]);
+                }
                 if self.lose_from.is_some_and(|from| self.got.len() >= from) {
                     return Ok(&[]);
                 }
@@ -313,6 +320,32 @@ async fn flush(sink: &mut Sink<TailBytesOwned>) {
         .await
         .expect("flushed in time")
         .unwrap();
+}
+
+/// Every write of a full buffer is lost and nothing tells: out of credit, the sink asks after its query interval, on
+/// the clock it waits on. The clocks are apart here: the paused one jumps ahead while the wall clock hardly moves, so a
+/// sink that counted on the wall clock waited one interval after another.
+#[tokio::test(start_paused = true)]
+async fn lost_writes_are_asked_for_after_the_query_interval_on_tokios_clock() {
+    let mut dev = Dev::new();
+    dev.writes_to_lose = CAPACITY as usize / CHUNK;
+    let host = Host::connect(dev).await;
+    let mut sink = host.sink().await;
+    sink.open().await.unwrap();
+    let interval = crate::CreditConfig::default().query_interval;
+    let start = tokio::time::Instant::now();
+    let bytes = data(CAPACITY as usize + CHUNK);
+    send_all(&mut sink, &bytes).await;
+    flush(&mut sink).await;
+    let took = start.elapsed();
+    // the frames of the Query, the Resend, the writes and their Acks wait their accumulation windows
+    let round_trips = Duration::from_millis(50);
+    assert!(
+        (interval..interval + round_trips).contains(&took),
+        "{took:?}"
+    );
+    drop(sink);
+    assert_eq!(host.exits().await.got, bytes);
 }
 
 /// The link goes in the middle of a transfer with writes lost on the way, the program keeps its sink: after the

@@ -17,8 +17,10 @@ const FINE_SPAN: Duration = Duration::from_millis(2);
 
 /// Sleep until `deadline` on tokio's clock, waking within a few tens of microseconds of it on a running clock.
 ///
-/// On a paused clock (`start_paused` tests) the fine timer wakes on the wall clock, while tokio's clock stands
-/// still: the sleep then ends when tokio's own timer does, as it moves the paused clock forward.
+/// On a paused clock (`start_paused` tests) the fine timer thread isn't asked: tokio's own timer ends the sleep, as it
+/// moves the paused clock forward. A wake from the thread would do more than nothing there. The system may stop the
+/// thread in the middle of it, with the task marked as woken and not queued yet: nothing else can wake the task then,
+/// the runtime looks idle and the paused clock runs ahead, past timeouts, while the task has work.
 pub(crate) async fn sleep_until(deadline: tokio::time::Instant) {
     let fine = async {
         if let Some(coarse) = deadline.checked_sub(FINE_SPAN)
@@ -26,12 +28,16 @@ pub(crate) async fn sleep_until(deadline: tokio::time::Instant) {
         {
             tokio::time::sleep_until(coarse).await;
         }
-        let left = deadline.saturating_duration_since(tokio::time::Instant::now());
-        if !left.is_zero() {
+        if tokio::time::Instant::now() < deadline {
+            if is_paused() {
+                return std::future::pending().await;
+            }
+            // read after the check, whose time is part of the wait then
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
             wait(left).await;
         }
         if tokio::time::Instant::now() < deadline {
-            // the clock is paused: tokio's timer ends the sleep
+            // the clock was paused meanwhile: tokio's timer ends the sleep
             std::future::pending::<()>().await;
         }
     };
@@ -39,6 +45,17 @@ pub(crate) async fn sleep_until(deadline: tokio::time::Instant) {
         _ = fine => {}
         _ = tokio::time::sleep_until(deadline) => {}
     }
+}
+
+/// Whether tokio's clock stands still while the wall clock goes on, which tokio doesn't tell. A running clock reads the
+/// wall clock, so it moved once the wall clock did: that takes one tick, tens of nanoseconds.
+fn is_paused() -> bool {
+    let before = tokio::time::Instant::now();
+    let wall = Instant::now();
+    while Instant::now() <= wall {
+        std::hint::spin_loop();
+    }
+    tokio::time::Instant::now() == before
 }
 
 /// Waits `d` on the wall clock, on the fine timer thread.
@@ -110,6 +127,60 @@ fn run(rx: mpsc::Receiver<Entry>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::pin::pin;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::task::{Context, Wake, Waker};
+
+    /// Counts its wakes.
+    #[derive(Default)]
+    struct Wakes(AtomicUsize);
+
+    impl Wake for Wakes {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    /// Polls a sleep of 1 ms once, lets the fine timer thread go past its deadline on the wall clock, and says how
+    /// often the thread woke the sleep.
+    fn wakes_from_the_thread() -> usize {
+        let wakes = Arc::new(Wakes::default());
+        let waker = Waker::from(wakes.clone());
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(1);
+        let mut sleep = pin!(sleep_until(deadline));
+        assert!(
+            sleep
+                .as_mut()
+                .poll(&mut Context::from_waker(&waker))
+                .is_pending()
+        );
+        // the thread wakes in the order of the deadlines: it is done with the sleep once it answers a later one
+        let (tx, rx) = oneshot::channel();
+        let later = Instant::now() + Duration::from_millis(1);
+        thread().send((later, tx)).expect("the thread runs");
+        rx.blocking_recv().expect("the thread answers");
+        wakes.0.load(Ordering::SeqCst)
+    }
+
+    /// The runtime isn't polled meanwhile, so every wake is the thread's. One on a paused clock lets the clock run
+    /// ahead when the system stops the thread in the middle of it.
+    #[test]
+    fn the_thread_wakes_a_sleep_on_a_running_clock_only() {
+        let runtime = |paused| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_time()
+                .start_paused(paused)
+                .build()
+                .expect("a runtime")
+        };
+        for (paused, wakes) in [(false, 1), (true, 0)] {
+            let runtime = runtime(paused);
+            let _entered = runtime.enter();
+            assert_eq!(is_paused(), paused);
+            assert_eq!(wakes_from_the_thread(), wakes, "paused: {paused}");
+        }
+    }
 
     /// Wakes after the deadline, never before; on a paused clock the sleep ends exactly at it.
     #[tokio::test(start_paused = true)]

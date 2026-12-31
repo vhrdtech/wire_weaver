@@ -171,7 +171,7 @@ impl SinkLink {
 /// Host side of a credit sink: [SinkTx] and what drives it.
 struct Credit {
     tx: SinkTx,
-    /// Time base of the ms that [SinkTx] counts
+    /// Time base of the ms that [SinkTx] counts, on the clock that [Sink::wait] waits on ([crate::rt::now])
     epoch: Instant,
     /// The answer to the last `StreamOpen` sent, until it came. Sideband events stay queued meanwhile: an `Ack`
     /// before the answer would be taken as one of an earlier session.
@@ -191,7 +191,9 @@ struct Credit {
 
 impl Credit {
     fn now_ms(&self) -> u64 {
-        self.epoch.elapsed().as_millis() as u64
+        crate::rt::now()
+            .saturating_duration_since(self.epoch)
+            .as_millis() as u64
     }
 }
 
@@ -255,7 +257,7 @@ impl<T> Sink<T> {
             pending: VecDeque::new(),
             credit: credit.then(|| Credit {
                 tx: SinkTx::new(SinkConfig::default()),
-                epoch: Instant::now(),
+                epoch: crate::rt::now(),
                 opening: None,
                 reopen: None,
                 lost: false,

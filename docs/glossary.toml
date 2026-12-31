@@ -449,12 +449,6 @@ short = "The items before the current one that a compressed stream's encoder and
 chapter = "../advanced/stream_compression/"
 
 [[term]]
-name = "hold"
-forms = ["holds"]
-short = "The older way to arm a level, with requests of its own: when a program's signs of life stop, the device writes the level's safe values by itself."
-chapter = "../advanced/holds/"
-
-[[term]]
 name = "hub"
 short = "The per-user process that holds the links to devices and shares them between several programs on one PC."
 chapter = "../advanced/hub_sharing/"

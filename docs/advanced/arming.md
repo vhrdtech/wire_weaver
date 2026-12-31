@@ -103,6 +103,13 @@ The refusal helps the program and is no protection. Where a program is required,
 Where it is optional, the level is open again on the device, so this check is what keeps a lost program from switching
 the output on.
 
+### A PC that sleeps
+
+A sleeping PC sends no pings, so the device ends the arming and writes the safe values. After the wake-up, a client on
+Linux or Windows knows this at once and refuses calls and writes on the level. On macOS the client's clock leaves the
+sleep out, so it learns of the loss only from the answer to its next ping. A write before that answer still goes out: the
+device refuses it where a program is required, and takes it where it is optional.
+
 ## What the device does when a program dies
 
 When a program is killed, its pings stop. The device waits for the time in force, then writes the `lost` values. It does
@@ -123,6 +130,16 @@ which level it arms. The hub then does three things:
 - `ww hub armed` lists who has armed which level, and `ww hub disarm` ends an arming for a person. The device records
   that a person stopped it.
 
+Arming and claiming answer two questions, and each works without the other:
+
+| | [[Claim|claim]] | [[Arming|arming]] |
+|---|---|---|
+| Question | Who else may write? | What happens when I am gone? |
+| Kept by | the hub | the device |
+| Refuses other programs' writes | yes | no |
+| Acts on the outputs | never | when it ends |
+| Needs a declaration | `#[claim]` | `#[lifecycle(hold = ..)]` and the trait |
+
 The hub never pings for a program, so a hub that hangs cannot hide a crash. An older hub does not know this call. It
 passes the pings on, and the library writes one warning. The device alone then ends the arming, after the time in force.
 On such a hub, another program's claim on the level keeps the pings out, and the arming is lost.
@@ -133,17 +150,17 @@ With `keep_going = allowed` in the declaration, a person can choose that a level
 suits a test that runs over a weekend while the PC restarts. The device then answers `arm` with `keeps_going`, which
 `Armed::keeps_going` returns. A program that relies on the safe values checks it first.
 
-## Devices that serve holds
+## Older devices and older hosts
 
-[Holds](holds.md) are the older way to the same protection, with requests of their own. A device serves one of the two,
-not both. The client library, `ww`, and Python choose by the device's API: a level with the trait is armed.
+A device without the trait in a level cannot be armed there: `arm` fails, and `ww lifecycle show` says so. The program
+then knows that nothing protects its outputs, and it can stop or ask the person.
 
-A device with holds is reached with `hold(who)`, as [its page](holds.md) describes. It refuses an arming, and a device
-that is armed refuses a hold. The simulated bench supply serves holds with `--holds`:
+An old host on a new device works as before where a program is optional. Where one is required, the device refuses what
+the old host sends to the outputs.
 
-```sh
-cargo run -p bench_supply --example bench_supply_sim -- --holds
-```
+Up to wire_weaver 0.30 there was a second way to the same protection, a **hold**, with requests of its own. A device
+answers such a request with `OperationNotSupported`. A device of that time that serves holds has no trait to arm, so
+reaching its protection takes a client of that time.
 
 ## Python and `ww`
 
@@ -265,6 +282,14 @@ constant `PLACES`, and it reads the declared values from the generated `ARMING`:
 --8<-- "examples/bench_supply/src/bin/hub_device.rs:arms"
 ```
 
+An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` call says otherwise. A device has at most
+32 places.
+
+The device can't protect an element without a place, so it doesn't let anybody drive one. Such an element refuses `arm`
+and every request that changes something, also a write to a property that needs no program. Reading works. The error
+names the element and `hold_elements`. Where the API labels the elements, more labels than places fail the build. Such an
+element gets no safe value at the start of the device either, so the firmware itself has to start it switched off.
+
 The server struct hands out the table's gate. The generated code asks it before it runs a handler, which is how a level
 refuses a write while it goes to its safe values:
 
@@ -272,8 +297,7 @@ refuses a write while it goes to its safe values:
 --8<-- "examples/bench_supply/src/lib.rs:gate"
 ```
 
-The bench supply answers holds as well, so its gate is that of whichever table the device serves. A device that only
-arms returns `self.arms.gate()`. A device that shows `state` also hands out the table:
+A device that shows `state` also hands out the table:
 
 ```rust
 --8<-- "examples/bench_supply/src/lib.rs:state"
@@ -286,7 +310,7 @@ The backend hands out the generated levels, with their declared values:
 ```
 
 Each server of the device gets the same table with `with_arming`, so a level armed over USB counts on Ethernet too. Up
-to four servers share one table:
+to four servers share one table. Make them once at the start of the firmware, not one for each connection:
 
 ```rust
 --8<-- "examples/bench_supply/src/lib.rs:serve"
@@ -309,8 +333,20 @@ The protection holds under these conditions:
 - A server that armed a level keeps running, because it ends the arming. The levels of a dropped server go to the
   others.
 
+A blocking server cannot give up a write by itself, so its `with_send_limit` compiles only when the driver implements
+`LimitWait`, which has two methods:
+
+- `limit_wait` tells the driver the moment when a write that still waits has to fail. That moment counts for all packets
+  together, until the server gives a new one.
+- `now` returns the time on the driver's clock. The server asks for it before and after a write, to count what the write
+  took.
+
+A driver that never waits leaves `limit_wait` empty and returns `None` from `now`.
+
 The link sessions of armed programs are safe from other hosts. When a new host finds every session taken, it never gets
-the one of a program that has a level.
+the one of a program that has a level. A program that comes back from a new address, which is common over UDP, therefore
+needs a free session. While all of them are taken, it waits until its old one ends, and its arming can end meanwhile. Give
+the server one session more than it has programs.
 
 ## When an arming ends on the device
 
@@ -331,6 +367,17 @@ messages or 100 ms.
 
 The three calls run as they arrive. The device refuses them in a multi request and at a shared time, because a ping that
 waits in the device could outlive its program.
+
+With several programs on one device, these rules apply:
+
+| Case | Result |
+|---|---|
+| A viewer closes | Nothing happens. |
+| A second program arms the level | It gets `InUse` with the name of the program that has it. |
+| A person wants a program out | [`ww hub disarm`](../reference/cli/hub.md#armed) ends an arming made through the hub, and the device writes the `lost` values. The program may arm the level again. |
+| Another program writes to an armed level | The device takes the write. Only a claim refuses it. |
+| Another program writes after the safe values | Taken where a program is optional, refused where it is required. |
+| Any program calls a method with the effect `reset` | Refused while any level is armed and until the last one has its safe values, also to the program itself: to restart or update the device, it disarms first. |
 
 ### Work before the safe values
 
@@ -366,6 +413,33 @@ The firmware can offer two settings for each level, and keep them in its [settin
 
 - `set_time` changes the time that a program gets when it asks for none.
 - `set_without_host` lets the level go on without a program. The API has to allow it with `keep_going = allowed`.
+
+### A firmware that takes no arming
+
+A small firmware can serve an API with such levels and leave the arming out. It says so with `holds = false`:
+
+```rust
+--8<-- "tests/lifecycle/src/no_holds_tests.rs:codegen"
+```
+
+- It has no table and no `lifecycle_gate`, doesn't need the feature `arming`, and leaves the trait out of the API it
+  shows.
+- A level where a program is optional is open, and its checks cost nothing.
+- A level that requires a program stays closed: the device refuses everything there that would need one. It still answers
+  reads.
+- `arm` fails at every level, and `ww lifecycle show` says that the device can't be armed there.
+- Nothing happens when a program is lost. The safe values for `lost`, `closed` and `going_down` are never written.
+
+The `start` values are written only when the firmware asks for them. Call the generated `write_start_values` once at
+the start of the device, before a host can reach it. It gives the values to the ordinary handlers, those of closed
+levels too:
+
+```rust
+--8<-- "tests/lifecycle/src/no_holds_tests.rs:outputs_off"
+```
+
+The compiler warns that the function is never used when the call is missing. `ww api scaffold --no-holds` prints a
+reminder.
 
 ## What it costs
 
@@ -416,13 +490,12 @@ A ping stays off the dispatcher, the function that decodes requests and calls yo
 small: no function in the path of a ping has a frame over 1 KB. The measurement fails when one does. Leave stack
 for the write of a safe value all the same, because that one runs your handler.
 
-[What holds cost](holds.md#what-it-costs) compares the trait with holds on the same board, and has the row for a limit
-on a stuck send. To measure again, run `just holds-budget`, or `cargo run --release -- --arming` in
+To measure again, run `just holds-budget`, or `cargo run --release -- --arming` in
 `examples_mcu/fw_budget` for this part alone.
 
 ## Where to go next
 
 - [When the host goes away](lifecycle.md) explains the declarations in full, how to choose the time, and the limits of
   the protection.
-- [Holds](holds.md) is the older way.
+- [Claims](hub_claims.md) keeps other programs from writing to a level.
 - [Staged and timed writes](staged.md) covers the requests that the end of an arming drops.

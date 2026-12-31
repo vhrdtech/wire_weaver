@@ -7,8 +7,7 @@ level: advanced
 A program can be gone without switching anything off: it crashed, its PC went to sleep, or its cable was pulled. This
 page shows how the author of an API declares what is safe then, and what the device does on its own.
 
-How a program asks for this protection is the subject of [arming a level](arming.md). The older way, with requests of
-its own, is [holds](holds.md). Both use the declarations of this page.
+How a program asks for this protection is the subject of [arming a level](arming.md).
 
 ## Declaring it in the API
 
@@ -71,9 +70,6 @@ takes over its parent's protection:
 - The parent never writes a value of such a level, so its outputs stay as they are.
 - `#[lifecycle(none = "indication only")]` takes a level out of its parent's protection, for example a status LED.
 
-With [holds](holds.md) a level may declare something inside another one that does. The levels then act children first,
-and two programs can each hold one of them.
-
 ## Choosing the time
 
 The device starts to act one time after the last ping. The output is off when the steps are done and the values are
@@ -93,10 +89,10 @@ These values are advice from experience, not limits that the code checks. For a 
 time of the slowest one. A device grants no time below 10 ms. Through the hub the time stays the same, but a crash is
 noticed at once.
 
-A ping of a hold and its answer cost this much on classic CAN and in a packet of USB:
+A ping and its answer cost this much on classic CAN and in a packet of USB:
 
 ```console
---8<-- "docs/generated/lifecycle/sign_of_life.txt"
+--8<-- "docs/generated/lifecycle/ping.txt"
 ```
 
 ## What the device does on its own
@@ -106,7 +102,7 @@ before the server's loop and writes the `start` values. Call `on_going_down` bef
 power:
 
 ```rust
---8<-- "tests/lifecycle/src/engine_tests.rs:going_down"
+--8<-- "tests/arming/src/device.rs:going_down"
 ```
 
 It returns when the values are written. The levels then stay closed until `on_device_start` is called again, for example
@@ -178,12 +174,10 @@ These faults are not covered:
 
 - **A firmware that hangs.** The code that ends the arming does not run either. A watchdog has to reset the device.
 - **A handler that waits longer than the time.** The device never stops a handler, so the safe values wait until it
-  returns. With [holds](holds.md), another server of the device can take over where each server has a task and a backend
-  of its own. Keep handlers short: start long work, and answer it later with a [deferred](../api/methods.md#deferred)
+  returns. Keep handlers short: start long work, and answer it later with a [deferred](../api/methods.md#deferred)
   method.
 - **A write to a medium that never ends.** A host that stops reading can block a server. Arming needs a
-  [send limit](arming.md#in-the-firmware), and a blocking driver that serves holds has to keep to its own
-  [limit](holds.md#in-the-firmware).
+  [send limit](arming.md#in-the-firmware).
 - **What a handler has already taken.** Items in a buffer of the driver and a stream that it started go on. Stop them
   in the steps, or in the handler that gets the safe value.
 - **What is behind a [[mount slot]].** An arming does not reach the device that is mounted there: arm that device's
@@ -209,7 +203,6 @@ These faults are not covered:
 ## Where to go next
 
 - [Arming a level](arming.md) shows what a program does and how to write the firmware.
-- [Holds](holds.md) is the older way.
 - [Claims](hub_claims.md) keeps other programs from writing to a level.
 - [Effects](../basic/effects.md) explains `actuate`, `reset`, and `unprotect`.
 - [Staged and timed writes](staged.md) covers the requests that wait on a device, which the end of an arming drops.

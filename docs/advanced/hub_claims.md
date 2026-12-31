@@ -60,9 +60,9 @@ When it is done, the sweep lets go:
 --8<-- "docs/generated/shared_bench/sweep.txt"
 ```
 
-A claim never ends another program's hold on a trait level. A claim at, above or under a held level is refused, and so
-is a lend of the device. Once a program has a hold, its signs of life, its values and the end of the hold pass every
-claim: the hold's token proves the holder.
+A claim never ends another program's [arming](arming.md) of a trait level. A claim at, above or under an armed level is
+refused, and so is a lend of the device. Once a program has armed a level, its pings and its `disarm` pass every claim:
+the arming's id proves the program.
 
 A claim also goes when its time to live runs out, and when its instance's last connection to the hub closes. So a
 crash or `kill -9` frees it too. One instance may nest and overlap its own claims.
@@ -106,7 +106,7 @@ it passes as it is.
 | `ApiUnknown` | the device sent no introspection data, so only its root may be claimed |
 | `BadPath` | the path names no item of the device's API |
 | `NotClaimable` | neither the item nor its trait has `#[claim]`, so a typo can't take a whole board |
-| `InUse` | another program holds this resource, or has a hold on a level at, above or under it: `claim.id` is 0 then |
+| `InUse` | another program holds this resource, or has armed a level at, above or under it: `claim.id` is 0 then |
 | `Overlap` | another program holds a resource above or below it, or one that shares a pin or peripheral with it |
 
 `claims(key)` lists every claim on a device: path, mode, the [[resource]]'s [[label]], purpose, holder, since when and

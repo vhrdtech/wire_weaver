@@ -347,17 +347,20 @@ impl Attachment {
         let (can, exit) = (self.bus.can.clone(), self.hub.shutdown.subscribe());
         let own = self.own;
         let state = Some((items, can, exit));
-        Some(futures_util::stream::unfold(state, move |state| async move {
-            let (mut items, can, exit) = state?;
-            Some(match items.recv().await {
-                Some(item) => (item, Some((items, can, exit))),
-                None if exit.borrow().is_some() || own_of(&can) != own => return None,
-                None => {
-                    let why = can.closed().unwrap_or_else(|| "the bus closed".to_owned());
-                    (BusItemOwned::Closed { why }, None)
-                }
-            })
-        }))
+        Some(futures_util::stream::unfold(
+            state,
+            move |state| async move {
+                let (mut items, can, exit) = state?;
+                Some(match items.recv().await {
+                    Some(item) => (item, Some((items, can, exit))),
+                    None if exit.borrow().is_some() || own_of(&can) != own => return None,
+                    None => {
+                        let why = can.closed().unwrap_or_else(|| "the bus closed".to_owned());
+                        (BusItemOwned::Closed { why }, None)
+                    }
+                })
+            },
+        ))
     }
 
     /// `Buses::take_part`.

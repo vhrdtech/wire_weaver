@@ -1,7 +1,6 @@
 //! Servers of `arming_api::Machine`, async and blocking, which record what their handlers did. The async one shows the
 //! property `state` of the trait, the blocking one leaves it out.
 
-use crate::device::leak;
 use lifecycle_api::Percent;
 use std::cell::RefCell;
 use wire_weaver::lifecycle::{ArmTable, Gate, Instant, Levels, Lifecycle, ResetCause, Step};
@@ -51,7 +50,7 @@ impl Lifecycle for Brake {
 
 /// A lock after a software reset, so it is closed. No test opens it, so its clock stands still.
 fn started(mode: AccessMode) -> &'static NodeLock {
-    let lock = leak(NodeLock::new(|| Instant::from_millis(0)));
+    let lock = Box::leak(Box::new(NodeLock::new(|| Instant::from_millis(0))));
     lock.start(mode, ResetCause::Software);
     lock
 }

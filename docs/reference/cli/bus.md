@@ -116,7 +116,8 @@ ww bus assign --can can0 1e0038 5
 
 You name the board by its unique id, because its node id is what changes. The first digits are enough when only one
 board on the bus has them. The command refuses a node id that another board uses, and it waits until it hears the board
-under its new id.
+under its new id. A board that refuses keeps its node id, and the command tells why. For a
+[locked](../../advanced/lock.md) board it prints `locked: press the button of the device`.
 
 This command also resolves a conflict between
 [two boards on one node id](../../transport/can.md#two-boards-on-one-node-id): give the silent board a free id.

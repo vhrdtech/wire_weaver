@@ -3,7 +3,7 @@
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::un::{U2, U23};
 use ww_chorus::ChorusMessage;
-use ww_chorus::discovery::host::{HostEvent, HostPresence};
+use ww_chorus::discovery::host::{HOSTS_MAX, HostEvent, HostPresence};
 use ww_chorus::discovery::roster::Roster;
 use ww_chorus::discovery::{Destination, Source};
 use ww_chorus::ww_chorus_api::{HostHeartbeat, HostId, NodeId, UidHash, Uptime};
@@ -259,4 +259,61 @@ fn a_host_sends_one_frame_a_second() {
     let sent = bus.programs[host].sent;
     // the second comes as soon as it has the role
     assert!((100..=102).contains(&sent), "{sent}");
+}
+
+#[test]
+fn a_host_may_send_once_nobody_answers_for_its_node_id() {
+    let mut bus = Bus::default();
+    let there = bus.plug(HIGH, true);
+    assert!(!bus.programs[there].presence.may_send());
+    bus.run(120);
+    assert!(bus.programs[there].presence.may_send());
+    assert_eq!(bus.own(there), HOST);
+    bus.run(5_000);
+
+    // the running host answers at once: the new one asks who is there, once, and moves
+    let newcomer = bus.plug(LOW, true);
+    bus.run(80);
+    let presence = &mut bus.programs[newcomer].presence;
+    assert!(presence.is_contested() && !presence.may_send());
+    assert!(presence.roll_call_due());
+    assert!(!presence.roll_call_due(), "once");
+    bus.run(170);
+    assert!(bus.programs[newcomer].presence.may_send());
+    assert_eq!((bus.own(there), bus.own(newcomer)), (HOST, node(62)));
+
+    // one that only listens gets no answer to wait for
+    let listener = HostPresence::new(bus.now(), HostId(5), HOST, PERIOD);
+    assert!(listener.may_send());
+}
+
+/// More hosts than places: the one that hands out the node ids is always listed, so nobody takes its role.
+#[test]
+fn the_role_stays_with_a_host_beyond_the_places() {
+    let mut bus = Bus::default();
+    let host = bus.plug(LOW, true);
+    let hosts_max = u32::try_from(HOSTS_MAX).unwrap();
+    let allocator = HostId(100);
+    for _ in 0..10 {
+        for n in 0..hosts_max {
+            let ChorusMessage::Host(mut other) = announcement(HostId(10 + n)) else {
+                unreachable!("an announcement");
+            };
+            other.allocator = false;
+            bus.deliver(
+                None,
+                Source::Node(node(20 + n)),
+                &ChorusMessage::Host(other),
+            );
+        }
+        bus.deliver(None, Source::Node(node(40)), &announcement(allocator));
+        bus.run(1_000);
+    }
+    assert!(bus.roles(host).is_empty(), "it never had the role");
+    let presence = &bus.programs[host].presence;
+    assert_eq!(presence.hosts().count(), HOSTS_MAX);
+    assert!(presence.hosts().any(|other| other.host == allocator));
+    let left = |event: &&HostEvent| matches!(event, HostEvent::Left(_));
+    let left = bus.programs[host].events.iter().filter(left).count();
+    assert_eq!(left, 1, "the one that made room");
 }

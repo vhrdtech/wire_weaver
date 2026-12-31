@@ -10,6 +10,7 @@ use chorus::blocking_board::{BlockingJointBoard, OwnedJointBoard};
 use chorus::{joint_board::JointBoard, torso::Torso};
 use chorus_bus_api::{Angle, JointTorque};
 use tokio::task::{JoinHandle, LocalSet};
+use wire_weaver::lock::NodeLock;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::shrink_wrap::un::U23;
@@ -794,6 +795,8 @@ pub(crate) struct Identity {
     pub(crate) api_hash: [u8; 4],
     pub(crate) bus_wire: WireVersion,
     pub(crate) groups: &'static [Membership],
+    /// Of a board that can be locked
+    pub(crate) lock: Option<&'static NodeLock>,
 }
 
 impl Identity {
@@ -805,6 +808,17 @@ impl Identity {
             api_hash: DISCOVERY_API_HASH,
             bus_wire: chorus_bus_api::ROBOT_WIRE_VERSION,
             groups: &[],
+            lock: None,
+        }
+    }
+
+    /// Its discovery, with its lock if it has one.
+    pub(crate) fn discovery(&self) -> NodeDiscovery<'_> {
+        let seed = u32::from(self.unique_id.0[0]);
+        let discovery = NodeDiscovery::new(self.about(), self.kept, None, seed);
+        match self.lock {
+            Some(lock) => discovery.with_lock(lock),
+            None => discovery,
         }
     }
 
@@ -838,8 +852,7 @@ pub(crate) async fn serve_discovering<B: Board>(
     let mut node = Node::<8, 4, 64, 2>::new(B::TABLE);
     join(&mut node);
     let shared = shared_time(bus.clone());
-    let seed = u32::from(identity.unique_id.0[0]);
-    let mut discovery = NodeDiscovery::new(identity.about(), identity.kept, None, seed);
+    let mut discovery = identity.discovery();
     // --8<-- [start:discovery]
     let source = CanSource::<_, 64, 3>::unaddressed(Driver::new(sim.clone())).with_groups();
     let sink =

@@ -2,6 +2,7 @@
 
 ### Features
 
+- `BusDiscovery::expect_allocation` reserves an id for a board until the board is heard on it (CBUS-27).
 - `BusDiscovery::hosts` and `allocates` tell of other hosts and who hands out node ids (CBUS-27).
 - `CanBusConfig::host_id` sets the number that decides between equal hosts, random by default (CBUS-27).
 - `hub::serving` marks this process as the user's hub, for programs that serve one without `ww_hub` (CBUS-22).
@@ -12,6 +13,9 @@
 
 ### Fixes
 
+- A starting host sends nothing until its node id is settled, so it ends no other host's connection (CBUS-27).
+- The allocator's table takes an id given by `set_node_id` only once the board has it (CBUS-27).
+- A discovery that joins a running host is told older host events first, never last (CBUS-27).
 - A client connects when a late older hello restarts the device's session: it greets again, five times at most (CLT-124).
 - Ending an old arming never ends a new one of the same level that another thread takes meanwhile (SRV-122).
 - Connections made in the hub's own process go through that hub, so its CAN adapters are shared (CBUS-22).
@@ -29,6 +33,8 @@
 
 ### Breaking
 
+- `set_node_id`, `set_bit_rate` and `keep_bit_rate` wait for the board and return a `BoardError`, was a `String` (CBUS-27).
+- `set_bit_rate` and `keep_bit_rate` fail through the ww hub before sending: open the bus with `WW_HUB=off` (CBUS-27).
 - `BusDiscovery::set_bit_rate` is a trial of 4 s: call the new `keep_bit_rate` after it (CBUS-25, EVO-121).
 - `DiscoveryEvent` gains events about other hosts and the own node id; `Heard` gains `hosts` and `moved` (CBUS-27).
 - `CanBus::own` can change: another host or a board may have the node id, and open connections end then (CBUS-27).

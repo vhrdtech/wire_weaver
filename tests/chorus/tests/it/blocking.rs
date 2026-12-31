@@ -9,7 +9,7 @@ use chorus::joint_board::JointBoard;
 use wire_weaver::WireWeaverApiBackend;
 use ww_can_sim::{Bus, Driver, NodeConfig};
 use ww_chorus::Node;
-use ww_chorus::discovery::{Event, NodeDiscovery};
+use ww_chorus::discovery::Event;
 use ww_device::blocking::Server;
 use ww_device::can::{CanRx, CanSink, CanSource};
 use ww_device::chorus::{BusMedium, BusRequests};
@@ -149,8 +149,7 @@ pub(crate) async fn serve_discovering<B: BlockingBoard>(
     let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
     let mut node = Node::<8, 4, 64, 2>::new(B::CHORUS);
     join(&mut node);
-    let seed = u32::from(identity.unique_id.0[0]);
-    let mut discovery = NodeDiscovery::new(identity.about(), identity.kept, None, seed);
+    let mut discovery = identity.discovery();
     let mut server = Server::on_bus::<_, 3>(
         link_config(),
         CanSink::<_, CanFraming>::anonymous(Driver::new(sim.clone()), AnonymousId::from_bits(0)),

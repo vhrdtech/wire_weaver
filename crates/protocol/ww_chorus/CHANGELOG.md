@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- `IdAllocator` never gives node id 63, and gives a former host's id last (CBUS-27).
 - `Role` gains `lasting`: set it to `&[]` in a table written by hand (CBUS-26).
 - A node ignores a lasting change sent to it alone that nobody waits for: ask for a reply (CBUS-26).
 - `set_node_id` and `set_bit_rate` need a sender with a node id and a `seq` other than 0 (CBUS-26).
@@ -25,6 +26,9 @@
 ### Features
 
 - `keep_bit_rate` passes a lock that closed since its trial began (CBUS-25, CBUS-26).
+- `request::refusal` tells why a node refused a node id or a bit rate, as a `BoardRefusal` (CBUS-27).
+- `IdAllocator::expect` and `withdraw`: the table follows a board that a person gives an id (CBUS-27).
+- `HostPresence::may_send` and `roll_call_due`: a starting host settles its node id in about 100 ms (CBUS-27).
 - `Node::receive_anonymous` takes a message whose sender has no node id (CBUS-26).
 - `NodeDiscovery::with_lock`, feature `lock`: a locked node keeps its node id and bit rate (CBUS-26).
 - `NodeTime::set_leaders` lists the time leaders a node may follow; feature `time-limits` (CBUS-25).
@@ -45,6 +49,8 @@
 
 ### Fixes
 
+- A board with a slow heartbeat has long enough to confirm its id: `allocator::unconfirmed_for` (CBUS-27).
+- The host that hands out node ids is always listed, so its role no longer flaps with nine hosts (CBUS-27).
 - One stray or false heartbeat no longer takes a node's id: only a second one does (CBUS-27).
 - False allocation requests no longer fill the allocator's table: unconfirmed boards expire after 5 s (CBUS-27).
 - `time::BoundedClock`: a leader that restarts with another time stays out of its slots until the others follow (CBUS-23).

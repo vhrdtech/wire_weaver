@@ -106,7 +106,7 @@ long as the host needs to confirm it:
 
 A node of a [Chorus](../api/chorus.md) bus checks the same lock for requests on both data channels. `with_lock` gives
 it to the node's [discovery](../transport/can.md#who-may-re-address-a-node) too, which then protects the node id and
-the bit rate. Two cases need care:
+the bit rate. `ww bus assign` then says `locked: press the button of the device`. Two cases need care:
 
 - A locked board that has a node id refuses a bit rate switch of the whole bus, and the host then calls the switch off.
   A board without a node id cannot send a refusal, so it goes along.

@@ -7,24 +7,29 @@ use std::time::Duration;
 
 use chorus::joint_board::JointBoard;
 use tokio::sync::broadcast::Receiver;
+use wire_weaver::lifecycle::{Instant, ResetCause};
+use wire_weaver::lock::{AccessMode, BUTTON_WINDOW_DEFAULT, NodeLock};
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::un::U23;
-use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, DiscoveryEvent};
+use wire_weaver_client::WwClient;
+use wire_weaver_client::can::discovery::{
+    BoardError, BusDiscovery, DiscoveryConfig, DiscoveryEvent,
+};
 use wire_weaver_client::can::time::BusTime;
 use wire_weaver_client::can::{ALL, ALLOCATOR, CanBus, CanBusConfig, HostId};
 use ww_can_sim::{BitRate, Bus, BusConfig, NodeConfig};
 use ww_chorus::discovery::{ALLOCATOR_GID, Event, KeptId};
 use ww_chorus::ww_chorus_api::args::{AllocateArgs, allocator};
 use ww_chorus::ww_chorus_api::{
-    ApiHashBits, Health, Heartbeat, Mode, NodeId, UidHash, UniqueId, Uptime,
+    ApiHashBits, BusBitRates, Health, Heartbeat, Mode, NodeId, UidHash, UniqueId, Uptime,
 };
 use ww_chorus::{ChorusMessage, ChorusTarget};
 use ww_client_server::ResourceIndex;
 
 use crate::bus::{
-    Host, HostInterface, Identity, Served, Switches, discovery_uid, node_id, on_each,
-    plug_discovering,
+    Client, Host, HostInterface, Identity, Served, Switches, discovery_uid, node_id, on_each,
+    plug_discovering, serve,
 };
 
 const fn node(id: u32) -> NodeId {
@@ -267,6 +272,123 @@ async fn a_host_that_hears_a_board_on_its_id_twice_moves() {
         let id = given(&newcomer).node;
         assert_ne!(id, taken);
         assert_ne!(id.0.0, u32::from(own.get()));
+    })
+    .await;
+}
+
+/// A node knows a connection by the host's node id, so a second host on the same id would end the first one's.
+#[tokio::test(start_paused = true)]
+async fn a_second_host_that_connects_at_once_leaves_the_first_ones_session_alone() {
+    on_each(async |served| {
+        const BOARD: u8 = 20;
+        let bus = classic_bus();
+        let name = format!("connect {served:?}");
+        let board = JointBoard::new();
+        let seen = Rc::default();
+        tokio::task::spawn_local(serve::<2, _>(bus.clone(), BOARD, |_| {}, board, seen));
+        let connect = async |program: &Program| {
+            let name = program.can.name();
+            Client::config(|c| {
+                c.can(name, node_id(BOARD))
+                    .resolver(tests_common::resolver())
+            })
+            .connect()
+            .await
+            .expect("connect")
+        };
+        let first = Program::plug(&bus, &name, 2);
+        let of_first = connect(&first).await;
+        bus.sleep(Duration::from_secs(3)).await;
+        assert!(!of_first.read_brake().read().await.unwrap());
+
+        // the lower host id doesn't help one that comes later
+        let start = tokio::time::Instant::now();
+        let second = Program::plug(&bus, &name, 1);
+        let of_second = connect(&second).await;
+        let took = start.elapsed();
+        assert!(took < Duration::from_secs(1), "{took:?}");
+        assert_eq!((first.own(), second.own()), (63, 62));
+        for _ in 0..3 {
+            assert!(!of_first.read_brake().read().await.unwrap());
+            assert!(!of_second.read_brake().read().await.unwrap());
+            bus.sleep(Duration::from_secs(1)).await;
+        }
+    })
+    .await;
+}
+
+/// A discovery that joins the host of its bus later is told what the first one knows, once.
+#[tokio::test(start_paused = true)]
+async fn a_later_discovery_of_a_program_learns_what_the_first_knows() {
+    on_each(async |served| {
+        let bus = classic_bus();
+        let name = format!("later {served:?}");
+        let mut program = Program::plug(&bus, &name, 1);
+        let other = Program::plug(&bus, &name, 2);
+        let _board = plug_board(served, &bus, 1);
+        bus.sleep(Duration::from_secs(5)).await;
+        let known = program.events();
+        assert!(known.contains(&DiscoveryEvent::Allocates(true)));
+
+        let (later, mut events) =
+            BusDiscovery::start_with_events(&program.can, DiscoveryConfig::new());
+        bus.sleep(Duration::from_secs(5)).await;
+        assert!(later.allocates());
+        let told: Vec<_> = std::iter::from_fn(|| events.try_recv().ok()).collect();
+        let count = |is_it: fn(&DiscoveryEvent) -> bool| told.iter().filter(|e| is_it(e)).count();
+        let heard = count(|event| matches!(event, DiscoveryEvent::HostHeard(_)));
+        let allocates = count(|event| matches!(event, DiscoveryEvent::Allocates(true)));
+        assert_eq!((heard, allocates), (1, 1), "{told:?}");
+        assert_eq!(later.hosts()[0].node, node(other.own().into()));
+    })
+    .await;
+}
+
+/// The person learns why, and the allocator's table keeps what the board keeps.
+#[tokio::test(start_paused = true)]
+async fn a_locked_board_refuses_a_node_id_and_a_bit_rate_until_its_button_is_pressed() {
+    on_each(async |served| {
+        let bus = classic_bus();
+        let program = Program::plug(&bus, &format!("locked {served:?}"), 1);
+        let discovery = &program.discovery;
+        let lock: &'static NodeLock =
+            Box::leak(Box::new(NodeLock::new(|| Instant::from_millis(0))));
+        lock.start(AccessMode::Locked, ResetCause::Software);
+        let identity = Identity {
+            lock: Some(lock),
+            ..Identity::new(1, None)
+        };
+        let events: Rc<RefCell<Vec<Event>>> = Rc::default();
+        let (board, seen) = (JointBoard::new(), Rc::clone(&events));
+        plug_discovering(served, &bus, identity, |_| {}, board, seen);
+        bus.sleep(Duration::from_secs(5)).await;
+        let uid = discovery_uid(1);
+        let had = given(&events).node;
+        assert_eq!(discovery.allocations(), [(had, uid)]);
+
+        let rates = BusBitRates {
+            nominal: ww_chorus::ww_chorus_api::BitRate::new(500_000),
+            data: None,
+        };
+        let start = tokio::time::Instant::now();
+        let refused = discovery.set_node_id(uid, node(9)).await;
+        assert_eq!(refused, Err(BoardError::Locked));
+        let refused = discovery.set_bit_rate(uid, rates).await;
+        assert_eq!(refused, Err(BoardError::Locked));
+        assert!(start.elapsed() < Duration::from_millis(100), "at once");
+        let text = BoardError::Locked.to_string();
+        assert_eq!(text, "locked: press the button of the device");
+        assert_eq!(discovery.allocations(), [(had, uid)]);
+        assert_eq!(given(&events).node, had, "nothing changed");
+
+        lock.open_for(BUTTON_WINDOW_DEFAULT);
+        assert_eq!(discovery.set_node_id(uid, node(9)).await, Ok(()));
+        assert_eq!(discovery.allocations(), [(node(9), uid)]);
+        assert_eq!(discovery.set_bit_rate(uid, rates).await, Ok(()));
+        assert_eq!(discovery.keep_bit_rate(uid, rates).await, Ok(()));
+        let kept = [Event::TryBitRate(rates), Event::SetBitRate(rates)];
+        bus.sleep(Duration::from_millis(10)).await;
+        assert!(events.borrow().ends_with(&kept), "{:?}", events.borrow());
     })
     .await;
 }

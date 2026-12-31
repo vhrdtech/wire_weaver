@@ -71,8 +71,10 @@ and searches everywhere only when the device sends nothing or the download fails
 strings, a background thread looks for the documented bundle and copies it into the cache, so the next connect has the
 docs. A program that exits first ends the thread, and a later connect searches again.
 
-Putting back the definitions a bundle skipped is another lookup: a snapshot that no quick source has is still
-searched for in every source while the connection is set up.
+Putting back the definitions a bundle skipped is another lookup, and here a connection can wait. A device may leave
+out a definition whose snapshot is not embedded in the host, not in the cache and not placed by `Cargo.lock`. The
+connection then waits for the search of `CARGO_HOME` or for the fetch, which a log line at info level names. What it
+finds is copied into the cache, so it waits once.
 
 A bundle is kept as a file of its bytes, named after its root crate, its version and its hash, for example
 `blinky_api_0_1_2.44f8762679cf4380.swb`. The resolver of `ww_snapshots` (`Resolver::device_bundle`) looks for the

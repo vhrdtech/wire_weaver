@@ -5,6 +5,7 @@
 ### Features
 
 - `Resolver::device_bundle_nearby`: a bundle lookup without the `CARGO_HOME` scan and the fetch (INT-22).
+- A registry crate is found without reading any git checkout; the full scan says what it looks for (INT-22).
 - `Resolver::search_device_bundle_in_background`: looks once per hash and caches what it finds (INT-22).
 - Reads snapshots of model format 0.18.0, which have no `BusApi::schedule` (CBUS-23).
 - Reads snapshots of model format 0.17.0, which have no `Meta::lifecycle` and `Meta::safe` (API-85).

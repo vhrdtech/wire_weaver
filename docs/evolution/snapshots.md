@@ -211,7 +211,8 @@ source that has it wins.
    and is replaced.
 4. **Cargo's sources on this machine.** First comes the workspace that a `Cargo.lock` above the current
    directory names, with its members and `[patch]`es. Then come the registry crates and git checkouts that Cargo
-   fetched under `CARGO_HOME`. `ww_snapshots` adds a hit to the cache, and
+   fetched under `CARGO_HOME`. A registry crate is opened by its name and version first, and the git checkouts
+   are read only when none has the snapshot. `ww_snapshots` adds a hit to the cache, and
    replaces no snapshot the cache has. The packages of each git checkout Cargo finished are read once and kept in
    `~/.wire_weaver/snapshots/cargo_checkouts.txt`, so a lookup that finds nothing costs milliseconds instead of a
    read of every manifest under `CARGO_HOME`.

@@ -1223,13 +1223,7 @@ impl Fetched {
 
     /// The copies of `name` at `version`: registry ones first, then checkouts, each in sorted directory order.
     pub fn find(&self, name: &str, version: &semver::Version) -> Vec<PathBuf> {
-        let dir_name = format!("{name}-{version}");
-        let mut dirs: Vec<PathBuf> = self
-            .registry_indexes
-            .iter()
-            .map(|index| index.join(&dir_name))
-            .filter(|dir| dir.join("Cargo.toml").is_file())
-            .collect();
+        let mut dirs = registry_crates(&self.registry_indexes, name, version);
         if let Some(found) = self
             .checkout_packages
             .get(&(name.to_owned(), version.clone()))
@@ -1241,6 +1235,27 @@ impl Fetched {
 }
 
 /// The directories in `dir`, sorted; nothing once `budget` is spent.
+/// The registry crates of `name` at `version` under `cargo_home`, opened by their directory name: what
+/// [Fetched::find] lists first, without reading a git checkout.
+pub(crate) fn in_registry(
+    cargo_home: &Path,
+    name: &str,
+    version: &semver::Version,
+) -> Vec<PathBuf> {
+    let mut budget = CARGO_DIRS_SCANNED_MAX;
+    let indexes = list_dirs(&cargo_home.join("registry").join("src"), &mut budget);
+    registry_crates(&indexes, name, version)
+}
+
+fn registry_crates(indexes: &[PathBuf], name: &str, version: &semver::Version) -> Vec<PathBuf> {
+    let dir_name = format!("{name}-{version}");
+    indexes
+        .iter()
+        .map(|index| index.join(&dir_name))
+        .filter(|dir| dir.join("Cargo.toml").is_file())
+        .collect()
+}
+
 fn list_dirs(dir: &Path, budget: &mut usize) -> Vec<PathBuf> {
     if *budget == 0 {
         return vec![];

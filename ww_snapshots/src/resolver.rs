@@ -16,7 +16,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 use ww_self::ApiBundleOwned;
 use ww_self::definition_cache::{self, Kind};
 use ww_self::inline::{self, Inlined};
@@ -103,6 +103,49 @@ pub struct CargoScan {
     /// `cargo_home` (what this machine fetched for any project). Hosts do; a test leaves it off, so it reads only
     /// what its own build uses.
     pub unlocked: bool,
+}
+
+fn semver_of(version: &FullVersionOwned) -> semver::Version {
+    let v = &version.version;
+    semver::Version::new(v.major.0.into(), v.minor.0.into(), v.patch.0.into())
+}
+
+/// Where the workspace's `Cargo.lock` places `version`, else an earlier version of its crate.
+fn locked_dirs(scan: &CargoScan, version: &FullVersionOwned) -> Vec<PathBuf> {
+    let mut sources = scan.workspace.as_ref().map(|workspace| {
+        let mut sources = CargoSources::default();
+        sources.entry_dir = Some(workspace.clone());
+        sources.cargo_home = scan.cargo_home.clone();
+        sources
+    });
+    let mut dirs = vec![];
+    if let Some(sources) = &mut sources {
+        match sources.locate_version(&version.crate_id, &semver_of(version)) {
+            Ok(found) => dirs.extend(found),
+            Err(e) => debug!("no Cargo.lock to go by: {e:#}"),
+        }
+    }
+    if dirs.is_empty() {
+        // an earlier version: the crate's `api_snapshots/` at the version the lock pins keep it
+        if let Some(Ok(found)) = sources.as_mut().map(|s| s.locate_crate(&version.crate_id)) {
+            dirs.extend(found);
+        }
+    }
+    dirs
+}
+
+/// The registry crates of `version` that the unlocked scan would list first, without the scan; none where the lock
+/// places the crate or no scan is allowed.
+fn registry_dirs(scan: &CargoScan, version: &FullVersionOwned, reach: Reach) -> Vec<PathBuf> {
+    let Some(home) = &scan.cargo_home else {
+        return vec![];
+    };
+    if !scan.unlocked || reach != Reach::Unlocked || !locked_dirs(scan, version).is_empty() {
+        return vec![];
+    }
+    let mut dirs = cargo::in_registry(home, &version.crate_id, &semver_of(version));
+    dirs.retain(|dir| Dir::of_crate(dir).exists());
+    dirs
 }
 
 /// Lookup key of a definition by signature: kind, crate version, name, reference.
@@ -550,13 +593,11 @@ impl Resolver {
                         .map(|hit| found(origin, hit))
                 }
                 Place::Cargo(scan) => version.and_then(|version| {
-                    self.cargo_dirs(index, scan, version, self.reach(version, asked))
-                        .into_iter()
-                        .find_map(|crate_dir| {
-                            let hit =
-                                self.read_bundle(&Dir::of_crate(&crate_dir), Some(version), hash)?;
-                            Some(found(Origin::Cargo(crate_dir), hit))
-                        })
+                    let reach = self.reach(version, asked);
+                    self.first_in_cargo(index, scan, version, reach, |crate_dir| {
+                        self.read_bundle(&Dir::of_crate(crate_dir), Some(version), hash)
+                    })
+                    .map(|(crate_dir, hit)| found(Origin::Cargo(crate_dir), hit))
                 }),
                 #[cfg(feature = "fetch")]
                 Place::Fetch(fetcher) => version
@@ -696,17 +737,24 @@ impl Resolver {
                         found.push((origin, snapshot.bundle));
                     }
                 }
+                Place::Cargo(scan) if first => {
+                    let hit = self.first_in_cargo(index, scan, version, reach, |crate_dir| {
+                        let dir = Dir::of_crate(crate_dir);
+                        let snapshot = self.read_snapshot(&dir, version, seen)?;
+                        if past_cache {
+                            self.store(&dir);
+                        }
+                        Some(snapshot)
+                    });
+                    if let Some((crate_dir, snapshot)) = hit {
+                        found.push((Origin::Cargo(crate_dir), snapshot.bundle));
+                    }
+                }
                 Place::Cargo(scan) => {
                     for crate_dir in self.cargo_dirs(index, scan, version, reach) {
                         let dir = Dir::of_crate(&crate_dir);
                         if let Some(snapshot) = self.read_snapshot(&dir, version, seen) {
-                            if first && past_cache {
-                                self.store(&dir);
-                            }
                             found.push((Origin::Cargo(crate_dir), snapshot.bundle));
-                            if first {
-                                return found;
-                            }
                         }
                     }
                 }
@@ -828,6 +876,24 @@ impl Resolver {
             .clone()
     }
 
+    /// The first directory of `version` in Cargo's sources that `read` finds something in. The registry crates of
+    /// that name and version are tried before the git checkouts are read ([Self::cargo_dirs]).
+    fn first_in_cargo<T>(
+        &self,
+        index: usize,
+        scan: &CargoScan,
+        version: &FullVersionOwned,
+        reach: Reach,
+        mut read: impl FnMut(&Path) -> Option<T>,
+    ) -> Option<(PathBuf, T)> {
+        let mut first = |dirs: Vec<PathBuf>| {
+            dirs.into_iter()
+                .find_map(|dir| read(&dir).map(|hit| (dir, hit)))
+        };
+        first(registry_dirs(scan, version, reach))
+            .or_else(|| first(self.cargo_dirs(index, scan, version, reach)))
+    }
+
     fn find_cargo_dirs(
         &self,
         index: usize,
@@ -835,27 +901,7 @@ impl Resolver {
         version: &FullVersionOwned,
         reach: Reach,
     ) -> Vec<PathBuf> {
-        let v = &version.version;
-        let semver = semver::Version::new(v.major.0.into(), v.minor.0.into(), v.patch.0.into());
-        let mut sources = scan.workspace.as_ref().map(|workspace| {
-            let mut sources = CargoSources::default();
-            sources.entry_dir = Some(workspace.clone());
-            sources.cargo_home = scan.cargo_home.clone();
-            sources
-        });
-        let mut dirs = vec![];
-        if let Some(sources) = &mut sources {
-            match sources.locate_version(&version.crate_id, &semver) {
-                Ok(found) => dirs.extend(found),
-                Err(e) => debug!("no Cargo.lock to go by: {e:#}"),
-            }
-        }
-        if dirs.is_empty() {
-            // an earlier version: the crate's `api_snapshots/` at the version the lock pins keep it
-            if let Some(Ok(found)) = sources.as_mut().map(|s| s.locate_crate(&version.crate_id)) {
-                dirs.extend(found);
-            }
-        }
+        let mut dirs = locked_dirs(scan, version);
         // the unlocked scan of the whole of `cargo_home` is paid only when the lock found nothing at all: a crate
         // the lock does pin, just not at this version, already has its directory above (EVO's own scratch test
         // crates never appear in any lock, so this still scans for them, finding nothing, same as before)
@@ -864,6 +910,14 @@ impl Resolver {
             && reach == Reach::Unlocked
             && let Some(home) = &scan.cargo_home
         {
+            let semver = semver_of(version);
+            if !self.fetched.locked().contains_key(&index) {
+                info!(
+                    "looking for the API snapshot of {} {semver} in all of {}, which can take tens of seconds",
+                    version.crate_id,
+                    home.display()
+                );
+            }
             dirs.extend(self.fetched(index, home).find(&version.crate_id, &semver));
         }
         dirs.dedup();
@@ -1282,6 +1336,34 @@ mod tests {
             .with_crate_dirs([&crate_dir]);
         let found = resolver.device_bundle(Some(&version), &hash).unwrap();
         assert!(matches!(found.origin, Origin::Dir(_)), "{:?}", found.origin);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A registry crate of the name and version is opened directly: no git checkout is read for what it has.
+    #[test]
+    fn a_registry_crate_is_found_without_reading_the_checkouts() {
+        let root = scratch("registry_first");
+        let version = FullVersionOwned::new("dev_api".into(), VersionOwned::new(0, 1, 0));
+        let crate_dir = root.join("registry/src/index-0/dev_api-0.1.0");
+        let bytes = b"the device bundle".to_vec();
+        let hash = bundles::hash_of(&bytes);
+        bundles::store(&Dir::of_crate(&crate_dir).bundles_dir(), &version, &bytes).unwrap();
+        write_snapshot(&crate_dir, &bundle_of("dev_api", "First"));
+        fs::write(crate_dir.join("Cargo.toml"), "").unwrap();
+        let scan = || CargoScan {
+            workspace: None,
+            cargo_home: Some(root.clone()),
+            unlocked: true,
+        };
+        let resolver = Resolver::new().with_cargo_scan(scan());
+        assert_eq!(
+            resolver.snapshot(&version).unwrap().root.trait_name,
+            "First"
+        );
+        assert!(resolver.fetched.locked().is_empty(), "scanned");
+        let resolver = Resolver::new().with_cargo_scan(scan());
+        assert!(resolver.device_bundle(Some(&version), &hash).is_some());
+        assert!(resolver.fetched.locked().is_empty(), "scanned");
         fs::remove_dir_all(&root).unwrap();
     }
 

@@ -96,7 +96,8 @@ nav = [
                     "std_library/using.md",
                     "std_library/gpio_expander.md",
                     "std_library/uart_bridge.md",
-                    "std_library/device_info.md"
+                    "std_library/device_info.md",
+                    "std_library/ww_panel.md"
                 ]
             },
             { "Keeping it working" = [

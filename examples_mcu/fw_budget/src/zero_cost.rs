@@ -3,7 +3,7 @@
 //! `--snapshot DIR [--tree PATH]` writes `DIR/manifest.txt`, one line per digest, of the tree at `PATH` (this
 //! repository when not given), with that tree's own code:
 //!
-//! - every API crate (`tests/*_api`, `examples/*_api`, `wire_weaver_evolution/tests/fixtures/*` and
+//! - every API crate (`tests/*_api`, `examples/*_api`, `crates/model/wire_weaver_evolution/tests/fixtures/*` and
 //!   the root crates with `api_snapshots/`): the snapshot `ww api save` writes (every trait and type of the crate as
 //!   the walker reads them) and the bundle of each API root `ww api ast` prints (what codegen builds from), both kept
 //!   under `DIR/bundles/` for a `diff`;
@@ -41,7 +41,7 @@ const NOT_STAGED: [&str; 6] = [
 const API_DIRS: [(&str, &str); 3] = [
     ("tests", "_api"),
     ("examples", "_api"),
-    ("wire_weaver_evolution/tests/fixtures", ""),
+    ("crates/model/wire_weaver_evolution/tests/fixtures", ""),
 ];
 
 /// One firmware build of a board under `examples_mcu/`: its name in the manifest and the cargo arguments, beside

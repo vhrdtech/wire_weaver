@@ -76,4 +76,4 @@ return, and passes the time in milliseconds where timing matters. The wire types
 | `counters` | `StreamCnt` (`cnt` instance counters with the `cnt` feature), `TxStats`       | device  |
 
 The protocol is tested with a seeded simulation of a lossy, duplicating and reordering link, with reconnects and
-resumes: [`ww_stream/src/tests/sim.rs`]. `SIM_SEEDS=20000` runs more seeds.
+resumes: [`crates/protocol/ww_stream/src/tests/sim.rs`]. `SIM_SEEDS=20000` runs more seeds.

@@ -44,9 +44,9 @@ static_cell = { version = "2.1", optional = true }
 blinky_device = { path = "../../examples/blinky_device", features = ["defmt"], optional = true }
 thermometer_api = { path = "../../examples/thermometer_api", optional = true }
 thermometer_device = { path = "../../examples/thermometer_device", features = ["defmt"], optional = true }
-wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"], optional = true }
+wire_weaver = { path = "../../crates/protocol/wire_weaver", default-features = false, features = ["defmt"], optional = true }
 wire_weaver_usb_embassy = { path = "../../mcu/wire_weaver_usb_embassy", optional = true }
-ww_device = { path = "../../ww_device", features = ["defmt", "embassy-time"], optional = true }
+ww_device = { path = "../../crates/device/ww_device", features = ["defmt", "embassy-time"], optional = true }
 
 [features]
 default = ["defmt_rtt"]

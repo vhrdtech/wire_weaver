@@ -209,13 +209,13 @@ A generation is not a number of its own (EVO-71). Each of the four crates declar
 `Cargo.toml`, like every other crate whose bytes cross the wire. Its generation is that version's line:
 
 ```toml
-# ww_link/Cargo.toml
+# crates/protocol/ww_link/Cargo.toml
 [package.metadata.wire_weaver]
 wire = "w2.0"
 ```
 
 ```rust
-// ww_link/src/hello.rs
+// crates/protocol/ww_link/src/hello.rs
 pub const GENERATION: u8 = shrink_wrap::generation_from_manifest!();
 ```
 

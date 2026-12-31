@@ -59,7 +59,7 @@ A struct also records `sparse` (every field is an `Option` written as a slot) an
 a dynamic decoder needs to read its bytes. A field is:
 
 ```rust
---8<-- "ww_self/src/lib.rs:field"
+--8<-- "crates/model/ww_self/src/lib.rs:field"
 ```
 
 The two `#[flag]` lines are how the model itself uses the technique it describes: the presence bits of `since`

@@ -124,7 +124,7 @@ The generated [[client]] answers `set_output(..).call()` with `Result<(), CallEr
 [`CallError`][wire_weaver_client::CallError] holds one of the four outcomes:
 
 ```rust
---8<-- "wire_weaver_client/src/error.rs:call_error"
+--8<-- "crates/host/wire_weaver_client/src/error.rs:call_error"
 ```
 
 `Unimplemented` is the fourth case: the device has no code for the item at all. A device built from a scaffold

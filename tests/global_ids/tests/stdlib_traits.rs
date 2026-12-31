@@ -97,7 +97,10 @@ fn repository_crates(dir: &Path, out: &mut BTreeMap<String, PathBuf>) {
 fn every_framework_trait_has_an_id() {
     let root = repository_root();
     let (mut traits, mut crates) = (BTreeSet::new(), BTreeSet::new());
-    for dir in [root.join("ww_client_server"), root.join("ww_timebase")] {
+    for dir in [
+        root.join("crates/protocol/ww_client_server"),
+        root.join("crates/protocol/ww_timebase"),
+    ] {
         let (crate_name, crate_traits) = crate_traits(&dir);
         traits.extend(crate_traits);
         crates.insert(crate_name);

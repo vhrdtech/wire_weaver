@@ -70,7 +70,7 @@ renamed, is another type to the [[evolution checker]]: an argument of `zyablik_r
 as another quantity. `#[moved_from(old_crate::path::Name)]` on the type at its new place names the old one:
 
 ```rust
---8<-- "ww_api/tests/moved_from.rs:renamed"
+--8<-- "crates/model/ww_api/tests/moved_from.rs:renamed"
 ```
 
 The checker then takes the two for one type and compares their shapes, as it would compare two versions of one type.
@@ -88,7 +88,7 @@ The rules:
   place may never have seen the ones between:
 
 ```rust
---8<-- "ww_api/tests/moved_from.rs:moved_twice"
+--8<-- "crates/model/ww_api/tests/moved_from.rs:moved_twice"
 ```
 
 * A type that changed on the way stays compared by its shape. The attribute never makes a break compatible, it only

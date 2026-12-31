@@ -73,7 +73,7 @@ The area holds two 64-byte header slots and the ring.
 4. Every record has its own CRC-32C, checked at boot too. If something wrote over the area before the reset, the ring is
    cut before the first bad record (`recovery().truncated_bytes`), and the [[stream]] continues after it.
 
-The host tests, `ww_stream/src/tests/persistent_ram.rs`, carry the area's image over a simulated reset with
+The host tests, `crates/protocol/ww_stream/src/tests/persistent_ram.rs`, carry the area's image over a simulated reset with
 `RamArea::image()` and `load_image()`. They fault a push, a release and a reset after every byte written, and attach to
 random garbage, flipped header bits and records written over.
 

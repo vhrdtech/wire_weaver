@@ -35,7 +35,7 @@ of the driver: `StreamSink` for the transmitter and `StreamSource` for the recei
 [[server]] of them. In this example from the tests, both halves are ends of a simulated line:
 
 ```rust
---8<-- "ww_device/src/tests/uart.rs:uart_server"
+--8<-- "crates/device/ww_device/src/tests/uart.rs:uart_server"
 ```
 
 In firmware, put the `UartBuffers` in a `static`, so that they never take room on the stack. They take three times the

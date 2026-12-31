@@ -168,7 +168,7 @@ opener by linking the crate that registers it: the `ww` tool links ww_stdlib's `
 `ww_can`.
 
 ```rust
---8<-- "wire_weaver_client/src/can/tests/openers.rs:register"
+--8<-- "crates/host/wire_weaver_client/src/can/tests/openers.rs:register"
 ```
 
 An interface that changes its controller's setup when it opens, such as `ww_can`, puts it back in
@@ -330,7 +330,7 @@ address garble each other's split messages, whose CRC then fails, and both ask a
 A node with a node id sends a heartbeat to All once a period, which is usually a second. It is one classic frame of 8 bytes and holds:
 
 ```rust
---8<-- "ww_chorus_api/src/heartbeat.rs:heartbeat"
+--8<-- "crates/protocol/ww_chorus_api/src/heartbeat.rs:heartbeat"
 ```
 
 The host marks a node offline when it has heard no heartbeat from it for 3.5 periods, so after 3 missed heartbeats.
@@ -364,7 +364,7 @@ It never gives a node id on which it hears another board, nor its own.
 A node keeps its node id together with who gave it:
 
 ```rust
---8<-- "ww_chorus_api/src/node.rs:id_origin"
+--8<-- "crates/protocol/ww_chorus_api/src/node.rs:id_origin"
 ```
 
 An id that a person set is fixed: the node never leaves it by itself, because a person or a program counts on finding
@@ -445,7 +445,7 @@ nothing changes. The host takes the bus through these steps:
 4. **Keep.** Once every node answered at the new bit rates, the host sends `Keep`, and each node stores them.
 
 ```rust
---8<-- "ww_chorus_api/src/roles.rs:switch_step"
+--8<-- "crates/protocol/ww_chorus_api/src/roles.rs:switch_step"
 ```
 
 The host repeats each step every 100 ms until every node answered. It counts on the nodes that its roster has online,
@@ -544,7 +544,7 @@ The figures below come from the same program as those of Chorus, with discovery 
 `wire_weaver_client::can::discovery::BusDiscovery` runs discovery on a `CanBus`, from the host's own node id:
 
 ```rust
---8<-- "wire_weaver_client/src/can/tests/discovery.rs:start"
+--8<-- "crates/host/wire_weaver_client/src/can/tests/discovery.rs:start"
 ```
 
 It keeps the roster (`roster`) and sends `DiscoveryEvent`s when a node joins, reboots, goes offline, sends its info or

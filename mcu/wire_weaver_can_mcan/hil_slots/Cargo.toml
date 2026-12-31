@@ -59,18 +59,18 @@ heapless = "0.9"
 portable-atomic = { version = "1.15", features = ["critical-section"] }
 rtt-target = "0.6"
 static_cell = "2.1"
-wire_weaver = { path = "../../../wire_weaver", default-features = false }
+wire_weaver = { path = "../../../crates/protocol/wire_weaver", default-features = false }
 wire_weaver_can_mcan = { path = "..", features = ["hold", "slot-interrupt"] }
-ww_can_schedule = { path = "../../../ww_can_schedule", default-features = false }
-ww_chorus = { path = "../../../ww_chorus", default-features = false }
-ww_client_server = { path = "../../../ww_client_server", default-features = false }
+ww_can_schedule = { path = "../../../crates/model/ww_can_schedule", default-features = false }
+ww_chorus = { path = "../../../crates/protocol/ww_chorus", default-features = false }
+ww_client_server = { path = "../../../crates/protocol/ww_client_server", default-features = false }
 # the CRC-16 of split messages with a table of 256 entries (512 bytes) in place of bit by bit; no code names it
 ww_crc = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["table-256"] }
-ww_device = { path = "../../../ww_device", features = ["chorus", "embassy-time", "schedule"] }
-ww_framer = { path = "../../../ww_framer" }
-ww_link = { path = "../../../ww_link" }
+ww_device = { path = "../../../crates/device/ww_device", features = ["chorus", "embassy-time", "schedule"] }
+ww_framer = { path = "../../../crates/protocol/ww_framer" }
+ww_link = { path = "../../../crates/protocol/ww_link" }
 ww_si = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["angle", "mechanical", "time"] }
-ww_tap = { path = "../../../ww_tap" }
+ww_tap = { path = "../../../crates/protocol/ww_tap" }
 
 [profile.dev]
 codegen-units = 1

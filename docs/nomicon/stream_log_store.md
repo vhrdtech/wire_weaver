@@ -48,7 +48,7 @@ events, a new clock epoch, and nothing of the sixth:
 --8<-- "docs/generated/stores/power_cut.txt"
 ```
 
-This holds for a power cut at any write or erase. The tests in `ww_stream/src/tests/log_store.rs` check each one on a
+This holds for a power cut at any write or erase. The tests in `crates/protocol/ww_stream/src/tests/log_store.rs` check each one on a
 simulated SD card and on NOR flash. On an SD card it relies on a 512-byte block write either happening or not, as SD
 cards do. On NOR flash nothing is assumed about a write that was cut.
 

@@ -46,7 +46,22 @@ to its layer. Two checks read it:
 
 - `tests/layers_lint` fails a crate that depends on a layer above its own. It also fails an [[API crate]] whose
   dependencies reach the runtime.
-- spirit_level fails a crate that the map does not list.
+- spirit_level fails a crate that the map does not list, and a crate whose folder is not that of its layer.
+
+This repository holds many crates in layers 4 and 5, so the map divides layer 5 further. Each part has a folder in
+`crates/`, and a crate may depend on its own part and on those above it in this table:
+
+| Folder            | Holds                                                                            |
+|-------------------|----------------------------------------------------------------------------------|
+| `crates/model`    | Layer 4: the API model, the macros, code generation, and the evolution checker   |
+| `crates/protocol` | What both sides of a link share: requests, links, framing, streams, and buses    |
+| `crates/device`   | The device side: the server in firmware, settings, and the C runtime             |
+| `crates/host`     | The PC side: the client, the server on a PC, the hub, and clock synchronization   |
+| `crates/tools`    | Programs and helpers: the command line, Python, the viewer, and benchmarks       |
+
+For example, `ww_hub` in `crates/host` may use `ww_device` from `crates/device`, but `ww_device` can't use `ww_hub`.
+The crates outside `crates/`, such as tests and examples, are in the map's layer `runtime`. The tests of any crate
+may use them.
 
 How each layer is versioned, and why a change at the bottom travels through everything above it, is explained in
 [Crate layers](../evolution/crate_layers.md).

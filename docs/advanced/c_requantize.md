@@ -18,11 +18,11 @@ This example converts millivolts in an `int16_t` to decivolts in an `int8_t`, ro
 even:
 
 ```c
---8<-- "shrink_wrap_c/tests/book/requantize.c:factor"
+--8<-- "crates/device/shrink_wrap_c/tests/book/requantize.c:factor"
 ```
 
 ```c
---8<-- "shrink_wrap_c/tests/book/requantize.c:convert"
+--8<-- "crates/device/shrink_wrap_c/tests/book/requantize.c:convert"
 ```
 
 The program prints the converted number:

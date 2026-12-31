@@ -43,7 +43,7 @@ The layout and its rules are in the `ww_settings::store` module documentation.
 
 ## How the tests check it
 
-The tests in `ww_settings/tests/power_cut.rs` run a store several times around its pages on a simulated flash. They
+The tests in `crates/device/ww_settings/tests/power_cut.rs` run a store several times around its pages on a simulated flash. They
 cut the power at every word written and every byte erased. After each cut they power the flash on again, check the
 guarantees above, and cut again while the store recovers. They do this for three kinds of flash:
 
@@ -51,7 +51,7 @@ guarantees above, and cut again while the store recovers. They do this for three
 - like the STM32H7: words of 32 bytes with ECC;
 - like the STM32F4: words of 4 bytes, sectors of 16 KiB.
 
-The tests in `ww_settings/tests/store.rs` also cut a write between any two of its words.
+The tests in `crates/device/ww_settings/tests/store.rs` also cut a write between any two of its words.
 
 The simulated erase clears its bytes front to back, back to front, or at random, since a datasheet doesn't promise an
 order. `just test-power-cut` runs every step in a release build, except on the large STM32F4-like sectors, which it

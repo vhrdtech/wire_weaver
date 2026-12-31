@@ -4,7 +4,7 @@ level: advanced
 
 # ShrinkWrap in C
 
-`shrink_wrap_c/shrink_wrap.h` and `shrink_wrap_c/shrink_wrap.c` are the [[ShrinkWrap]] reader and writer for C99,
+`crates/device/shrink_wrap_c/shrink_wrap.h` and `crates/device/shrink_wrap_c/shrink_wrap.c` are the [[ShrinkWrap]] reader and writer for C99,
 for firmware that is not written in Rust. They write and read the same bytes as the Rust `BufReader` and `BufWriter`.
 Copy the two files into your project; they need nothing else. They call no `malloc`. From libc they take only
 `<stdint.h>`, `<stddef.h>`, `<stdbool.h>`, `<string.h>` (`memcpy`, `memset`) and the freestanding `<limits.h>`.
@@ -17,7 +17,7 @@ get generated, length-checked readers of their own, see [Generated readers](adva
 ## Writing
 
 ```c
---8<-- "shrink_wrap_c/tests/book/write_read.c:write"
+--8<-- "crates/device/shrink_wrap_c/tests/book/write_read.c:write"
 ```
 
 The bytes are:
@@ -41,7 +41,7 @@ sw_unsized_end(&wr, &u);
 ## Reading
 
 ```c
---8<-- "shrink_wrap_c/tests/book/write_read.c:read"
+--8<-- "crates/device/shrink_wrap_c/tests/book/write_read.c:read"
 ```
 
 The second line of the output above is what this prints: the flag, the three bits, the number and the string.
@@ -95,7 +95,7 @@ for MSP430 (16-bit `int` and `size_t`), Cortex-M0 and RV32 with clang. Not teste
 
 ## Tests
 
-`shrink_wrap_c/` is also a Rust crate (`shrink_wrap_c`, not published). It builds the C with the `cc` crate and
+`crates/device/shrink_wrap_c/` is also a Rust crate (`shrink_wrap_c`, not published). It builds the C with the `cc` crate and
 checks it against the Rust one in `just test`:
 
 - golden vectors for every primitive, the length layouts and `finish()`, the errors and the latch

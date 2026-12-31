@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The crates moved from the root into `crates/model`, `protocol`, `device`, `host` and `tools`; names and versions stay.
 - A link through the hub that goes while `connect()` learns the device is reconnected (CLT-40). See `wire_weaver_client`.
 - Two rare races around the end of an arming are closed (SRV-122). See `wire_weaver_client`, `ww_hub`.
 - The `sketch_rp2` example has a USB serial number and a `bootloader` call (SRV-125). See `ww_sketch`.

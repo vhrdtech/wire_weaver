@@ -64,7 +64,7 @@ case 'fixed.numbers', consumer dynamic: encode: bytes differ at byte 0: got 1256
 
 - `name`: unique, `area.what`.
 - `type`: the [[property]] of `Conformance` with the case's type, or the Rust type name of one outside the model.
-- `value`: the value in the form Python uses (`wire_weaver_py/src/convert.rs`), listed in the table below. Every
+- `value`: the value in the form Python uses (`crates/tools/wire_weaver_py/src/convert.rs`), listed in the table below. Every
   field is given.
 - `bytes`: the [[golden bytes]] in hex, spaces allowed.
 - `direction` (default `both`):
@@ -143,7 +143,7 @@ Every consumer has to give the result bit for bit.
 
 Results are worked out independently of the Rust code (exact fractions, and 60 digits of π for scales with π).
 Python runs every case through `ww.requantize` (the factor as the model gives it, its bytes). C runs them through
-`sw_requantize()` (`shrink_wrap_c/sw_requantize.h`). `tests/conformance/src/c.rs` works out each factor's constants
+`sw_requantize()` (`crates/device/shrink_wrap_c/sw_requantize.h`). `tests/conformance/src/c.rs` works out each factor's constants
 on the host from the same `Magnitude`, as a code generator would. It emits them into one C program for all cases,
 then compiles and runs it.
 

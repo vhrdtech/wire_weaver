@@ -43,7 +43,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SW-43 C99 runtime** (first step of API-26) — `shrink_wrap_c/shrink_wrap.{h,c}` reads and writes the wire format
   from C99 without `malloc`, also with a 16-bit `char` (TI C2000), and keeps the first error as in SW-41. It is checked
   against the Rust crate with golden vectors and a two-way proptest, also on truncated and corrupted input
-  (`shrink_wrap_c/tests`). Not ported: `TailSize`, the series types, the `_latch` / `finish_no_lens` code size tricks.
+  (`crates/device/shrink_wrap_c/tests`). Not ported: `TailSize`, the series types, the `_latch` / `finish_no_lens` code size tricks.
   Docs `docs/c.md`.
 - 📋 **SW-66 128-bit numbers in the C runtime** — `shrink_wrap_c` stops at 64 bits; `u128` / `i128` (two `u64` halves in
   C) are missing. Done: the conformance cases `int.u128.max` and `int.i128.min` pass in C.
@@ -146,7 +146,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Docs `docs/api/tracks.md`; tests `tests/track`, `wire_weaver_core` (`transform::track`), `wire_weaver_evolution`
   (`track_changes`).
 - 📋 **API-12 Max path depth computed by server codegen** · `v0.5` — `MAX_DEPTH` is hardcoded to 16 in
-  `wire_weaver_core/src/codegen/api_server.rs`. Done: codegen derives it from the API.
+  `crates/model/wire_weaver_core/src/codegen/api_server.rs`. Done: codegen derives it from the API.
 - 📋 **API-13 Error system without `unwrap`s in codegen** · `v0.5` — Codegen panics on bad input. Done: it reports errors
   with spans.
 - 📋 **API-57 Device-level metadata** — Typed attributes on the API root or in a stdlib trait for what a device is:
@@ -172,7 +172,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`browsers[i].state`) is observed per element: a client observing `browsers(2)` gets element 2's updates only. The
   device keeps a fixed pool of element tables per level (`observe_elements = K`, default 4) and ends observers when an
   element goes away; there is no wire change. Not yet: SRV-59 (marks from other tasks), API-64 (samples). Docs
-  `docs/advanced/observe_arrays.md`; tests `tests/observe_arrays`, `ww_stream/src/observe/tests.rs`.
+  `docs/advanced/observe_arrays.md`; tests `tests/observe_arrays`, `crates/protocol/ww_stream/src/observe/tests.rs`.
 - ✅ **API-66 Staged and timed actions** · `v0.5.x` — A write of a `#[staged]` property is checked and kept until a
   `RequestKind::Commit` at or above its path applies every staged value together, in declaration order. A request
   wrapped in `RequestKind::At` runs when the device's shared clock (`ww_timebase`) reaches its time, from a const-size
@@ -226,7 +226,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   tag's object, not its commit. Cargo names the checkout after that object where the lock was written, but after the
   commit in a Cargo home that fetches it anew (a new PC, CI). The walker matches checkouts by the locked revision only,
   so there every `#[ww_trait]` and `source_bundle!` fails with "no checkout of". The error now asks for a lock that
-  names the commit (`ww_snapshots/src/cargo.rs`, `git_checkout`; test
+  names the commit (`crates/model/ww_snapshots/src/cargo.rs`, `git_checkout`; test
   `a_locked_tag_object_without_its_checkout_asks_for_the_commit`). Open: peel the tag in Cargo's git database.
 - 📋 **API-78 API traits defined in a test, example or bench target** — The walker reads only `src/lib.rs` and its
   modules, so a `#[ww_api_root]` defined in `tests/it/main.rs` is not found, and `ww_codegen!(crate :: Trait, ..)` there
@@ -325,8 +325,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `ww_impl!` says how a level is held and brought to rest, `#[safe(..)]` on a property which value it takes then. Both
   are in the API model, and `wire_weaver::lifecycle` has the traits. The generated server has `Levels`, the accessors
   and the checks of armed levels, and nothing without a declaration. `ww api check`, `ww api diff` and the evolution rules know
-  declarations. Page: `docs/advanced/lifecycle.md`. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`,
-  `tests/lifecycle_api`, `wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
+  declarations. Page: `docs/advanced/lifecycle.md`. Pointers: `crates/model/wire_weaver_core/src/transform/lifecycle.rs`,
+  `tests/lifecycle_api`, `crates/model/wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
 - ✅ **SRV-61 Global ids for our own traits** — The API traits of vhrdtech and romixlab projects and the framework's
   test fixtures take `ww_global` ids by hand, like the standard library's: up to 63 for traits sent in hot bus frames
   (one byte as `UNib32`), 64-511 for the others. The codegen looks the id up by crate and trait name, so a
@@ -470,18 +470,18 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   stream reached by a global path needs its resolved path to find its owner.
 - ✅ **SRV-15 Stream stores and backfill** — `ww_stream::store` keeps what a reliable stream (API-30) sent until the host
   acknowledges it: in RAM (`RamRing`), or in `LogStore`, a power-cut safe log on an SD card or NOR flash that keeps the
-  session and positions across reboots. Tested with a power cut at every write (`ww_stream/src/tests/log_store.rs`).
+  session and positions across reboots. Tested with a power cut at every write (`crates/protocol/ww_stream/src/tests/log_store.rs`).
   Docs: `docs/nomicon/stream_log_store.md`.
 - ✅ **SRV-16 Persistent RAM store** — `ww_stream::store::PersistentRamRing` keeps a reliable stream's store in RAM that
   survives a soft reset, so the logs before a crash reach the host (STD-26). CRC checks at boot keep garbage after a
   power-on from being taken for data. Tested with a fault after every byte written
-  (`ww_stream/src/tests/persistent_ram.rs`). Docs: `docs/nomicon/stream_persistent_ram.md`.
+  (`crates/protocol/ww_stream/src/tests/persistent_ram.rs`). Docs: `docs/nomicon/stream_persistent_ram.md`.
 - ✅ **SRV-18 Observed properties on the device** — Servers of APIs with `+observe` properties answer `Observe` requests
   (API-38) and send sparse `PropertyUpdate`s (DER-13) from the generated `poll_properties`, within the link budget the
   host granted. Changes are marked with `mark_changed_<name>()`, and periodic properties are sampled through their
   getter. `Observe` is untrusted input, validated in full before anything changes. Levels under a resource array have a
   table per observed element (API-63); `+observe` properties in an array or `#[optional]` aren't observable yet.
-  Pointers: `docs/advanced/observe_device.md`, `tests/observe`, `ww_stream/src/observe/tests.rs`.
+  Pointers: `docs/advanced/observe_device.md`, `tests/observe`, `crates/protocol/ww_stream/src/observe/tests.rs`.
 - ✅ **SRV-20 Deferred return helpers on nested levels** — Deferred methods on nested trait levels get their
   `_send_return` helpers too, named like the handler (`plug_vbus_cycle_send_return`). Pointers:
   `docs/api/methods.md#deferred`, `tests/methods` (`deferred_on_nested_level`).
@@ -490,7 +490,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   over the item's path. On Portwright it saves 20.2 KiB of flash at `z`. `ww api scaffold --handler-model` prints it.
   Pointers: `docs/api/handlers.md`, `tests/observe` (a mixed server).
 - ✅ **SRV-23 One observe table code for every level** — The observe table code is compiled once for all levels instead
-  of once per level. On Portwright it saves 13.3 KiB of flash at `opt-level = 3`. Pointers: `ww_stream/src/observe.rs`,
+  of once per level. On Portwright it saves 13.3 KiB of flash at `opt-level = 3`. Pointers: `crates/protocol/ww_stream/src/observe.rs`,
   `docs/advanced/observe_device.md`.
 - ✅ **SRV-25 No fixed observe tick** — A device sleeps until something observed is due instead of polling every
   millisecond: `ObserveState::next_wake` gives the time, and any task or interrupt marks a change or wakes the server
@@ -499,12 +499,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-24 One observe loop for every level** — The generated `poll_properties` is one loop over the levels in
   `ww_stream::observe`, with per property only a `size` and a `write` arm; a value that can't be had at write time is
   dropped alone and counted missed, and an async getter is awaited in place (SRV-83). On Portwright it saves another 5.8
-  KiB of flash at `opt-level = 3`, on top of SRV-21 and SRV-23. Pointers: `ww_stream/src/observe.rs`,
-  `docs/advanced/observe_device.md`, `tests/observe`, `tests/observe_batched`, `ww_stream/src/observe/tests.rs`.
+  KiB of flash at `opt-level = 3`, on top of SRV-21 and SRV-23. Pointers: `crates/protocol/ww_stream/src/observe.rs`,
+  `docs/advanced/observe_device.md`, `tests/observe`, `tests/observe_batched`, `crates/protocol/ww_stream/src/observe/tests.rs`.
 - ✅ **SRV-105 A device's error says what it means** — `ErrorOwned`'s text adds the meaning of its kind after the
   site: `ArgsDesFailed at item site 3 (args): the device could not read the arguments: a value it does not accept, or
   a number type its firmware was built without`. An in-process server says the same of arguments and values it cannot read (`by_path::decode_args`,
-  `decode`). Pointers: `ErrorKindOwned::meaning` in `ww_client_server/src/lib.rs`, `wire_weaver/src/by_path.rs`.
+  `decode`). Pointers: `ErrorKindOwned::meaning` in `crates/protocol/ww_client_server/src/lib.rs`, `crates/protocol/wire_weaver/src/by_path.rs`.
 - ✅ **SRV-22 Error sites numbered the same in every server** — An error's site number is fixed per site, the same in
   every server, so with the build and the request path it still pinpoints where the error came from. The host prints it
   (`Unimplemented at item site 2 (handler)`), and shared error arms save 1.7 KiB of flash on Portwright at 3. Pointers:
@@ -512,7 +512,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-27 Streaming LZ4 encoder for byte streams** — `ww_lz4` (`no_std`, no alloc) compresses each chunk of a byte
   stream (UART RX, a log) into a standard LZ4 block that reaches back into earlier chunks: 512 B chunks of shell text
   compress 3.2-5.1x, against about 2x without history. A `Decoder` (feature `std`) reads the blocks on the host.
-  Pointers: `ww_lz4/tests`, `just test-lz4-c` (C liblz4 decodes the blocks). Device and host user: API-55.
+  Pointers: `crates/model/ww_lz4/tests`, `just test-lz4-c` (C liblz4 decodes the blocks). Device and host user: API-55.
 - ✅ **SRV-54 Observe and the Series codec only where a firmware observes** · `v0.5` — Only a firmware that observes
   links the observe and `Series` codecs, with no feature to set; a server without `+observe` properties answers every
   `Observe` with `BadPath`. On a Cortex-M0+ (TEST-30), the floor of a one-method server drops from 26,274 to 14,510 B at
@@ -574,7 +574,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   answered with `ErrorKind::Overloaded` (EVO-83), and shutdown is graceful. It has in-process and local-socket listeners
   (also from systemd socket activation); shared calls (SRV-65) run side by side, and slow calls end at their deadline
   (SRV-47). Byte-stream listeners are TR-19, and the hub serves its API on it (SRV-67). Pointers: [A service on the
-  PC](docs/advanced/pc_service.md), `tests/host_server`, `ww_local_socket/tests/activation.rs`.
+  PC](docs/advanced/pc_service.md), `tests/host_server`, `crates/host/ww_local_socket/tests/activation.rs`.
 - ✅ **SRV-69 UDP listener for wire_weaver_server** — `wire_weaver_server::udp::UdpListener` (feature `udp`) serves a
   connection per host address of one UDP socket, on SRV-68's table; the peer is `Peer::Addr`, with policy on top from
   SRV-46. Pointers: [A service on the PC](docs/advanced/service_udp_calloop.md#hosts-on-udp),
@@ -744,11 +744,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   wasefire-interpreter 0.5 allocates on every call (167 times for the example's `add`), and wasmi 2.0 grows its frame
   stack with an infallible push at each new call depth. Done looks like fallible or preallocated stacks in the
   interpreters, in a fork or upstream. Estimate: wasmi 0.5 day, wasefire-interpreter 2-3 days
-  (`ww_wasm/tests/allocations.rs`, task P2401#25nov-0205).
+  (`crates/device/ww_wasm/tests/allocations.rs`, task P2401#25nov-0205).
 - 📋 **SRV-86 Fuel for wasefire-interpreter modules** — wasefire-interpreter 0.5 has no fuel or instruction limit, so a
   module that loops never returns from `process`, and the firmware task serving its slot hangs with it. Done looks like
   a step budget in the interpreter (upstream) or a watchdog that aborts the call. Estimate: 1-2 days with a fork, more
-  for an upstream change (`ww_wasm/src/wasefire.rs`).
+  for an upstream change (`crates/device/ww_wasm/src/wasefire.rs`).
 - 📋 **SRV-9 Handle USB suspend/resume** · `v0.5` — Run until suspend, wait for resume, loop
   (`mcu/wire_weaver_usb_embassy`). Later (`v0.5.x`): detect the host going to sleep, keep the connection and inform the
   device.
@@ -875,34 +875,34 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-110 Loopback batches leave turns** — The async `Server` answers a loopback test message for at most 10 ms
   per `handle` call and keeps the rest of the batch for the next, so a device that serves two media in one task (USB
   and a network) answers the other between them. Before, 64 replies of 1 KiB held the task for 130 ms on a USB full
-  speed device. The blocking server sends a batch whole. Pointers: `ww_device/src/server.rs` (`Sink::loopback`),
-  `ww_device/src/tests.rs` (`loopback_batch_leaves_turns`). Portwright (B153A, 23 Dec 2026): the device sends 488.7
+  speed device. The blocking server sends a batch whole. Pointers: `crates/device/ww_device/src/server.rs` (`Sink::loopback`),
+  `crates/device/ww_device/src/tests.rs` (`loopback_batch_leaves_turns`). Portwright (B153A, 23 Dec 2026): the device sends 488.7
   test messages a second over USB alone, 496 before.
 - ✅ **SRV-111 A deadline that passed is ready at once** — `Server::wait_until` asked the clock's timer also for a
   deadline in the past, and embassy-time's `Timer` is pending at its first poll. Beside a server that always had a
   message ready, `select` dropped the timer each time: a reply waited for its flush until that server paused, 0.1 to
-  over 1 s on a Portwright under a loopback test. Pointers: `ww_device/src/server.rs` (`wait_until`),
-  `ww_device/src/tests.rs` (`a_busy_server_does_not_hold_up_the_flush_of_another`).
+  over 1 s on a Portwright under a loopback test. Pointers: `crates/device/ww_device/src/server.rs` (`wait_until`),
+  `crates/device/ww_device/src/tests.rs` (`a_busy_server_does_not_hold_up_the_flush_of_another`).
   Portwright (B153A, 23 Dec 2026), calls over WebSocket beside `ww usb-loopback`: 154 of 154 answered, 66 to 114 ms
   while the device sends, 348 ms at most; up to 1.8 s before.
 - ✅ **SRV-114 An ended connection leaves nothing behind** — `Server` kept a waker of every connection it ever served
   until its shutdown, and a waker keeps the memory of its task: a server that ran long grew with each client that came
   and went, and searched the whole list at each poll. A connection now holds a watch on the server's stage and takes
   its waker along when it ends. `MountCell` drops the senders of ended `presence_changes` streams when a new one
-  opens, not only at the next mount. Pointers: `wire_weaver_server/src/lifecycle.rs` (`Watch`),
-  `wire_weaver/src/slot.rs`, `tests/connection_memory` (`ended_connections_hold_nothing`).
+  opens, not only at the next mount. Pointers: `crates/host/wire_weaver_server/src/lifecycle.rs` (`Watch`),
+  `crates/protocol/wire_weaver/src/slot.rs`, `tests/connection_memory` (`ended_connections_hold_nothing`).
 - ✅ **SRV-115 A served reliable stream keeps its window** — a `serve_trait` server sent a reliable stream's items as fast
   as the service made them: a reader that paused grew without end, and since CLT-126 lost its link. The pump now counts
   what is on the way as a device does (`ww_stream::window::Window`, shared with `tx::Reliable`) and doesn't poll the
   service's stream while a window is unacknowledged. An Ack wakes it, a Query finds a lost Ack, a Resend opens the
   service's stream again with a new window. Both forms, `Pumps` and `LocalPumps`, plain and batched. Pointers:
-  `wire_weaver_server/src/reliable.rs`, `tests/serve_trait/src/flood_tests.rs`.
+  `crates/host/wire_weaver_server/src/reliable.rs`, `tests/serve_trait/src/flood_tests.rs`.
 - ✅ **SRV-116 Streams and sinks go on beside a call** — a connection ran only shared calls side by side, so the Ack,
   Query and Resend of a reliable stream and the items of a credit sink waited behind a long call, and the data stopped.
   A `serve_trait` server now takes them beside the calls: one at a time, in their order, after any earlier request that
   runs alone, each through the `Authorize` hook and `requests_max`. Opens, closes and plain sinks run alone as before.
-  Pointers: `runs_beside` in `wire_weaver_core/src/codegen/server/shared.rs`, `Turn` in
-  `wire_weaver_server/src/connection.rs`, `tests/serve_trait/src/beside_tests.rs`.
+  Pointers: `runs_beside` in `crates/model/wire_weaver_core/src/codegen/server/shared.rs`, `Turn` in
+  `crates/host/wire_weaver_server/src/connection.rs`, `tests/serve_trait/src/beside_tests.rs`.
 - ✅ **SRV-117 An accumulation window of zero sends at once** — with `LinkConfig::accumulation_time` zero, what a turn of
   the server wrote goes out in that turn. It started a timer that had run out already, and tokio's timer waits for its
   next millisecond: 1.17 ms per call instead of 0.03. The client flushes the same way. Pointers:
@@ -936,10 +936,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Firmware arms a level of another board with `ww_device::client::arming`, async and blocking, without a heap.
   `examples/bench_supply` is armed (`bench_supply_arm`).
   `just holds-budget` counts what arming costs on Cortex-M0+ and M7, and fails when a ping needs a frame over 1 KB.
-  Pointers: `ww_arming`, `ww_device/src/arming.rs`, `wire_weaver_client/src/client/arming.rs`, `ww_hub/src/arming.rs`,
-  `ww_hub/src/device/arming_tests.rs`, `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
-  `wire_weaver_client/src/client/declared.rs`, `ww_device/src/client/arming.rs`, `tests/board_peers`,
-  `wire_weaver_cli/src/cmd/arm.rs`, `wire_weaver_cli/src/cmd/lifecycle/armed.rs`, `wire_weaver_py/src/arming.rs`,
+  Pointers: `ww_arming`, `crates/device/ww_device/src/arming.rs`, `crates/host/wire_weaver_client/src/client/arming.rs`, `crates/host/ww_hub/src/arming.rs`,
+  `crates/host/ww_hub/src/device/arming_tests.rs`, `crates/model/wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
+  `crates/host/wire_weaver_client/src/client/declared.rs`, `crates/device/ww_device/src/client/arming.rs`, `tests/board_peers`,
+  `crates/tools/wire_weaver_cli/src/cmd/arm.rs`, `crates/tools/wire_weaver_cli/src/cmd/lifecycle/armed.rs`, `crates/tools/wire_weaver_py/src/arming.rs`,
   `examples_mcu/fw_budget/src/arming.rs`, `examples_mcu/qemu_icount/arming_fw`.
   Pages: `docs/advanced/arming.md`, `docs/advanced/lifecycle.md`.
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
@@ -955,7 +955,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 
     - preamble version 2, with a skippable trailer carrying the client's `ww_link` and `ww_client_server` versions;
       version 1 is still read (versions unknown), and a client asks a v1-only hub again in v1;
-    - the hub's window (`ww_hub/src/window.rs`): SemVer-compatible with its build, plus earlier majors it keeps after a
+    - the hub's window (`crates/host/ww_hub/src/window.rs`): SemVer-compatible with its build, plus earlier majors it keeps after a
       break (none yet), and status 4 with `Error::HubRefused` naming both sides and the fix;
     - `Hub::handover(socket)` (strictly newer only, `Event::Handover`, links closed with
       `DisconnectReason::HubHandover`, `Exit::Handover`);
@@ -1243,7 +1243,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   stream a `Follow`, the open's value as its first item) run on the client's runtime with the caller's `CallContext`.
   Reads, `read` methods and property writes retry transient errors; other methods are sent once. A nested level is a
   sub-client from its accessor; `run` makes one promise of several calls. See `docs/advanced/in_process.md`,
-  `wire_weaver_core/src/codegen/promise_client.rs`, `tests/serve_trait/src/promise_tests.rs`.
+  `crates/model/wire_weaver_core/src/codegen/promise_client.rs`, `tests/serve_trait/src/promise_tests.rs`.
 - ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows any device's firmware, board, ids, label and
   last reset, whatever its API version. `ww report` adds the counters, the stored `defmt` log and the crash's
   addresses named with the ELF, as one file a tester sends; it needs introspection data, because the log is a
@@ -1274,13 +1274,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   back off from 1/20 of it up to 1/4. `ClientConfig::link_setup_timeout()`, `ww --link-setup-timeout-ms`,
   `WW_LINK_SETUP_TIMEOUT_MS` and ww.toml override it, also the 2 s a local socket or the hub has to answer the
   preamble (`local_socket` tests); on a J-Link with an STM32G0, TR-13 broke RTT connects, not
-  the old 250 ms budget. See `docs/transport/keep_trying.md`, `wire_weaver_client/src/event_loop/transport.rs`.
+  the old 250 ms budget. See `docs/transport/keep_trying.md`, `crates/host/wire_weaver_client/src/event_loop/transport.rs`.
 - 🚧 **CLT-56 Client in a browser page** — `wire_weaver_client` on `wasm32-unknown-unknown` over the page's own WebSocket.
   - Built with `--no-default-features --features ws,clock_sync`. Time, sleeps and tasks come from `rt`: tokio's on a
     PC, `performance.now()`, `setTimeout` and the page's event loop in a browser.
   - A page has no blocking calls, no discovery, no hub and no lock files; `connect_blocking()` answers an error.
   - A page's timers fire about once a second in a hidden tab: sleeps end late there, never early.
-  - Pointers: [Docs](docs/transport/websocket.md#from-a-browser-page), `wire_weaver_client/src/rt/`, `ws_web.rs`.
+  - Pointers: [Docs](docs/transport/websocket.md#from-a-browser-page), `crates/host/wire_weaver_client/src/rt/`, `ws_web.rs`.
   - `just check-wasm` builds it for wasm32, also in CI. Left: a test in a real browser.
 - 🚧 **CLT-57 Local trait: one call site, local or remote** — `ww_codegen!(crate :: Api, local_trait = "Name")`
   emits the API as an async Rust trait with owned types, every result a `Result` with the errors of
@@ -1501,7 +1501,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
       still on, so the firmware must reset first (B135 does).
 
     Missing: option bytes / OTP alt settings are listed but not written.
-- 📋 **CLT-16 Verify the hash of a cached API bundle** · `v0.5.x` — In `wire_weaver_client/src/local_registry.rs`.
+- 📋 **CLT-16 Verify the hash of a cached API bundle** · `v0.5.x` — In `crates/host/wire_weaver_client/src/local_registry.rs`.
 - 📋 **CLT-17 Reliable requests over unreliable media** · `v0.5.x` — A second, non-increasing seq number guards
   against a lost reply for a request that was executed, where executing twice is not OK. It matters for UDP.
 - 🔍 **CLT-18 Backpressure** — Commands go through a bounded channel (`ClientConfig::cmd_queue_size`), so user code
@@ -1537,7 +1537,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Python `PositionedStream` open streams through it with the stream function's arguments and result, plain ones with
   `DynResource::stream_with` and Python's `Stream`. Tested end to
   end against a hand-written device: S4 host stuck, S6 host restart, resume after a reconnect
-  (`wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/advanced/lossless_host.md`,
+  (`crates/host/wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/advanced/lossless_host.md`,
   `docs/python.md`. Missing: counted and reliable streams on trait paths (events carry the absolute path), the
   reconnect itself (EX-10), lossy-medium scenarios (TEST-19).
 - ✅ **CLT-47 `ww` plugins** · `v0.5.x` — `ww NAME` runs a `ww-NAME` plugin from PATH, as `cargo` does, with the
@@ -1810,7 +1810,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `Point<O, Fixed<..>>` from its origin (INT-13), exactly: a register that reads 0 at 25 °C shows as `25.5 °C`, not
   `2500 cK`. Writes go back into the same origin (another origin is CLT-69), and counts (`DynCount`) write back into
   the target's own storage. See `docs/std_library/points_and_origins.md`, `tests/quantities`,
-  `ww_quantity/src/lib.rs`, `wire_weaver_py/tests/test_offline.py`, conformance `stdlib.si.point.*`.
+  `crates/model/ww_quantity/src/lib.rs`, `wire_weaver_py/tests/test_offline.py`, conformance `stdlib.si.point.*`.
 - ✅ **CLT-70 Typed times of batched items** · `v0.5` — Batched stream items carry their time's type, so a timed
   item's `t` is a `DeviceMicros<u64>` unwrapped per handle; untimed and observe streams and the dynamic client keep
   `Second`. See [Docs](docs/advanced/batched_streams.md), `docs/std_library/time_unwrapping.md`,
@@ -2053,7 +2053,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   tests of the bus link (TR-28), TR-6 and Chorus without hardware: arbitration by ID, frame times with stuff bits on
   tokio's paused clock, error frames, double reception (an error in the last EOF bit), RX FIFO overflow, bus-off and
   recovery, bxCAN's mailbox order, power loss, a `candump -L` log. Faults are per transmission, the ID's bits mean
-  nothing to it. See `docs/transport/simulated_can.md` and `ww_can_sim/tests/it/` (`layout.rs` runs the bus link's
+  nothing to it. See `docs/transport/simulated_can.md` and `crates/host/ww_can_sim/tests/it/` (`layout.rs` runs the bus link's
   `CanId` and `CanFraming`). `Driver` (feature `ww_device`) runs a `ww_device` server on a node. Not simulated:
   remote frames, sample points, classic nodes on an FD bus.
 - 📋 **TR-30 RS-485 and UDP multicast as bus media** — A bus prefix with source and destination where the medium has
@@ -2106,7 +2106,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   the replies `Value` and `Refused`, with seq 0 for no reply. A target names a trait by its `ww_global` id (SRV-61),
   or nothing for a group, whose address implies its trait. A `#[chorus_bus]` root lists the roles, `group!` and
   `sync!` into `ApiBundle::bus` on its own wire line, and the checker keeps them append-only (`Rule::Bus`). Docs
-  `docs/api/chorus.md`, fixture `tests/chorus_bus_api`, conformance cases `chorus.*`, bytes `ww_chorus/tests/it`.
+  `docs/api/chorus.md`, fixture `tests/chorus_bus_api`, conformance cases `chorus.*`, bytes `crates/protocol/ww_chorus/tests/it`.
 - ✅ **CBUS-3 Node runtime and server codegen** — `ww_codegen!(.., chorus = bus_api::Bus)` generates a table from
   global trait id to the base path in the node's own tree. `ww_chorus::Node`, a static, runs each Data1 request
   through the existing `process_request` with the caller in the context; `ww_device`'s `Server::with_chorus` serves
@@ -2133,13 +2133,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   (`BusNode::switch_step`). A refusal or a missing answer calls it off, and a node without the keep returns after 4 s.
   `BitRateSwitch` is the host's side without I/O, `SwitchOutcome` names a node that may be behind. The losses covered
   are in [the bit rate of a whole bus](docs/transport/can.md#the-bit-rate-of-a-whole-bus), tests
-  `ww_chorus/tests/it/bit_rate.rs`.
+  `crates/protocol/ww_chorus/tests/it/bit_rate.rs`.
 - ✅ **CBUS-17 Fixed node ids** — An id a person set (`set_node_id`, a stored or a built-in one) is fixed, one the
   allocator gave may move (`IdOrigin`), and `IdPolicy` overrides either. A node listens before it uses a fixed id, and
   when another board has it, it is silent but for `Allocator::id_conflict`; `NodeDiscovery::conflict` is for its fault
   lamp. A movable id gives way to a fixed one. The host's `Roster` tells of a `SilentBoard`, and a person gives one of
   the two another id by its unique id. [Two boards on one node id](docs/transport/can.md#two-boards-on-one-node-id),
-  tests `ww_chorus/tests/it/discovery_host.rs`.
+  tests `crates/protocol/ww_chorus/tests/it/discovery_host.rs`.
 - ✅ **CBUS-4 Host bus client and collector** — `ww_codegen!(.., client = "bus_client")` generates the client of a
   `#[chorus_bus]` root: `bus.all().joint().freeze()`, `bus.group(..).torque().write_each(..)`, `bus.sync().step()`.
   `collect()` returns a `Collected<T>` with a result per node (ok, error, refused, missing, not a member,
@@ -2259,7 +2259,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   variant added at the end is compatible, removing, reordering or inserting one breaks; an enum only sets use is
   checked by these rules. Conformance cases `enum_set.*`, tests `dynamic` (`other_modes`), `wire_weaver_evolution`
   (`enum_set_takes_variants_added_at_the_end`). [Docs](docs/basic/built_in_types.md#sets-of-enum-variants).
-- 📋 **INT-5 Documentation pass on `ww_self`** · `v0.5` — doc comments are missing (`TODO` in `ww_self/src/lib.rs`).
+- 📋 **INT-5 Documentation pass on `ww_self`** · `v0.5` — doc comments are missing (`TODO` in `crates/model/ww_self/src/lib.rs`).
 - 📋 **INT-6 `sized` / `final_structure` on `ww_self` types** · `v0.5` — Types unlikely to evolve can be marked to make
   introspection data smaller. The choice can't be undone, so it is made per type.
 - 📋 **INT-9 `TailBytes` and `TailSize` in the API model** — A user type with a `TailBytes` (SW-9) or `TailSize<N>`
@@ -2496,7 +2496,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   the bump from the previous version's snapshot, so a version can't ship without its snapshot. The API crate's own test
   saves it (`WW_API_SAVE=1 cargo test --test evolution`, `Check::save`); `ww api save` refreshes the current version's
   snapshot too, never an older one. Docs `docs/evolution/checking_every_commit.md`; tests
-  `wire_weaver_evolution/tests/check.rs`.
+  `crates/model/wire_weaver_evolution/tests/check.rs`.
 - ✅ **EVO-10 The `Unknown(u32)` catch-all in the checker** — The evolution checker, the client's run-time compat check
   and the dynamic decoder know an enum's `#[future_version]` catch-all (SW-47, `ww_self::ItemEnum::future_version`). A
   variant appended to such an enum is compatible, an inserted or reordered one is reported as moved, and without the
@@ -2507,7 +2507,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   into a snapshot (`ItemEnum::future_version` before EVO-10) is left out of the comparison, and the checker says so, so
   unchanged source doesn't count as changed and `require_current` passes. This holds for every later model field without
   a list of fields or versions, also a non-`Option` one (DER-17). Docs
-  `docs/evolution/checking_every_commit.md#the-current-versions-snapshot`; tests `wire_weaver_evolution/tests/check.rs`,
+  `docs/evolution/checking_every_commit.md#the-current-versions-snapshot`; tests `crates/model/wire_weaver_evolution/tests/check.rs`,
   with G0's old-format snapshots as a fixture.
 - ✅ **EVO-76 Priority in 3 bits plus a reserved bit** · `v0.5` — **Wire break** of `ww_client_server`'s `Request`: the
   `priority` nibble becomes `priority: U3` and `reserved: bool`, the same 4 bits after `seq`. `wire_weaver::Priority`
@@ -2531,7 +2531,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   the shape changes without a new `VERSION`. `ww_snapshots` and the checker refuse a snapshot file of another format
   before reading it and name the step that saves it again, instead of a RON error or a hash mismatch. Every stored
   snapshot is in format 0.4.0, and no device or host depends on an older one. Docs
-  [snapshots](docs/evolution/snapshots.md#model-format); tests `ww_snapshots/tests/model_format.txt`,
+  [snapshots](docs/evolution/snapshots.md#model-format); tests `crates/model/ww_snapshots/tests/model_format.txt`,
   `wire_weaver_evolution` `old_format`.
 - ✅ **EVO-86 A crate's own snapshot embedded** · `v0.5` — `own_snapshot!()` in `ww_api`'s prelude gives a types crate (an
   API crate, or plain wire types with no root) `SNAPSHOT_BUNDLE` and `SNAPSHOT_API_HASH`, read from its own saved
@@ -2613,7 +2613,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   as received. The same wire shape as `T`: the crate walker reads it as `T`, so snapshots, API hashes and the evolution
   check see `T`, and no conformance case is new. Only in a field of a struct or an enum; a `T` that is not `Unsized`
   doesn't compile. [Hashed and signed records](docs/evolution/rules.md#hashed-and-signed-records), tests
-  `ww_api/tests/verbatim.rs`, `wire_weaver_evolution/src/tests/verbatim.rs`, `tests/generics`
+  `crates/model/ww_api/tests/verbatim.rs`, `crates/model/wire_weaver_evolution/src/tests/verbatim.rs`, `tests/generics`
   (`verbatim_field_arrives_as_written`).
 - ✅ **EVO-99 Settings records stored only on a stable wire line** — `#[derive(Settings)]` reads the wire version
   from the `Cargo.toml` of the crate it compiles in and refuses at compile time a group whose crate is on the design
@@ -2653,7 +2653,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **EVO-78 Evolution of keyed arrays** · `v0.5` — The checker grades `keyed!`: adding one is compatible, removing one
   or keying another array is a break, and the key type is compared both ways. Across a wire break a companion follows
   its array when it moves or is renamed with `#[moved_from]`; `ww api diff` and the `ww api` trees show it (API-67).
-  Tests `wire_weaver_evolution/src/tests/keyed.rs`, the tree of `tests/keyed_api`.
+  Tests `crates/model/wire_weaver_evolution/src/tests/keyed.rs`, the tree of `tests/keyed_api`.
   [Docs](docs/evolution/rules_api.md#keyed-arrays).
 - ✅ **EVO-79 A local global-trait fixture for `tests/dispatch_golden`** · `v0.5` — The `info` resource of
   `dispatch_golden_api` is `global_fixture_api::GlobalDemo` with its own `ww_global` id, so the framework test uses no
@@ -2682,7 +2682,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `Error::IncompatibleGeneration`, which names the layer and who should update, and a setup message the host can't read
   gives `Error::UnknownPeerFormat` with its bytes. The hello's frame is frozen per medium (USB, UDP, RTT, WebSocket) and
   read outside the framer, and the hub serves each client by its generations (`TAG_GENERATIONS`, per-layer windows in
-  `ww_hub/src/window.rs`). The RTT scan on a device (`examples_mcu/mcu_qemu` `qemu-rtt-scan` under `qemu_icount`,
+  `crates/host/ww_hub/src/window.rs`). The RTT scan on a device (`examples_mcu/mcu_qemu` `qemu-rtt-scan` under `qemu_icount`,
   Cortex-M3, 1780 bytes of 3, 20 and 150 byte messages; instructions, not cycles) costs +4.2 instructions per received
   byte at `opt-level = "z"` (the shipping profile) and +3.7 at 3, on top of the framer's 10.2 and 8.3; about 68 (z) and
   58 (3) more per read (8 against 64 byte reads); and 21 (z) and 18 (3) per byte in a run of `0x30`.
@@ -2978,12 +2978,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **TOOL-10 `ww usb-loopback` link test** · `v0.5` — Measures round trips, lost and corrupted counts and the speed in
   both directions on any device, since the link layer answers, and prints a summary table. A full-speed board
   (Portwright, 3 hubs) gives about 155 round trips/s, 375 kB/s host → device and 317 kB/s device → host with 1 KiB
-  messages. Code `wire_weaver_client/src/event_loop/core/loopback.rs`; e2e test against `ww_device::Server` in
+  messages. Code `crates/host/wire_weaver_client/src/event_loop/core/loopback.rs`; e2e test against `ww_device::Server` in
   `device_e2e_tests.rs`.
 - ✅ **TOOL-11 Dynamic observe** — Observes a level's properties from introspection alone (CLT-28):
   `DynResource::observe()` / `observe_blocking()` in Rust, `ww observe <path> [--rate MS]` printing each update's
   values, rate and link bytes/s, and `Node.observe(cfg)` in Python. It shares the typed client's subscriptions and needs
-  the `sparse` flag in `ww_self` (DER-13). Code `wire_weaver_client::DynObserver`, `wire_weaver_cli/src/cmd/observe.rs`;
+  the `sparse` flag in `ww_self` (DER-13). Code `wire_weaver_client::DynObserver`, `crates/tools/wire_weaver_cli/src/cmd/observe.rs`;
   tests `tests/observe`.
 - ✅ **TOOL-12 `ww settings dump`** · `v0.5` — Decodes a `ww_settings::Store` flash dump on the host, with no device:
   pages, every item slot (valid, cut, garbage, erased) and the current record of every key, cross-checked against a real
@@ -3007,7 +3007,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `TraitNotFound` (the template serves neither), holders show as `held by ww, pid ..` and `held by probe-rs (pid ..)`,
   and `ww hub take rtt:..` and two `ww info` at once work through the hub. Docs
   `docs/advanced/other_connections.md#through-a-debug-probe`; tests `wire_weaver_cli` `device::tests`, `tests/rtt.rs`,
-  the RTT byte path in `wire_weaver_client/src/event_loop/device_e2e_tests.rs`.
+  the RTT byte path in `crates/host/wire_weaver_client/src/event_loop/device_e2e_tests.rs`.
 - ✅ **TOOL-22 Hints for plain fields that carry a unit** — `ww api check` and `ww api scaffold` note a plain integer
   field, argument or property whose name ends in a unit suffix (`_ms`, `_hz`, `_bytes`, `_kib_s`, ...) and name the
   `exact_units::Fixed<U, P, T>` it could become; ambiguous suffixes (`_mb`) are hinted both ways and `_per_s` is not
@@ -3254,7 +3254,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   other's slots, with write-on-change, a debounce, a durable `persist` and factory reset per group, served through
   `value_on_changed` properties. Its own `Store` is power-cut safe at every word written and byte erased in any erase
   order, which `sequential-storage` 8 isn't. Docs `docs/advanced/settings_store.md` and the four chapters after it,
-  `docs/evolution/rules_settings.md`; tests `ww_settings/tests` (`just test-power-cut`). Hardware check open: real power
+  `docs/evolution/rules_settings.md`; tests `crates/device/ww_settings/tests` (`just test-power-cut`). Hardware check open: real power
   cuts on a G0B1 (TEST-21), the dump decoder (TOOL-12), a demo (EX).
 - 💡 **STD-33 `ww_settings` single-sector mode** — A store in one sector with a RAM copy, for a part with exactly one
   sector to spare. A power cut during its erase loses every group; the window is the whole erase, 1 to 4 s on a 128 KiB
@@ -3279,7 +3279,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `exact_units_definitions_match_the_compiled_consts` knows the newer kinds (STD-92's `VoltAmpere`/`Var`,
   `EnergyDensity`, `DampingRatio`, `QualityFactor`, `Entropy`). The `nucleo_g0b1re_api` (now `0.4.0`) fixture signatures
   and the pinned `Clock` signature follow `exact_units::Prefix` changed without a version bump, as in the STD-59 drift.
-  Found with STD-99's dependency move. Code `wire_weaver_core/src/transform/markers.rs`, `ww_self::units::unit_in`.
+  Found with STD-99's dependency move. Code `crates/model/wire_weaver_core/src/transform/markers.rs`, `ww_self::units::unit_in`.
 - 🚧 **STD-56 `Fixed` for plain fields with a unit in their name** — `shared_us: u64`, `rate_ppb: i32`,
   `ring_capacity_bytes: u64`, `queue_len: u32` and about 80 more across `ww_stdlib`, `ww_link`, `ww_stream`,
   `ww_client_server` and the host crates. Each move keeps the bytes and is a Rust-API break per crate. A bound, a
@@ -3546,20 +3546,20 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `examples_mcu/usb_stm32h725ig/modules/*.wasm` are built and compared byte for byte only on
   `x86_64-unknown-linux-gnu` (CI's host); `just wasm-modules` refuses elsewhere. `just check-wasm-modules` there
   instead runs `ww-wasm-compare`, which checks only the imports, exports, data segments and `ww_model` section that
-  don't depend on it. `ww_wasm/src/bin/ww-wasm-compare.rs`; see
+  don't depend on it. `crates/device/ww_wasm/src/bin/ww-wasm-compare.rs`; see
   `docs/advanced/wasm_slot.md#building-the-module-images-on-different-hosts`.
 - ✅ **TEST-46 `ww_chorus` checks its API on every commit** — `ww_chorus` had no `tests/evolution.rs` calling
   `wire_weaver_evolution::Check`, so a wire break in it was caught only by running `ww api check` by hand.
-  `ww_chorus/tests/it/evolution.rs`; see `docs/evolution/checking_every_commit.md`.
+  `crates/protocol/ww_chorus/tests/it/evolution.rs`; see `docs/evolution/checking_every_commit.md`.
 - ✅ **TEST-47 Generated std client's own items get a doc** — `new`, `config` and a level accessor had no doc
   comment, and `disconnect`'s was garbled, so `#![deny(missing_docs)]` failed in a consuming crate.
-  `wire_weaver_core/src/codegen/api_client.rs`; `tests/client_docs`.
+  `crates/model/wire_weaver_core/src/codegen/api_client.rs`; `tests/client_docs`.
 - ✅ **TEST-44 Evolution checker tests resolve without scanning `CARGO_HOME`** — `find_cargo_dirs` ran the unlocked
   scan of the whole of `CARGO_HOME` even after the workspace lock already found the crate at another version, and
   the evolution checker's own tests ran it for scratch crates no lock will ever pin. The scan now runs only when the
   lock found nothing at all, and these tests resolve through a lock-only resolver. `stdlib_evolution::ww_si` went
   from 3.9 s to 0.05 s alone; it and seven `wire_weaver_evolution`/`wire_weaver_client` tests pass
-  `--stress-count 13` in under a second total. `ww_snapshots/src/resolver.rs::find_cargo_dirs`,
+  `--stress-count 13` in under a second total. `crates/model/ww_snapshots/src/resolver.rs::find_cargo_dirs`,
   `ww_snapshots::resolver::tests::a_crate_pinned_at_another_version_skips_the_unlocked_scan`.
 - ✅ **TEST-37 The borrowed writer and shape cases in the conformance matrix** · `v0.5` — The matrix reads and writes
   every case with the borrowed type too, so bugs of the borrowed derive such as SW-81 (EVO-81) fail it. 90 generated

@@ -210,32 +210,42 @@ reasons:
 
 ## Workspace layout
 
+The crates live in `crates/`, grouped by role: `model` (the API description, codegen, snapshots, the evolution
+checker), `protocol` (what both sides of a link share, the runtime crate `wire_weaver` included), `device` (firmware
+side, with the C runtime), `host` (client, server and hub on a PC, simulated buses) and `tools` (command lines, Python, the viewer,
+benchmarks). A crate depends only on its own group and those named before it. One folder is one crate,
+`crates/GROUP/CRATE`: put a new one into the group of its role (it is a workspace member by that) and list it in
+`layers.toml` with the group as its `layer`; spirit_level and `tests/layers_lint` check both. The layer `runtime` there is
+everything outside `crates/` (tests, examples, `mcu/`); any crate may use those as dev dependencies.
+
 The codegen pipeline (read `wire_weaver_derive`, then `wire_weaver_core`):
 
-- **`shrink_wrap_c/`**: the C runtime of the wire format (`docs/c.md`), checked against the Rust crate. The wire
-  format itself (`shrink_wrap`, `shrink_wrap_derive`) is its own repository, taken by git.
-- **`wire_weaver_derive/`**: `ww_trait`/`ww_api_root` (walk the trait and emit a Rust trait for rustdoc with
-  `ww_api::api_doc` markers plus the `*_FULL_GID`/`*_COMPACT_GID`/`*_WIRE_VERSION` consts), `ww_codegen!`/`ww_impl!`
-  (re-parse the marked trait's source and emit server/client code), `full_version!`/`compact_version!`.
-- **`ww_api/`**: what an API crate depends on, free of the runtime: the prelude (derive macros, `shrink_wrap`,
-  `ww_error`, `ww_version`) and `api_doc`. `tests/layers_lint` fails an API crate whose normal dependencies reach
-  `wire_weaver` (`layers.toml` `[api] crates`).
-- **`wire_weaver_core/`**: `transform/` turns the source into an AST (`api.rs`, `ty.rs`, `crate_walker.rs` walks
-  and re-parses dependency crates, `unit_hint.rs`), `codegen/` emits server (`codegen/server`, with the scaffold),
-  client (`codegen/client`) and type code (`ty_def.rs`). `pattern_model` parses the `"pattern=keyword"`
-  strings of every `*_model` argument. `gen_client`/`gen_server` serve `build.rs` use.
-- **`wire_weaver/`**: the runtime crate of servers and clients: re-exports `ww_api` (its prelude includes
-  `ww_api::prelude`), `WireWeaverAsyncApiBackend`/`WireWeaverApiBackend`
-  (sans-IO server traits), the handler `Context` (seq, medium, `EventOut`/`BlockingEventOut`), `RpcResult`/
-  `GetResult`/`SetResult`. Generated server code is IO-free; transport is separate.
-- **`wire_weaver_client/`**: the `std` client runtime (event loop, `Commander`, the dynamic client); host
+- **`crates/device/shrink_wrap_c/`**: the C runtime of the wire format (`docs/c.md`), checked against the Rust crate.
+  The wire format itself (`shrink_wrap`, `shrink_wrap_derive`) is its own repository, taken by git.
+- **`crates/model/wire_weaver_derive/`**: `ww_trait`/`ww_api_root` (walk the trait and emit a Rust trait for rustdoc
+  with `ww_api::api_doc` markers plus the `*_FULL_GID`/`*_COMPACT_GID`/`*_WIRE_VERSION` consts),
+  `ww_codegen!`/`ww_impl!` (re-parse the marked trait's source and emit server/client code),
+  `full_version!`/`compact_version!`.
+- **`crates/model/ww_api/`**: what an API crate depends on, free of the runtime: the prelude (derive macros,
+  `shrink_wrap`, `ww_error`, `ww_version`) and `api_doc`. `tests/layers_lint` fails an API crate whose normal
+  dependencies reach `wire_weaver` (`layers.toml` `[api] crates`).
+- **`crates/model/wire_weaver_core/`**: `transform/` turns the source into an AST (`api.rs`, `ty.rs`, `crate_walker.rs`
+  walks and re-parses dependency crates, `unit_hint.rs`), `codegen/` emits server (`codegen/server`, with the scaffold),
+  client (`codegen/client`) and type code (`ty_def.rs`). `pattern_model` parses the `"pattern=keyword"` strings of every
+  `*_model` argument. `gen_client`/`gen_server` serve `build.rs` use.
+- **`crates/protocol/wire_weaver/`**: the runtime crate of servers and clients: re-exports `ww_api` (its prelude
+  includes `ww_api::prelude`), `WireWeaverAsyncApiBackend`/`WireWeaverApiBackend` (sans-IO server traits), the handler
+  `Context` (seq, medium, `EventOut`/`BlockingEventOut`), `RpcResult`/ `GetResult`/`SetResult`. Generated server code is
+  IO-free; transport is separate.
+- **`crates/host/wire_weaver_client/`**: the `std` client runtime (event loop, `Commander`, the dynamic client); host
   transports (USB, RTT, WebSocket, UDP, local socket, in-process, hub) are `Transport` impls behind features
-  (`event_loop/transport.rs`). Firmware has a client of its own, `client = "embedded"` on `ww_device::client` (CLT-14), blocking and async;
-  `client = "requests"` generates only the request description every client is built on, for firmware (CLT-117).
-- **`ww_quantity/`**: `ww_si` quantities known only from introspection data (`DynUnit`, `DynQuantity`, text input),
-  for the dynamic client, `ww`, Python and `ww_json`; free of the client runtime (`tests/layers_lint`).
-- **`ww_client_core/`**: the client's side of a link and its requests, sans-IO and `no_std`: `wire_weaver_client`'s event
-  loop runs on it, and firmware's client, `ww_device::client` (CLT-14, CLT-118).
+  (`event_loop/transport.rs`). Firmware has a client of its own, `client = "embedded"` on `ww_device::client` (CLT-14),
+  blocking and async; `client = "requests"` generates only the request description every client is built on, for
+  firmware (CLT-117).
+- **`crates/model/ww_quantity/`**: `ww_si` quantities known only from introspection data (`DynUnit`, `DynQuantity`, text
+  input), for the dynamic client, `ww`, Python and `ww_json`; free of the client runtime (`tests/layers_lint`).
+- **`crates/protocol/ww_client_core/`**: the client's side of a link and its requests, sans-IO and `no_std`:
+  `wire_weaver_client`'s event loop runs on it, and firmware's client, `ww_device::client` (CLT-14, CLT-118).
 - **Transport and device**: `ww_link` (link layer), `ww_framer` (packs small messages into packets and splits big
   ones), `ww_device` (sans-IO `DeviceLink`, async `Server` with `wait()`/`handle()`, `blocking::Server`; RTT,
   WebSocket, UDP and `embassy-net` behind features), `mcu/wire_weaver_usb_embassy` (embassy-usb class).
@@ -257,15 +267,16 @@ The codegen pipeline (read `wire_weaver_derive`, then `wire_weaver_core`):
 - **The standard library** (vhrdtech/ww_stdlib, layer 6, its own repository): reusable API traits and types for
   unrelated projects (GPIO, I2C, SPI, UART, CAN, DFU, logs, ...); units, numbers, versions, dates and common errors
   are ww_base's. A framework crate or test never depends on it: tests use stand-ins (`tests/skipped_dep_api`).
-- **`ww_self/`**: the API model AST (introspection, snapshots), with ww_base's `ww_global` (the global type ID
-  registry); versioned like API crates (`docs/evolution/crate_layers.md`).
-- **`ww_snapshots/`**: finds API snapshots by crate name and version (`docs/evolution/snapshots.md`): sets embedded at
-  build time (`ww`, the Python wheel), `~/.wire_weaver/snapshots/`, Cargo's sources on disk, then crates.io or the
-  crate's repository (`ureq` with `rustls`; its provider `ring` is C and assembly, see "Native code"). Every crate
-  keeps its own `api_snapshots/`; codegen leaves types known from a dependency's out of a device's introspection data
-  and the client puts them back. After changing a type in `ww_tap`, `ww_link`, `ww_timebase`, `ww_trace_context`, `ww_arming` or
-  `ww_client_server`, run `just save-snapshots` (a test fails otherwise). It refreshes the crate's current version,
-  right only for a version never published (`cargo info --registry crates-io <crate>`): bump a published one first.
+- **`crates/model/ww_self/`**: the API model AST (introspection, snapshots), with ww_base's `ww_global` (the global type
+  ID registry); versioned like API crates (`docs/evolution/crate_layers.md`).
+- **`crates/model/ww_snapshots/`**: finds API snapshots by crate name and version (`docs/evolution/snapshots.md`): sets
+  embedded at build time (`ww`, the Python wheel), `~/.wire_weaver/snapshots/`, Cargo's sources on disk, then crates.io
+  or the crate's repository (`ureq` with `rustls`; its provider `ring` is C and assembly, see "Native code"). Every
+  crate keeps its own `api_snapshots/`; codegen leaves types known from a dependency's out of a device's introspection
+  data and the client puts them back. After changing a type in `ww_tap`, `ww_link`, `ww_timebase`, `ww_trace_context`,
+  `ww_arming` or `ww_client_server`, run `just save-snapshots` (a test fails otherwise). It refreshes the crate's
+  current version, right only for a version never published (`cargo info --registry crates-io <crate>`): bump a
+  published one first.
 - **`examples/`**: paired `<name>_api` (trait and types, `no_std`) and `<name>` (server and client) crates, the
   project shape users copy (`docs/api/folder_structure.md`); `examples_mcu/` has firmware per board.
 - **`tests/`**: one integration-test crate per feature, each with a `<name>_api` companion: the best place for minimal
@@ -384,8 +395,9 @@ is 9 bits in 2 bytes): for byte counts, run a real `to_ww_bytes()`.
   the version is the API's identity (`docs/api/folder_structure.md`): never skip it.
 - After `perch release`, before the release lands: `just save-snapshots` for the new versions, `just book-outputs`
   (outputs print versions and sizes; a version number above 7 is one nibble longer on the wire), and every
-  `Cargo.lock` outside the root workspace (`examples/*`, `examples_mcu/*`, `mcu/`, `fuzz/`, `ww_wasm/`,
-  `wire_weaver_tool/`) updated until `cargo metadata --locked` passes in its directory, then `just wasm-modules`
+  `Cargo.lock` outside the root workspace (`examples/*`, `examples_mcu/*`, `mcu/`, `fuzz/`, `crates/device/ww_wasm/`,
+  `crates/tools/wire_weaver_tool/`) updated until `cargo metadata --locked` passes in its directory, then
+  `just wasm-modules`
   (the committed module images change with the lockfile; `just check` compares them). Then the full `just test`.
 - Dependencies and metadata live in the root workspace: crates inherit `authors`, `edition`, `license`, `repository`;
   every in-repo crate and every external crate used by more than one member is in `[workspace.dependencies]` and used as `dep.workspace = true`. A workspace entry with

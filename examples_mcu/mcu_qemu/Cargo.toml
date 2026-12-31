@@ -95,15 +95,15 @@ static_cell = "2.1"
 embassy-futures = { version = "0.1", default-features = false }
 critical-section = { version = "1.2", optional = true }
 
-wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"] }
-ww_client_server = { path = "../../ww_client_server", default-features = false }
+wire_weaver = { path = "../../crates/protocol/wire_weaver", default-features = false, features = ["defmt"] }
+ww_client_server = { path = "../../crates/protocol/ww_client_server", default-features = false }
 # the request table of qemu-flash-table-shared (CLT-118)
-ww_client_core = { path = "../../ww_client_core" }
-ww_stream = { path = "../../ww_stream", default-features = false }
-ww_framer = { path = "../../ww_framer" }
-ww_link = { path = "../../ww_link" }
+ww_client_core = { path = "../../crates/protocol/ww_client_core" }
+ww_stream = { path = "../../crates/protocol/ww_stream", default-features = false }
+ww_framer = { path = "../../crates/protocol/ww_framer" }
+ww_link = { path = "../../crates/protocol/ww_link" }
 # NoTap, which names the framer of the CAN receiver (qemu-chorus)
-ww_tap = { path = "../../ww_tap", default-features = false }
+ww_tap = { path = "../../crates/protocol/ww_tap", default-features = false }
 # for its table-* features (the CRC-32 of ww_link's UDP framing), e.g. `--features ww_crc/table-256`
 ww_crc = { git = "https://github.com/vhrdtech/ww_base" }
 ww_si = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["electrical", "angle", "dimensionless", "information", "counting", "time", "i32", "u32"] }
@@ -111,37 +111,37 @@ counted_stream_api = { path = "../../tests/counted_stream_api", default-features
 bounded_api = { path = "../../tests/bounded_api", default-features = false }
 foc_observe_api = { path = "../../examples/foc_observe_api", default-features = false }
 global_paths_api = { path = "../../tests/global_paths_api", default-features = false, optional = true }
-ww_arming = { path = "../../ww_arming", default-features = false, optional = true }
+ww_arming = { path = "../../crates/protocol/ww_arming", default-features = false, optional = true }
 flash_budget_api = { path = "../../tests/flash_budget_api", default-features = false }
 # `qemu-global-paths`'s GlobalCompact match case needs a trait with a real ww_global id; ww_timebase is framework (R5)
-ww_timebase = { path = "../../ww_timebase", default-features = false, optional = true }
+ww_timebase = { path = "../../crates/protocol/ww_timebase", default-features = false, optional = true }
 # named by the code qemu-global-paths generates: ww_timebase::Clock's types use it
 ww_date_time = { git = "https://github.com/vhrdtech/ww_base", default-features = false, optional = true }
 # KeyEvent of the qemu-flash-keyed server's `keys` stream (SRV-62)
 ww_keyed = { git = "https://github.com/vhrdtech/ww_base", default-features = false }
 # qemu-mount-module (SRV-81): a mount slot served by a module in the firmware's process
-ww_device = { path = "../../ww_device", features = ["client"] }
+ww_device = { path = "../../crates/device/ww_device", features = ["client"] }
 # the bootloader and its main board of qemu-client and qemu-flash-client (CLT-14)
 boot_api = { path = "../../examples/boot_api", default-features = false }
 # the board that qemu-flash-async-client follows (CLT-127)
 client_routes_api = { path = "../../tests/client_routes_api", default-features = false, optional = true }
 boot_loader = { path = "../../examples/boot_loader" }
-ww_registry = { path = "../../ww_registry", default-features = false, optional = true }
+ww_registry = { path = "../../crates/device/ww_registry", default-features = false, optional = true }
 mount_backend_api = { path = "../../tests/mount_backend_api", default-features = false }
 # the server of qemu-staged and qemu-flash-staged-link (API-66)
 staged_api = { path = "../../tests/staged_api", default-features = false }
 # the board of qemu-chorus and qemu-flash-chorus-link (CBUS-3)
 chorus_bus_api = { path = "../../tests/chorus_bus_api", default-features = false }
 chorus_node_api = { path = "../../tests/chorus_node_api", default-features = false }
-ww_chorus = { path = "../../ww_chorus", default-features = false }
+ww_chorus = { path = "../../crates/protocol/ww_chorus", default-features = false }
 # qemu-mount-module's parent table of its own traits (SRV-82), as its generated has_global_trait has it
 ww_global = { git = "https://github.com/vhrdtech/ww_base", default-features = false }
 
 # build.rs encodes the answer of qemu-flash-answer-encoded (SRV-121): the API crate with the same features as above
 [build-dependencies]
 flash_budget_api = { path = "../../tests/flash_budget_api", default-features = false }
-wire_weaver = { path = "../../wire_weaver", default-features = false }
-wire_weaver_core = { path = "../../wire_weaver_core" }
+wire_weaver = { path = "../../crates/protocol/wire_weaver", default-features = false }
+wire_weaver_core = { path = "../../crates/model/wire_weaver_core" }
 ww_si = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["counting", "electrical", "time"] }
 
 # Cortex-M0 has no compare-and-swap: ww_stream's atomics go through critical sections there (the units budget is also

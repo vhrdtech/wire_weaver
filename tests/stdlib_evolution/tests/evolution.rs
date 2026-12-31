@@ -39,7 +39,7 @@ fn check_at(path: &Path) {
 
 #[test]
 fn ww_link() {
-    check_at(Path::new("ww_link"));
+    check_at(Path::new("crates/protocol/ww_link"));
 }
 
 /// A crate of ww_base, checked in the checkout `Cargo.lock` pins.
@@ -81,12 +81,12 @@ fn ww_keyed() {
 
 #[test]
 fn ww_tap() {
-    check_at(Path::new("ww_tap"));
+    check_at(Path::new("crates/protocol/ww_tap"));
 }
 
 #[test]
 fn ww_trace_context() {
-    check_at(Path::new("ww_trace_context"));
+    check_at(Path::new("crates/protocol/ww_trace_context"));
 }
 
 /// The repository root.
@@ -99,14 +99,14 @@ fn root() -> PathBuf {
 fn crate_dirs() -> Vec<PathBuf> {
     let root = root();
     let mut crate_dirs = vec![
-        root.join("ww_tap"),
-        root.join("ww_link"),
-        root.join("ww_timebase"),
-        root.join("ww_client_server"),
-        root.join("ww_arming"),
-        root.join("ww_chorus"),
-        root.join("ww_chorus_api"),
-        root.join("ww_trace_context"),
+        root.join("crates/protocol/ww_tap"),
+        root.join("crates/protocol/ww_link"),
+        root.join("crates/protocol/ww_timebase"),
+        root.join("crates/protocol/ww_client_server"),
+        root.join("crates/protocol/ww_arming"),
+        root.join("crates/protocol/ww_chorus"),
+        root.join("crates/protocol/ww_chorus_api"),
+        root.join("crates/protocol/ww_trace_context"),
     ];
     crate_dirs.extend(BASE_CRATES.map(base_dir));
     crate_dirs
@@ -159,22 +159,22 @@ fn saved_snapshots_evolve_correctly() {
 
 #[test]
 fn ww_arming() {
-    check_at(Path::new("ww_arming"));
+    check_at(Path::new("crates/protocol/ww_arming"));
 }
 
 #[test]
 fn ww_chorus() {
-    check_at(Path::new("ww_chorus"));
+    check_at(Path::new("crates/protocol/ww_chorus"));
 }
 
 #[test]
 fn ww_chorus_api() {
-    check_at(Path::new("ww_chorus_api"));
+    check_at(Path::new("crates/protocol/ww_chorus_api"));
 }
 
 #[test]
 fn ww_client_server() {
-    check_at(Path::new("ww_client_server"));
+    check_at(Path::new("crates/protocol/ww_client_server"));
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn ww_si() {
 
 #[test]
 fn ww_timebase() {
-    check_at(Path::new("ww_timebase"));
+    check_at(Path::new("crates/protocol/ww_timebase"));
 }
 
 #[test]

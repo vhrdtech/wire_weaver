@@ -70,14 +70,55 @@ This page lists the crates of the root workspace. The first table links each pub
 <!-- spirit-level:crates -->
 | Crate | Layer | Description |
 |---|---|---|
-| [`wire_weaver_core`](wire_weaver_core) | api_description | Core types, AST and codegen of wire_weaver - API code generator for microcontrollers |
-| [`wire_weaver_derive`](wire_weaver_derive) | api_description | Derive macros of wire_weaver - API code generator for microcontrollers |
-| [`wire_weaver_evolution`](wire_weaver_evolution) | api_description | WireWeaver evolution checker: compares an API crate with its saved snapshots and tells which version position to bump. |
-| [`ww_api`](ww_api) | api_description | What a WireWeaver API crate needs to describe an API: the macros, the markers and the wire format's prelude, without the runtime |
-| [`ww_can_schedule`](ww_can_schedule) | api_description | The table of a time-triggered CAN schedule and the time a CAN frame takes, for firmware consts and hosts |
-| [`ww_lz4`](ww_lz4) | api_description | Streaming LZ4 block encoder for no_std and no alloc: one standard LZ4 block per chunk, history kept across chunks |
-| [`ww_self`](ww_self) | api_description | WireWeaver AST describing API and data types, can also be serialized using ShrinkWrap for introspection |
-| [`ww_snapshots`](ww_snapshots) | api_description | API snapshots of WireWeaver crates found by crate name and version: embedded sets, the per-user cache, Cargo's sources on disk and a fetch, each file verified against what the device sent |
+| [`wire_weaver_core`](crates/model/wire_weaver_core) | model | Core types, AST and codegen of wire_weaver - API code generator for microcontrollers |
+| [`wire_weaver_derive`](crates/model/wire_weaver_derive) | model | Derive macros of wire_weaver - API code generator for microcontrollers |
+| [`wire_weaver_evolution`](crates/model/wire_weaver_evolution) | model | WireWeaver evolution checker: compares an API crate with its saved snapshots and tells which version position to bump. |
+| [`ww_api`](crates/model/ww_api) | model | What a WireWeaver API crate needs to describe an API: the macros, the markers and the wire format's prelude, without the runtime |
+| [`ww_can_schedule`](crates/model/ww_can_schedule) | model | The table of a time-triggered CAN schedule and the time a CAN frame takes, for firmware consts and hosts |
+| [`ww_json`](crates/model/ww_json) | model | JSON and TOML for any WireWeaver API: values to and from serde_json and toml_edit, and a JSON Schema of every argument, result, property and stream item, guided by the API model |
+| [`ww_lz4`](crates/model/ww_lz4) | model | Streaming LZ4 block encoder for no_std and no alloc: one standard LZ4 block per chunk, history kept across chunks |
+| [`ww_quantity`](crates/model/ww_quantity) | model | ww_si quantities known only from introspection data: units, values, text input and conversion for dynamic WireWeaver clients |
+| [`ww_self`](crates/model/ww_self) | model | WireWeaver AST describing API and data types, can also be serialized using ShrinkWrap for introspection |
+| [`ww_snapshots`](crates/model/ww_snapshots) | model | API snapshots of WireWeaver crates found by crate name and version: embedded sets, the per-user cache, Cargo's sources on disk and a fetch, each file verified against what the device sent |
+| [`wire_weaver`](crates/protocol/wire_weaver) | protocol | WireWeaver is a wire format and API code generator for resource constrained systems. |
+| [`ww_arming`](crates/protocol/ww_arming) | protocol | The trait Arming: a program arms a level of a device, whose outputs go safe when its pings stop |
+| [`ww_chorus`](crates/protocol/ww_chorus) | protocol | Chorus, the bus API on Data1: requests to all nodes, a group or one node, and their replies |
+| [`ww_chorus_api`](crates/protocol/ww_chorus_api) | protocol | Chorus's own bus roles: node discovery, node info and plug-and-play node ids |
+| [`ww_chorus_decode`](crates/protocol/ww_chorus_decode) | protocol | Decodes a capture of a CAN bus with Chorus: each message with its nodes, role, item and values by name |
+| [`ww_client_core`](crates/protocol/ww_client_core) | protocol | The host side of a WireWeaver link without IO, clock or allocation: link setup, pings, timeouts and requests. |
+| [`ww_client_server`](crates/protocol/ww_client_server) | protocol | Client-server API model data types for both no_std and std. |
+| [`ww_clock_fit`](crates/protocol/ww_clock_fit) | protocol | Fits one clock against another from timestamp pairs, in integers without alloc: the estimator of WireWeaver's clock sync |
+| [`ww_framer`](crates/protocol/ww_framer) | protocol | Packs many small WireWeaver messages into one packet or splits a big one across several |
+| [`ww_link`](crates/protocol/ww_link) | protocol | WireWeaver is a wire format and API code generator for resource constrained systems. |
+| [`ww_stream`](crates/protocol/ww_stream) | protocol | Counted and reliable WireWeaver streams: positions, loss accounting, acknowledgements, stores, backfill |
+| [`ww_tap`](crates/protocol/ww_tap) | protocol | Link tap: the hook a transport reports frames, messages and link events of a WireWeaver link to |
+| [`ww_timebase`](crates/protocol/ww_timebase) | protocol | Device clock and time synchronisation data types and API |
+| [`ww_trace_context`](crates/protocol/ww_trace_context) | protocol | W3C trace context types as WireWeaver requests carry them |
+| [`shrink_wrap_c`](crates/device/shrink_wrap_c) | device | Builds the shrink_wrap C99 runtime and checks it against the Rust crate (SW-43). |
+| [`ww_byte_stream`](crates/device/ww_byte_stream) | device | WireWeaver over byte streams: the connection preamble and message framing |
+| [`ww_device`](crates/device/ww_device) | device | WireWeaver device side: sans-IO link state machine and event loop building blocks, no_std and no alloc (feature model: a host's run-time mount module, with alloc) |
+| [`ww_registry`](crates/device/ww_registry) | device | A device API built at start with a few calls, no macro and no heap: properties on static cells, methods as functions, units from the types |
+| [`ww_registry_c`](crates/device/ww_registry_c) | device | The C interface of ww_registry: a device API built at start from C variables and functions |
+| [`ww_settings`](crates/device/ww_settings) | device | Power-cut safe settings store for devices: a struct of fields with defaults, kept as an evolvable shrink_wrap record in NOR flash |
+| [`ww_settings_derive`](crates/device/ww_settings_derive) | device | #[derive(Settings)] for ww_settings groups |
+| [`ww_sketch`](crates/device/ww_sketch) | device | Prototypes in a few lines: cells, methods and plots of a sketch, served beside its blocking loop |
+| [`wire_weaver_client`](crates/host/wire_weaver_client) | host | WireWeaver is a wire format and API code generator for resource constrained systems. |
+| [`wire_weaver_server`](crates/host/wire_weaver_server) | host | WireWeaver host server: many connections to one API, on any async runtime |
+| [`ww_calloop`](crates/host/ww_calloop) | host | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |
+| [`ww_can_sim`](crates/host/ww_can_sim) | host | Simulated CAN and CAN FD bus for tests: arbitration, bit times on tokio's paused clock, and bus faults |
+| [`ww_clock_sync`](crates/host/ww_clock_sync) | host | Host clock sync for WireWeaver devices: fits each device's clock against the host's and steers it onto UTC (ww_timebase::Clock) |
+| [`ww_dns_sd`](crates/host/ww_dns_sd) | host | Announces WireWeaver WebSocket servers on the LAN over DNS-SD as _wireweaver._tcp |
+| [`ww_hub`](crates/host/ww_hub) | host | The ww hub: one process per user that holds WireWeaver devices and serves every program (SRV-13) |
+| [`ww_hub_api`](crates/host/ww_hub_api) | host | API of the ww hub: the per-user process that holds devices and serves every program (SRV-13) |
+| [`ww_local_socket`](crates/host/ww_local_socket) | host | WireWeaver over local sockets: user-only Unix sockets and named pipes, the holders handover |
+| [`stm32_dfu_host`](crates/tools/stm32_dfu_host) | tools | Host for the STM32 system bootloader's USB DFU (DfuSe) in Rust on nusb: list, read the memory layout, erase, write with read-back verify, jump to flash |
+| [`wire_weaver_benchmarks`](crates/tools/wire_weaver_benchmarks) | tools | Benchmarks of wire_weaver: what the authorization hook costs a call in the same process |
+| [`wire_weaver_cli`](crates/tools/wire_weaver_cli) | tools | The generic commands of the WireWeaver command line tool, and the registry a binary assembles them with |
+| [`wire_weaver_client_benchmarks`](crates/tools/wire_weaver_client_benchmarks) | tools | Benchmarks of wire_weaver_client: where a connect's time goes, step by step |
+| [`wire_weaver_py`](crates/tools/wire_weaver_py) | tools | Python module talking to any WireWeaver device, with its API built at runtime from introspection data |
+| [`ww_book`](crates/tools/ww_book) | tools | Assembles the WireWeaver book: copies the pages of the repositories it takes by git into docs/ |
+| [`ww_connect_cli`](crates/tools/ww_connect_cli) | tools | Connecting from a command line: a spinner, a list to choose one of several devices from, the time of each phase |
+| [`ww_plugin`](crates/tools/ww_plugin) | tools | Device arguments and the protocol an executable ww plugin (ww-NAME) needs, without the ww hub |
 | [`alias_paths_api`](tests/alias_paths_api) | runtime | Test API naming types only through aliases of another crate, its local trait reached by path, used by tests/serve_trait |
 | [`alias_paths_types`](tests/alias_paths_types) | runtime | Type aliases over ww_si and standalone_units, used by tests/alias_paths_api without depending on their crates |
 | [`args_evolution`](tests/args_evolution) | runtime | Tests EVO-22 (arguments that evolve): trailing defaulted arguments and #[flatten] struct arguments, through the generated and dynamic clients |
@@ -274,7 +315,6 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`shared_sub_level_api`](tests/shared_sub_level_api) | runtime | Two wire lines of one API (EVO-37) reaching the same sub-traits at different places, for tests/shared_sub_level (CLT-68). |
 | [`short_name`](tests/short_name) | runtime | Tests a device's short product name (API-81) in its API id string and its introspection data |
 | [`short_name_api`](tests/short_name_api) | runtime | A device's short product name (API-81), declared by its API root |
-| [`shrink_wrap_c`](shrink_wrap_c) | runtime | Builds the shrink_wrap C99 runtime and checks it against the Rust crate (SW-43). |
 | [`skipped_dep_api`](tests/skipped_dep_api) | runtime | Test traits whose definitions an API using them leaves out against this crate's snapshot: used by wire_weaver_core's snapshot and definition cache tests instead of ww_uart and ww_gpio (R7). |
 | [`skipped_root_api`](tests/skipped_root_api) | runtime | Test API root made only of skipped_dep_api's traits: used by wire_weaver_core's snapshot and definition cache tests instead of uart_api and all_gpio_api (R7). |
 | [`snapshot_set`](tests/snapshot_set) | runtime | Tests snapshot_set! (EVO-90): the set embedded in rustc holds the snapshots of every crate the workspace's lock lists. |
@@ -287,7 +327,6 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`standalone_api`](tests/standalone_api) | runtime | Test API using standalone_units' types, a dependency that isn't a wire_weaver API crate (API-60); used by tests/standalone. |
 | [`standalone_units`](tests/standalone_units) | runtime | A crate not built on wire_weaver (API-60): plain data types with shrink_wrap only as an optional dependency, used by tests/standalone_api. |
 | [`stdlib_evolution`](tests/stdlib_evolution) | runtime | Checks ww_link, ww_client_server, ww_arming, ww_chorus, ww_timebase, ww_tap, ww_trace_context and the ww_base crates (from the checkout Cargo.lock pins) against its api_snapshots/ (TOOL-31, EVO-71): one test per crate, kept out of each crate's own Cargo.toml so a narrow feature-set test of theirs (ww_si, ww_numeric) never unifies with wire_weaver_evolution's own wide feature needs. |
-| [`stm32_dfu_host`](stm32_dfu_host) | runtime | Host for the STM32 system bootloader's USB DFU (DfuSe) in Rust on nusb: list, read the memory layout, erase, write with read-back verify, jump to flash |
 | [`story_05_two_cables`](stories/05_two_cables) | runtime | Story 05: a burn-wire command that arrives although one of two CAN cables breaks in the middle of it |
 | [`story_05_two_cables_api`](stories/05_two_cables/api) | runtime | API of story 05: the burn wires of the rover's avionics |
 | [`streams`](tests/streams) | runtime | Tests of streams_api's basic stream and sink dispatch: plain streams and sinks, user-defined item types, an array of streams, and sideband values. |
@@ -323,43 +362,4 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`wire_line_api`](tests/wire_line_api) | runtime | An API after a crate breaking bump that stayed on its wire line (EVO-25); used by tests/wire_line against wire_line_old_api firmware. |
 | [`wire_line_fixture_api`](tests/wire_line_fixture_api) | runtime | Test trait of EVO-26 (a sub-trait's #[since] names its own crate's wire line): used by wire_weaver_client's compat/global_paths tests instead of a path dependency on ww_stdlib/ww_board_info. |
 | [`wire_line_old_api`](tests/wire_line_old_api) | runtime | The API of tests/wire_line at its old version, wire w2.3, as firmware already in the field runs it. |
-| [`wire_weaver`](wire_weaver) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |
-| [`wire_weaver_benchmarks`](wire_weaver_benchmarks) | runtime | Benchmarks of wire_weaver: what the authorization hook costs a call in the same process |
-| [`wire_weaver_cli`](wire_weaver_cli) | runtime | The generic commands of the WireWeaver command line tool, and the registry a binary assembles them with |
-| [`wire_weaver_client`](wire_weaver_client) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |
-| [`wire_weaver_client_benchmarks`](wire_weaver_client_benchmarks) | runtime | Benchmarks of wire_weaver_client: where a connect's time goes, step by step |
-| [`wire_weaver_py`](wire_weaver_py) | runtime | Python module talking to any WireWeaver device, with its API built at runtime from introspection data |
-| [`wire_weaver_server`](wire_weaver_server) | runtime | WireWeaver host server: many connections to one API, on any async runtime |
-| [`ww_arming`](ww_arming) | runtime | The trait Arming: a program arms a level of a device, whose outputs go safe when its pings stop |
-| [`ww_book`](ww_book) | runtime | Assembles the WireWeaver book: copies the pages of the repositories it takes by git into docs/ |
-| [`ww_byte_stream`](ww_byte_stream) | runtime | WireWeaver over byte streams: the connection preamble and message framing |
-| [`ww_calloop`](ww_calloop) | runtime | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |
-| [`ww_can_sim`](ww_can_sim) | runtime | Simulated CAN and CAN FD bus for tests: arbitration, bit times on tokio's paused clock, and bus faults |
-| [`ww_chorus`](ww_chorus) | runtime | Chorus, the bus API on Data1: requests to all nodes, a group or one node, and their replies |
-| [`ww_chorus_api`](ww_chorus_api) | runtime | Chorus's own bus roles: node discovery, node info and plug-and-play node ids |
-| [`ww_chorus_decode`](ww_chorus_decode) | runtime | Decodes a capture of a CAN bus with Chorus: each message with its nodes, role, item and values by name |
-| [`ww_client_core`](ww_client_core) | runtime | The host side of a WireWeaver link without IO, clock or allocation: link setup, pings, timeouts and requests. |
-| [`ww_client_server`](ww_client_server) | runtime | Client-server API model data types for both no_std and std. |
-| [`ww_clock_fit`](ww_clock_fit) | runtime | Fits one clock against another from timestamp pairs, in integers without alloc: the estimator of WireWeaver's clock sync |
-| [`ww_clock_sync`](ww_clock_sync) | runtime | Host clock sync for WireWeaver devices: fits each device's clock against the host's and steers it onto UTC (ww_timebase::Clock) |
-| [`ww_connect_cli`](ww_connect_cli) | runtime | Connecting from a command line: a spinner, a list to choose one of several devices from, the time of each phase |
-| [`ww_device`](ww_device) | runtime | WireWeaver device side: sans-IO link state machine and event loop building blocks, no_std and no alloc (feature model: a host's run-time mount module, with alloc) |
-| [`ww_dns_sd`](ww_dns_sd) | runtime | Announces WireWeaver WebSocket servers on the LAN over DNS-SD as _wireweaver._tcp |
-| [`ww_framer`](ww_framer) | runtime | Packs many small WireWeaver messages into one packet or splits a big one across several |
-| [`ww_hub`](ww_hub) | runtime | The ww hub: one process per user that holds WireWeaver devices and serves every program (SRV-13) |
-| [`ww_hub_api`](ww_hub_api) | runtime | API of the ww hub: the per-user process that holds devices and serves every program (SRV-13) |
-| [`ww_json`](ww_json) | runtime | JSON and TOML for any WireWeaver API: values to and from serde_json and toml_edit, and a JSON Schema of every argument, result, property and stream item, guided by the API model |
-| [`ww_link`](ww_link) | runtime | WireWeaver is a wire format and API code generator for resource constrained systems. |
-| [`ww_local_socket`](ww_local_socket) | runtime | WireWeaver over local sockets: user-only Unix sockets and named pipes, the holders handover |
-| [`ww_plugin`](ww_plugin) | runtime | Device arguments and the protocol an executable ww plugin (ww-NAME) needs, without the ww hub |
-| [`ww_quantity`](ww_quantity) | runtime | ww_si quantities known only from introspection data: units, values, text input and conversion for dynamic WireWeaver clients |
-| [`ww_registry`](ww_registry) | runtime | A device API built at start with a few calls, no macro and no heap: properties on static cells, methods as functions, units from the types |
-| [`ww_registry_c`](ww_registry_c) | runtime | The C interface of ww_registry: a device API built at start from C variables and functions |
-| [`ww_settings`](ww_settings/ww_settings) | runtime | Power-cut safe settings store for devices: a struct of fields with defaults, kept as an evolvable shrink_wrap record in NOR flash |
-| [`ww_settings_derive`](ww_settings/ww_settings_derive) | runtime | #[derive(Settings)] for ww_settings groups |
-| [`ww_sketch`](ww_sketch) | runtime | Prototypes in a few lines: cells, methods and plots of a sketch, served beside its blocking loop |
-| [`ww_stream`](ww_stream) | runtime | Counted and reliable WireWeaver streams: positions, loss accounting, acknowledgements, stores, backfill |
-| [`ww_tap`](ww_tap) | runtime | Link tap: the hook a transport reports frames, messages and link events of a WireWeaver link to |
-| [`ww_timebase`](ww_timebase) | runtime | Device clock and time synchronisation data types and API |
-| [`ww_trace_context`](ww_trace_context) | runtime | W3C trace context types as WireWeaver requests carry them |
 <!-- /spirit-level:crates -->

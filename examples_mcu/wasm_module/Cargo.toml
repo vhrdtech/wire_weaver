@@ -27,9 +27,9 @@ evolved = ["dep:wasm_module_api_evolved"]
 [dependencies]
 wasm_module_api = { path = "../../examples/wasm_module_api", optional = true }
 wasm_module_api_evolved = { path = "../../examples/wasm_module_api_evolved", optional = true }
-wire_weaver = { path = "../../wire_weaver", default-features = false }
-ww_client_server = { path = "../../ww_client_server", default-features = false }
-ww_wasm = { path = "../../ww_wasm", features = ["guest"] }
+wire_weaver = { path = "../../crates/protocol/wire_weaver", default-features = false }
+ww_client_server = { path = "../../crates/protocol/ww_client_server", default-features = false }
+ww_wasm = { path = "../../crates/device/ww_wasm", features = ["guest"] }
 
 [profile.release]
 codegen-units = 1

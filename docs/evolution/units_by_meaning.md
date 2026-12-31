@@ -189,7 +189,7 @@ The checks live in `wire_weaver_evolution::compat::TypeCheck`. They are the same
 an [[API crate]]'s own test, and for `wire_weaver_client` at connect time. A compatible change with the same meaning
 is listed in `Report::compatible`. It ends in `same value` for a unit, scale or [[origin]], and in `same bytes` for a
 transparent wrapper; `compat::Unwrapped::same` holds which. The tests in
-`wire_weaver_evolution/src/tests/by_meaning.rs` run each case above.
+`crates/model/wire_weaver_evolution/src/tests/by_meaning.rs` run each case above.
 
 ## Where to go next
 

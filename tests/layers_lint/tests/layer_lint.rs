@@ -1,7 +1,8 @@
 //! R9: fails on any crate (in any workspace of this repo) missing from the crate map `layers.toml`, and on any
 //! normal, build or dev dependency edge to a crate whose layer the source crate's layer does not allow, unless
-//! `layers.toml`'s `[[allow]]` list names it; an allow-list line whose edge no longer exists fails too. R1: an API crate (`[api] crates`) reaches no runtime crate through its normal
-//! dependencies. See `/layers.toml` and `docs/evolution/crate_layers.md`. Every member of a workspace with
+//! `layers.toml`'s `[[allow]]` list names it; an allow-list line whose edge no longer exists fails too. Any crate may
+//! take the test and example crates (layer `runtime`) as dev dependencies. R1: an API crate (`[api] crates`) reaches no
+//! runtime crate through its normal dependencies. See `/layers.toml` and `docs/evolution/crate_layers.md`. Every member of a workspace with
 //! `[workspace.lints]` has a `[lints]` table, whatever the toolchain.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,16 +56,21 @@ struct ApiAllowEntry {
     refactor: String,
 }
 
-/// The layer of the framework runtime and host: what an API crate's normal closure may not reach.
-const RUNTIME_LAYER: &str = "runtime";
+/// The layers of the framework runtime and host: what an API crate's normal closure may not reach.
+const RUNTIME_LAYERS: [&str; 5] = ["protocol", "device", "host", "tools", TESTS_LAYER];
+
+/// The layer of the test and example crates, which any crate's own tests may use.
+const TESTS_LAYER: &str = "runtime";
 
 /// The crates and edges one or more workspaces' `cargo metadata` found: every local crate, every normal, build or
-/// dev edge between two of them, and the normal edges alone (what a `[dependencies]` entry pulls into a build).
+/// dev edge between two of them, the normal edges alone (what a `[dependencies]` entry pulls into a build), and those
+/// that are more than a dev edge.
 #[derive(Default)]
 struct Graph {
     local_crates: BTreeSet<String>,
     edges: BTreeSet<(String, String)>,
     normal_edges: BTreeSet<(String, String)>,
+    built_edges: BTreeSet<(String, String)>,
 }
 
 impl Graph {
@@ -72,6 +78,7 @@ impl Graph {
         self.local_crates.extend(other.local_crates);
         self.edges.extend(other.edges);
         self.normal_edges.extend(other.normal_edges);
+        self.built_edges.extend(other.built_edges);
     }
 
     /// Every crate `start`'s normal dependencies reach, `start` excluded.
@@ -105,14 +112,13 @@ fn repo_root() -> PathBuf {
 }
 
 /// Every workspace in the repo: the root (`tests/*`, `examples/*`,
-/// `ww_settings/*`, ... are members of it already), `mcu/`, `fuzz/`, `wire_weaver_tool/` (excluded from the root on
 /// purpose, AGENTS.md), and every board under `examples_mcu/`, each its own package outside any workspace.
 fn workspace_manifests(root: &Path) -> Vec<PathBuf> {
     let mut manifests = vec![
         root.join("Cargo.toml"),
         root.join("mcu/Cargo.toml"),
         root.join("fuzz/Cargo.toml"),
-        root.join("wire_weaver_tool/Cargo.toml"),
+        root.join("crates/tools/wire_weaver_tool/Cargo.toml"),
     ];
     let examples_mcu = root.join("examples_mcu");
     let mut boards: Vec<PathBuf> = std::fs::read_dir(&examples_mcu)
@@ -141,7 +147,7 @@ fn metadata_of(manifest: &Path, options: &[&str]) -> Result<Metadata, cargo_meta
         .exec()
 }
 
-/// Every local crate name of one workspace, read with `--locked`: mcu/, fuzz/ and wire_weaver_tool/ are separate
+/// Every local crate name of one workspace, read with `--locked`: mcu/, fuzz/ and crates/tools/wire_weaver_tool/ are separate
 /// workspaces (AGENTS.md) that CI checks in their own job, so a plain `cargo test` of the root workspace may never
 /// have fetched their dependencies; --locked refuses to re-resolve Cargo.lock and fetches only what it pins.
 fn local_crates_and_edges_of(root: &Path, manifest: &Path) -> Graph {
@@ -192,6 +198,13 @@ fn graph_of(root: &Path, manifest: &Path, metadata: Metadata) -> Graph {
             }
             // normal, build and dev all count as an edge (R9): only presence matters here.
             graph.edges.insert((name.clone(), dep_name.clone()));
+            if dep
+                .dep_kinds
+                .iter()
+                .any(|kind| kind.kind != DependencyKind::Development)
+            {
+                graph.built_edges.insert((name.clone(), dep_name.clone()));
+            }
             if dep
                 .dep_kinds
                 .iter()
@@ -432,7 +445,9 @@ fn api_crates_are_free_of_the_runtime() {
             .filter(|reached| {
                 !layers_file.api.crates.contains(reached)
                     && (*reached == "wire_weaver"
-                        || layers_file.layer_of(reached) == Some(RUNTIME_LAYER))
+                        || layers_file
+                            .layer_of(reached)
+                            .is_some_and(|layer| RUNTIME_LAYERS.contains(&layer)))
             })
             .filter(|reached| {
                 match layers_file
@@ -491,6 +506,7 @@ fn no_upward_crate_edges() {
     let Graph {
         local_crates,
         edges,
+        built_edges,
         ..
     } = collect_graph(&root, &manifests);
 
@@ -516,9 +532,13 @@ fn no_upward_crate_edges() {
 
     let mut allow_used = vec![false; layers_file.allow.len()];
     let mut violations = Vec::new();
-    for (from, to) in &edges {
+    for edge in &edges {
+        let (from, to) = edge;
         let from_layer = layers_file.crates[from].layer.as_str();
         let to_layer = layers_file.crates[to].layer.as_str();
+        if to_layer == TESTS_LAYER && !built_edges.contains(edge) {
+            continue;
+        }
         if !layers_file.layers[from_layer]
             .allow
             .iter()

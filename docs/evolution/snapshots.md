@@ -280,7 +280,7 @@ saved in model format 0.3.0, this tool reads 0.4.0: re-save it (`ww api save` in
 ```
 
 No reader reads old formats: you re-save a stored snapshot when the format moves. The test `model_format_frozen` of
-`ww_snapshots` keeps the model's shape with its format in `ww_snapshots/tests/model_format.txt`. It fails when the
+`ww_snapshots` keeps the model's shape with its format in `crates/model/ww_snapshots/tests/model_format.txt`. It fails when the
 model changes without a new `ww_self::VERSION`. After the bump, `WW_UPDATE_MODEL_FORMAT=1 cargo nextest run -p
 ww_snapshots model_format` records the new shape.
 

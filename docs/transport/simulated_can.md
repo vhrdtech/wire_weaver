@@ -15,7 +15,7 @@ nobody acknowledges is sent again. What the identifier's bits mean is up to the 
 This test sends a frame to a node that answers with the same frame:
 
 ```rust
---8<-- "ww_can_sim/tests/it/book.rs:ping"
+--8<-- "crates/host/ww_can_sim/tests/it/book.rs:ping"
 ```
 
 A device under test serves its API on a node through `ww_can_sim::Driver` (feature `ww_device`), the node as the
@@ -46,13 +46,13 @@ of the first frame is wrong. The receiver has accepted the frame by then, but th
 called [[double reception]]:
 
 ```rust
---8<-- "ww_can_sim/tests/it/book.rs:twice"
+--8<-- "crates/host/ww_can_sim/tests/it/book.rs:twice"
 ```
 
 For faults over a longer run, `Bus::set_faults` takes a closure that decides about each transmission:
 
 ```rust
---8<-- "ww_can_sim/tests/it/book.rs:hook"
+--8<-- "crates/host/ww_can_sim/tests/it/book.rs:hook"
 ```
 
 The table lists what can go wrong and how a test asks for it.

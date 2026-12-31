@@ -1,16 +1,22 @@
 # The crate map of this repository: the layer of every crate in every workspace (the root workspace, mcu/,
-# examples_mcu/*, fuzz/ and wire_weaver_tool/), which layers each layer may depend on, and the crates of other
-# repositories taken by git (docs/evolution/crate_layers.md). spirit_level reads it as its crate map
-# (spirit_level.toml `[map-file]`); tests/layers_lint (TEST-36) reads it too, with its own `[api]` and `[[allow]]`
-# tables. A crate `cargo metadata` finds but the map does not list fails both.
+# examples_mcu/*, fuzz/, crates/device/ww_wasm/ and crates/tools/wire_weaver_tool/), which layers each layer may depend
+# on, and the crates of other repositories taken by git (docs/evolution/crate_layers.md). spirit_level reads it as its
+# crate map (spirit_level.toml `[map-file]`); tests/layers_lint (TEST-36) reads it too, with its own `[api]` and
+# `[[allow]]` tables. A crate `cargo metadata` finds but the map does not list fails both.
 #
 # The numbered layers of the stack: 0 the wire format (shrink_wrap), 1 units (exact_units), 2 the base types and
 # identity crates (vhrdtech/ww_base: ww_si, ww_numeric, ww_version, ww_global, ww_error, ww_date_time, ww_keyed,
-# ww_usb_id, ww_crc), 3 storage (ww_tape of vhrdtech/ww_tape), 4 API description, 5 framework runtime and host, 6 the standard
-# APIs (vhrdtech/ww_stdlib) and 7 the shipped tools (the ww binary and the Python wheel, vhrdtech/ww_tools). Layers 0
-# to 3 are other repositories, listed under `[external]`; 6 and 7 build on this repository, so nothing here takes
-# them. A crate may depend on its own layer and the layers below it (tests/layers_lint holds normal, build and dev
-# edges to that unless `[[allow]]` below names the edge; spirit_level's layer-edges checks normal and build edges).
+# ww_usb_id, ww_crc), 3 storage (ww_tape of vhrdtech/ww_tape), 4 API description, 5 framework runtime and host, 6 the
+# standard APIs (vhrdtech/ww_stdlib) and 7 the shipped tools (the ww binary and the Python wheel, vhrdtech/ww_tools).
+# Layers 0 to 3 are other repositories, listed under `[external]`; 6 and 7 build on this repository, so nothing here
+# takes them.
+#
+# A crate in crates/ sits in the folder of its layer: `model` is layer 4; `protocol`, `device`, `host` and `tools` are
+# layer 5, in this order. `runtime` is what lives outside crates/ (tests, examples, firmware crates). A crate may depend
+# on its own layer and those before it. Benchmarks measure examples and tests drive the command lines, so `tools` and
+# `runtime` may use each other. tests/layers_lint holds normal, build and dev edges to that unless `[[allow]]` below
+# names the edge, and lets any crate take `runtime` crates as dev dependencies; spirit_level's layer-edges checks normal
+# and build edges.
 
 [layers.wire_format]
 desc = "Layer 0, the wire format: shrink_wrap (romixlab/shrink_wrap)"
@@ -32,25 +38,45 @@ desc = "Layer 3, storage: the tape format (vhrdtech/ww_tape)"
 allow = ["wire_format", "units", "base", "storage"]
 licence = "MIT"
 
-[layers.api_description]
+[layers.model]
 desc = "Layer 4, API description: the API model, codegen, the derive macros, snapshots and the evolution checker"
-allow = ["wire_format", "units", "base", "storage", "api_description"]
+allow = ["wire_format", "units", "base", "storage", "model"]
+licence = "MIT"
+
+[layers.protocol]
+desc = "Layer 5, what both sides of a link share: envelopes, links, framing, streams, buses, the runtime crate wire_weaver"
+allow = ["wire_format", "units", "base", "storage", "model", "protocol"]
+licence = "MIT"
+
+[layers.device]
+desc = "Layer 5, the device side: servers in firmware, settings, the run-time registry, the C runtime, wasm modules"
+allow = ["wire_format", "units", "base", "storage", "model", "protocol", "device"]
+licence = "MIT"
+
+[layers.host]
+desc = "Layer 5, the PC side: client, server, hub, discovery, clock sync, simulated buses"
+allow = ["wire_format", "units", "base", "storage", "model", "protocol", "device", "host"]
+licence = "MIT"
+
+[layers.tools]
+desc = "Layer 5, programs and helpers: command lines, Python, the viewer, the book, benchmarks"
+allow = ["wire_format", "units", "base", "storage", "model", "protocol", "device", "host", "tools", "runtime"]
 licence = "MIT"
 
 [layers.runtime]
-desc = "Layer 5, framework runtime and host, with its tests, examples, benches and firmware examples"
-allow = ["wire_format", "units", "base", "storage", "api_description", "runtime"]
+desc = "Layer 5, what lives outside crates/: tests, examples, benches, firmware crates and firmware examples"
+allow = ["wire_format", "units", "base", "storage", "model", "protocol", "device", "host", "tools", "runtime"]
 licence = "MIT"
 
 [crates]
-wire_weaver_core = { layer = "api_description" }
-wire_weaver_derive = { layer = "api_description" }
-wire_weaver_evolution = { layer = "api_description" }
-ww_api = { layer = "api_description", no_std = true }
-ww_can_schedule = { layer = "api_description", no_std = true }
-ww_lz4 = { layer = "api_description", no_std = true, unsafe = true }
-ww_self = { layer = "api_description", no_std = true }
-ww_snapshots = { layer = "api_description" }
+wire_weaver_core = { layer = "model" }
+wire_weaver_derive = { layer = "model" }
+wire_weaver_evolution = { layer = "model" }
+ww_api = { layer = "model", no_std = true }
+ww_can_schedule = { layer = "model", no_std = true }
+ww_lz4 = { layer = "model", no_std = true, unsafe = true }
+ww_self = { layer = "model", no_std = true }
+ww_snapshots = { layer = "model" }
 alias_paths_api = { layer = "runtime" }
 alias_paths_types = { layer = "runtime" }
 args_evolution = { layer = "runtime" }
@@ -234,7 +260,7 @@ shared_sub_level = { layer = "runtime" }
 shared_sub_level_api = { layer = "runtime", no_std = true }
 short_name = { layer = "runtime" }
 short_name_api = { layer = "runtime" }
-shrink_wrap_c = { layer = "runtime", unsafe = true }
+shrink_wrap_c = { layer = "device", unsafe = true }
 skipped_dep_api = { layer = "runtime", no_std = true }
 source_bundle_api = { layer = "runtime", no_std = true }
 source_bundle_mount_api = { layer = "runtime", no_std = true }
@@ -251,7 +277,7 @@ standalone = { layer = "runtime" }
 standalone_api = { layer = "runtime", no_std = true }
 standalone_units = { layer = "runtime", no_std = true }
 stdlib_evolution = { layer = "runtime" }
-stm32_dfu_host = { layer = "runtime" }
+stm32_dfu_host = { layer = "tools" }
 story_05_two_cables = { layer = "runtime" }
 story_05_two_cables_api = { layer = "runtime", no_std = true }
 streams = { layer = "runtime" }
@@ -297,45 +323,45 @@ wire_line = { layer = "runtime" }
 wire_line_api = { layer = "runtime", no_std = true }
 wire_line_fixture_api = { layer = "runtime", no_std = true }
 wire_line_old_api = { layer = "runtime", no_std = true }
-wire_weaver = { layer = "runtime", no_std = true }
-wire_weaver_benchmarks = { layer = "runtime" }
-wire_weaver_cli = { layer = "runtime" }
-wire_weaver_client = { layer = "runtime", unsafe = true }
-wire_weaver_client_benchmarks = { layer = "runtime" }
-wire_weaver_py = { layer = "runtime" }
-wire_weaver_server = { layer = "runtime" }
-ww_book = { layer = "runtime" }
-ww_client_server = { layer = "runtime", no_std = true, unsafe = true }
-ww_chorus = { layer = "runtime", no_std = true }
-ww_chorus_api = { layer = "runtime", no_std = true }
-ww_chorus_decode = { layer = "runtime" }
-ww_byte_stream = { layer = "runtime" }
-ww_calloop = { layer = "runtime" }
-ww_can_sim = { layer = "runtime" }
-ww_clock_fit = { layer = "runtime", no_std = true }
-ww_clock_sync = { layer = "runtime" }
-ww_connect_cli = { layer = "runtime" }
-ww_client_core = { layer = "runtime", no_std = true }
-ww_device = { layer = "runtime", no_std = true, unsafe = true }
-ww_dns_sd = { layer = "runtime" }
-ww_framer = { layer = "runtime", no_std = true, unsafe = true }
-ww_hub = { layer = "runtime" }
-ww_json = { layer = "runtime" }
-ww_quantity = { layer = "runtime" }
-ww_registry = { layer = "runtime", no_std = true, unsafe = true }
-ww_registry_c = { layer = "runtime", no_std = true, unsafe = true }
-ww_hub_api = { layer = "runtime", no_std = true }
-ww_link = { layer = "runtime", no_std = true }
-ww_sketch = { layer = "runtime", no_std = true }
-ww_local_socket = { layer = "runtime", unsafe = true }
-ww_plugin = { layer = "runtime" }
-ww_settings = { layer = "runtime", no_std = true, unsafe = true }
-ww_settings_derive = { layer = "runtime" }
-ww_stream = { layer = "runtime", no_std = true, unsafe = true }
-ww_tap = { layer = "runtime", no_std = true }
-ww_arming = { layer = "runtime", no_std = true }
-ww_timebase = { layer = "runtime", no_std = true }
-ww_trace_context = { layer = "runtime", no_std = true }
+wire_weaver = { layer = "protocol", no_std = true }
+wire_weaver_benchmarks = { layer = "tools" }
+wire_weaver_cli = { layer = "tools" }
+wire_weaver_client = { layer = "host", unsafe = true }
+wire_weaver_client_benchmarks = { layer = "tools" }
+wire_weaver_py = { layer = "tools" }
+wire_weaver_server = { layer = "host" }
+ww_book = { layer = "tools" }
+ww_client_server = { layer = "protocol", no_std = true, unsafe = true }
+ww_chorus = { layer = "protocol", no_std = true }
+ww_chorus_api = { layer = "protocol", no_std = true }
+ww_chorus_decode = { layer = "protocol" }
+ww_byte_stream = { layer = "device" }
+ww_calloop = { layer = "host" }
+ww_can_sim = { layer = "host" }
+ww_clock_fit = { layer = "protocol", no_std = true }
+ww_clock_sync = { layer = "host" }
+ww_connect_cli = { layer = "tools" }
+ww_client_core = { layer = "protocol", no_std = true }
+ww_device = { layer = "device", no_std = true, unsafe = true }
+ww_dns_sd = { layer = "host" }
+ww_framer = { layer = "protocol", no_std = true, unsafe = true }
+ww_hub = { layer = "host" }
+ww_json = { layer = "model" }
+ww_quantity = { layer = "model" }
+ww_registry = { layer = "device", no_std = true, unsafe = true }
+ww_registry_c = { layer = "device", no_std = true, unsafe = true }
+ww_hub_api = { layer = "host", no_std = true }
+ww_link = { layer = "protocol", no_std = true }
+ww_sketch = { layer = "device", no_std = true }
+ww_local_socket = { layer = "host", unsafe = true }
+ww_plugin = { layer = "tools" }
+ww_settings = { layer = "device", no_std = true, unsafe = true }
+ww_settings_derive = { layer = "device" }
+ww_stream = { layer = "protocol", no_std = true, unsafe = true }
+ww_tap = { layer = "protocol", no_std = true }
+ww_arming = { layer = "protocol", no_std = true }
+ww_timebase = { layer = "protocol", no_std = true }
+ww_trace_context = { layer = "protocol", no_std = true }
 cannify_micro_g0b1cetxn = { layer = "runtime", workspace = "examples_mcu/nucleo_g0b1re", unsafe = true }
 ecc_flash_g0b1 = { layer = "runtime", workspace = "examples_mcu/ecc_flash_g0b1", unsafe = true }
 ecc_flash_h7 = { layer = "runtime", workspace = "examples_mcu/ecc_flash_h7", unsafe = true }
@@ -349,7 +375,7 @@ rp2 = { layer = "runtime", workspace = "examples_mcu/rp2", unsafe = true }
 sketch_rp2 = { layer = "runtime", workspace = "examples_mcu/sketch_rp2", unsafe = true }
 size_bench_reply = { layer = "runtime", workspace = "examples_mcu/size_bench_reply" }
 usb_fdcan_h725ig = { layer = "runtime", workspace = "examples_mcu/usb_stm32h725ig", unsafe = true }
-wire_weaver_tool = { layer = "runtime", workspace = "wire_weaver_tool" }
+wire_weaver_tool = { layer = "tools", workspace = "crates/tools/wire_weaver_tool" }
 # an empty crate under the name of ww_stdlib's, see its README
 ww_indication = { layer = "runtime", workspace = "examples_mcu/usb_stm32h725ig", no_std = true }
 wire_weaver_can_mcan = { layer = "runtime", workspace = "mcu" }
@@ -357,7 +383,7 @@ can_mcan_hil = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil" }
 can_mcan_hil_slots = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil_slots", unsafe = true }
 can_slots_bench_api = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil_slots", no_std = true }
 wire_weaver_usb_embassy = { layer = "runtime", workspace = "mcu" }
-ww_wasm = { layer = "runtime", workspace = "ww_wasm", no_std = true, unsafe = true }
+ww_wasm = { layer = "device", workspace = "crates/device/ww_wasm", no_std = true, unsafe = true }
 ww_ecc_flash = { layer = "runtime", workspace = "mcu", unsafe = true }
 
 # Crates of other repositories, taken by git without a pin (Cargo.lock records the commit), each with its layer.
@@ -379,7 +405,7 @@ ww_highlight = { git = "https://github.com/romixlab/ww_lsp", role = "runtime" }
 cnt_core = { git = "https://github.com/romixlab/cnt", role = "runtime" }
 bedrock_led = { git = "https://github.com/romixlab/embedded_bedrock", role = "runtime" }
 bedrock_crash = { git = "https://github.com/romixlab/embedded_bedrock", role = "runtime" }
-im_promise = { git = "https://github.com/romixlab/im_promise", role = "runtime" }
+im_promise = { git = "https://github.com/romixlab/im_promise", role = "protocol" }
 canzone = { git = "https://github.com/romixlab/canzone", role = "runtime" }
 
 # API crates (R1): a crate that defines `#[ww_trait]` APIs describes an API and never runs one. Its normal

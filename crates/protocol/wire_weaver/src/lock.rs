@@ -137,7 +137,7 @@ impl NodeLock {
         self.update(|state| state.open_until = state.open_until.max(Some(until)));
     }
 
-    /// Closes the lock now.
+    /// Closes the lock now. A transfer into a credit sink that began with the lock open may still finish.
     pub fn close(&self) {
         self.update(|state| state.open_until = None);
     }

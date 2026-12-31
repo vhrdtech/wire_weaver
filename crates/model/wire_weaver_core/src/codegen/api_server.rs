@@ -409,6 +409,8 @@ pub fn gen_server(
         lifecycle: &lifecycle,
         lock: &lock,
         gate: quote! {},
+        lock_gate: quote! {},
+        hold_gate: quote! {},
         observable: observe.observable(),
         ident_prefix: None,
         level_path: vec![],
@@ -1852,6 +1854,10 @@ pub(crate) struct ApiServerCGContext<'i> {
     /// What stands in front of the handler of the item being generated, when it changes something
     /// ([Self::gate_of]); empty for a server without such a level and without a lock
     pub(crate) gate: TokenStream,
+    /// The part of `gate` that asks the device's lock. A credit sink asks it when a session starts, not at each write.
+    pub(crate) lock_gate: TokenStream,
+    /// The rest of `gate`: what armed levels need
+    pub(crate) hold_gate: TokenStream,
     /// Prefixed names of observable properties (SRV-18) whose successful write calls `mark_changed_<name>()`
     pub(crate) observable: BTreeSet<String>,
     pub(crate) ident_prefix: Option<String>,
@@ -1918,8 +1924,12 @@ impl<'i> ApiServerCGContext<'i> {
 
     /// This context for `item` of its level, with the checks in front of its handler.
     pub(crate) fn guarding(&self, item: &ApiItemOwned) -> Self {
+        let lock_gate = self.lock_gate_of(item);
+        let hold_gate = self.lifecycle.gate(&self.level_path, item);
         ApiServerCGContext {
-            gate: self.gate_of(item),
+            gate: quote! { #lock_gate #hold_gate },
+            lock_gate,
+            hold_gate,
             ..self.clone()
         }
     }
@@ -1927,10 +1937,14 @@ impl<'i> ApiServerCGContext<'i> {
     /// The checks in front of the handler of `item` of this level: the device's lock (CBUS-26), then what armed levels
     /// need (SRV-118).
     pub(crate) fn gate_of(&self, item: &ApiItemOwned) -> TokenStream {
-        let own_passes = self.lifecycle.is_enabled();
-        let mut gate = self.lock.gate(&self.level_path, item, own_passes);
+        let mut gate = self.lock_gate_of(item);
         gate.extend(self.lifecycle.gate(&self.level_path, item));
         gate
+    }
+
+    fn lock_gate_of(&self, item: &ApiItemOwned) -> TokenStream {
+        let own_passes = self.lifecycle.is_enabled();
+        self.lock.gate(&self.level_path, item, own_passes)
     }
 
     /// The call of a handler of item `ident` of this level, awaited if it's async (SRV-21).
@@ -4075,10 +4089,9 @@ fn trait_served_dispatch(
     }
 }
 
-/// The checks of holds (SRV-118) in front of a sideband handler. What ends or accounts for a session passes: `Close`,
-/// `Ack`, `Resend` and `Query`.
-fn sideband_gate(cx: &ApiServerCGContext<'_>) -> TokenStream {
-    let gate = &cx.gate;
+/// The checks `gate` in front of a sideband handler. What ends or accounts for a session passes: `Close`, `Ack`,
+/// `Resend` and `Query`.
+fn sideband_gate(gate: &TokenStream) -> TokenStream {
     maybe_quote(
         !gate.is_empty(),
         quote! {
@@ -4098,7 +4111,7 @@ fn sideband_gate(cx: &ApiServerCGContext<'_>) -> TokenStream {
 /// The sideband of a stream answered by its `sideband_<name>` handler, `sideband_call`: a plain stream's, or a
 /// counted or reliable one's served from a local trait.
 fn handler_sideband(cx: &ApiServerCGContext<'_>, sideband_call: TokenStream) -> TokenStream {
-    let gate = sideband_gate(cx);
+    let gate = sideband_gate(&cx.gate);
     let es_sb = item_err_seq("stream", "SIDEBAND");
     let ev_kind_builder = cx.prepare_event_kind_builder();
     let es_unknown = item_err_seq("", "KIND_NOT_TAKEN");
@@ -4218,7 +4231,6 @@ fn handle_stream(
     // streams (device out) are stream functions, see handle_stream_fn
     debug_assert!(!is_up);
     let gate = &cx.gate;
-    let sideband_gate = sideband_gate(cx);
     let specific_ops = {
         // sink (device in)
         // bytes with a max length: sent as is like without one, checked here
@@ -4283,19 +4295,22 @@ fn handle_stream(
             quote! { self.#write(cx, #maybe_index_chain_call #arg) },
         );
         match flow {
-            None => quote! {
-                RequestKind::Write { data } => {
-                    #gate
-                    #des_data
-                    #write_call;
-                    #reply_ack
+            None => {
+                let sideband_gate = sideband_gate(gate);
+                quote! {
+                    RequestKind::Write { data } => {
+                        #gate
+                        #des_data
+                        #write_call;
+                        #reply_ack
+                    }
+                    #refuse_unknown_sideband
+                    RequestKind::StreamSideband { sideband } => {
+                        #sideband_gate
+                        #handle_sideband
+                    }
                 }
-                #refuse_unknown_sideband
-                RequestKind::StreamSideband { sideband } => {
-                    #sideband_gate
-                    #handle_sideband
-                }
-            },
+            }
             Some(FlowControl::Credit) => {
                 let credit_fn =
                     Ident::new(format!("credit_{}", prefixed_ident).as_str(), ident.span());
@@ -4303,6 +4318,25 @@ fn handle_stream(
                 let require_streams =
                     quote! { ww_client_server::__ww_require_streams!(#require_streams); };
                 let credit = quote! { self.#credit_fn(#maybe_index_chain_call) };
+                // The lock is asked when a session starts. The host's writes carry no number, so it would never hear
+                // that one was refused: it would send it again until its stall timeout.
+                let (hold_gate, lock_gate) = (&cx.hold_gate, &cx.lock_gate);
+                let lock_unless = |continues: TokenStream| {
+                    maybe_quote(
+                        !lock_gate.is_empty(),
+                        quote! {
+                            let continues = #continues;
+                            if !continues {
+                                #lock_gate
+                            }
+                        },
+                    )
+                };
+                let open_lock_gate = lock_unless(
+                    quote! { #credit.is_open() && #credit.session() == Some(cursor.session.0) },
+                );
+                let sideband_lock_gate = lock_unless(quote! { #credit.is_open() });
+                let sideband_gate = sideband_gate(&quote! { #sideband_lock_gate #hold_gate });
                 let send_sideband = if cx.use_async {
                     quote! {
                         // a lost Ack is recovered by the host's next Query
@@ -4359,7 +4393,7 @@ fn handle_stream(
                 let in_session = quote! {
                     kind @ (RequestKind::SinkWrite { .. } | RequestKind::SinkWriteUnits { .. }) => {
                         #require_streams
-                        #gate
+                        #hold_gate
                         let Some((units, pos, data)) = kind.as_sink_write() else {
                             return ww_err(wr, d, #es_open, ErrorKindDiscriminants::OperationNotSupported);
                         };
@@ -4406,7 +4440,8 @@ fn handle_stream(
                     quote! {
                         // the host names the session (API-34): a new one at 0, or its own again after a reconnect
                         RequestKind::StreamOpen { resume: Some(cursor), .. } => {
-                            #gate
+                            #open_lock_gate
+                            #hold_gate
                             let new_session = #credit.session() != Some(cursor.session.0);
                             let opened = #credit.open(*cursor);
                             if new_session {

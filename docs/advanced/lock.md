@@ -37,6 +37,16 @@ A stop is never refused. [Arming a level](arming.md) and disarming it are daily 
 [[safe values|safe value]] of a level by itself, whatever effects their properties have. Give a method that stops
 something the effect `actuate`, and never `persist` or `reset`.
 
+### Transfers
+
+A [[credit sink]] asks the lock when its session starts, and not for each write. A transfer that began with the lock
+open therefore finishes after the lock closed, also when the host connects again in between. The next session is refused
+at its open, so the host's `open()` or first `send()` fails with `Denied`. A session is open until the host closes it.
+If a host may disappear in mid transfer, let the firmware end the session with `SinkCredit::close`.
+
+A plain [[sink]] has no session, so the device asks the lock for every write. A write gets no answer, and the host does
+not learn that it was refused.
+
 ## Opening the lock
 
 The firmware opens the lock when something happens that needs a person at the device:

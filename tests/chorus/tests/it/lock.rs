@@ -16,7 +16,7 @@ use wire_weaver::lock::{
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver_client::can::{CanBus, CanBusConfig};
-use wire_weaver_client::{ClientConfig, Commander, WwClient};
+use wire_weaver_client::{ClientConfig, Commander, StreamError, WwClient};
 use ww_can_sim::{BitRate, Bus, BusConfig, Driver, NodeConfig};
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, Destination, Node, Received};
 use ww_client_server::held::SharedTime;
@@ -462,6 +462,53 @@ async fn a_lasting_change_to_one_board_needs_a_reply() {
             let ran = bench.silent(ALL, request(0, id, is_write)).await;
             assert_eq!(ran.is_empty(), lasting, "{name}: {ran:?}");
         }
+    })
+    .await;
+}
+
+fn is_denied(error: &StreamError) -> bool {
+    matches!(error, StreamError::Other(e) if e.call_kind() == CallErrorKind::Denied)
+}
+
+/// The lock is asked when the session of a credit sink starts: the transfer then finishes, also when
+/// another program takes it up. The next one is refused at its open, which the host hears at once.
+#[tokio::test(start_paused = true)]
+async fn a_transfer_finishes_after_the_lock_closed() {
+    on_both(async |served| {
+        let lock = lock(AccessMode::Locked, ResetCause::Software);
+        let bench = Bench::new(served, lock).await;
+        let mut image = bench.client.image().await.unwrap();
+        let refused = image.open().await.expect_err("the lock is closed");
+        assert!(is_denied(&refused), "{refused:?}");
+
+        lock.open_for(BUTTON_WINDOW_DEFAULT);
+        image.send_bytes(&[1; 40]).await.unwrap();
+        image.flush().await.unwrap();
+        assert_eq!(bench.ran.take(), ["image"]);
+
+        NOW_MS.set(BUTTON_WINDOW_DEFAULT.get().into());
+        assert!(!lock.permits_lasting_change());
+        for _ in 0..3 {
+            image.send_bytes(&[2; 40]).await.unwrap();
+        }
+        image.flush().await.unwrap();
+        assert_eq!(bench.ran.take(), ["image"; 3]);
+
+        let cursor = image.cursor().expect("a session");
+        drop(image);
+        let (mut image, at) = bench.client.image_resume(cursor).await.unwrap();
+        assert_eq!(at, 160);
+        image.send_bytes(&[3; 40]).await.unwrap();
+        image.flush().await.unwrap();
+        assert_eq!(bench.ran.take(), ["image"]);
+
+        // the end of the transfer ends what the lock let in, also for who knows its session
+        image.close().await.unwrap();
+        let refused = image.open().await.expect_err("another transfer");
+        assert!(is_denied(&refused), "{refused:?}");
+        let refused = image.resume(cursor).await.expect_err("it ended");
+        assert!(is_denied(&refused), "{refused:?}");
+        assert_eq!(bench.ran.take(), [""; 0]);
     })
     .await;
 }

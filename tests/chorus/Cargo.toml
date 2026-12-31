@@ -21,6 +21,7 @@ wire_weaver.workspace = true
 ww_chorus = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_si.workspace = true
+ww_stream = { workspace = true, features = ["std"] }
 ww_version.workspace = true
 
 [dev-dependencies]

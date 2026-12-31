@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4339,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4879,6 +4910,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../lifecycle/" class="md-nav__link">
         
   
@@ -4906,14 +4964,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../arming/" class="md-nav__link">
+      <a href="../holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6006,6 +6064,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6864,6 +6928,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6892,10 +7037,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6913,8 +7058,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12884,7 +13029,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15484,6 +15629,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -15738,6 +15889,10 @@ about the slot:</p>
 <td>the mounted API's model, <code>None</code> while nothing is mounted or the model is unknown</td>
 </tr>
 <tr>
+<td><code>api_with_tag(cx)</code></td>
+<td>the same model with the tag that names its API in requests</td>
+</tr>
+<tr>
 <td><code>request(cx, path, op)</code></td>
 <td>a call, read, write, stream open or resume, sink, or observe at <code>path</code> in the mounted API</td>
 </tr>
@@ -15745,28 +15900,54 @@ about the slot:</p>
 </table>
 <p>Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
 the parent is compiled. A path starts at the mounted API's root. The helpers <code>call</code>, <code>read</code>, <code>write</code>, <code>open</code>,
-<code>resume</code>, <code>sink</code>, and <code>observe</code> wrap <code>request</code>. On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the view reaches the device's own slot through the client's mount view, so this asks
+<code>resume</code>, <code>sink</code>, and <code>observe</code> wrap <code>request</code>.</p>
+<p>A path means something only in the API it was read from, so a view has to know that API before it sends a request.
+<code>api(cx)</code> names the API whose model it hands out, and <code>for_api(&amp;hash)</code> names one the program knows already. Once
+another API is mounted, a request fails with <code>ErrorKind::Unavailable</code> and the cause <code>slot::MountChanged</code>, and nothing
+runs. <code>MountChanged::of(&amp;error)</code> finds that cause. Call <code>api(cx)</code> again and take the paths from the new model.</p>
+<p>A method of the mounted API can use a slot of its own and pass that slot's <code>MountChanged</code> on. The method ran, so its
+caller gets <code>ErrorKind::Unavailable</code> with another cause, and <code>MountChanged::of</code> answers <code>None</code>. A hand-written <code>ByPath</code>
+that passes a request on into a slot calls <code>SlotView::route</code>, which keeps the slot's refusal for the caller.</p>
+<p>A view remembers one API, so a program must not share one view between tasks that call <code>api(cx)</code>. A program that
+shares a view, or keeps paths longer than the view, asks for the model and its tag in one call. It keeps both
+together and names the tag in each request:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="nf">api_with_tag</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the hub&#39;s model&quot;</span><span class="p">);</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="c1">// `read.model` tells the paths, `hub_api` which API they are of</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">hub_api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">.</span><span class="n">tag</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the hub has a hash&quot;</span><span class="p">);</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="nf">for_tag</span><span class="p">(</span><span class="n">hub_api</span><span class="p">);</span>
+</span></code></pre></div>
+<p>A view that names no API is refused by a slot that counts its loads. The count is <code>load</code> in the slot's presence, and a
+<code>MountCell</code> always has one. Clients on the wire name the API of their requests to such a slot by themselves. A slot
+without a count serves a view that names nothing, and clients name nothing there.</p>
+<p>An API without a hash serves a view that names none. A device that doesn't tell the hash of its API has none, and so
+has a backend that serves while its presence is <code>Absent</code> or has an empty hash. Nothing protects a caller there: the
+paths of one such API reach the next one.</p>
+<p>A stream or an observation is checked when it opens. One opened through a <code>MountCell</code> ends when its backend leaves the
+cell, also when the same API is mounted again. A stream ends with an error, which is <code>MountChanged</code> when another API
+came. An observation ends with <code>Observed::Ended</code>.</p>
+<p>On the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>, the view reaches the device's own slot through the client's mount view, so this asks
 the hub that the <abbr title="television">TV</abbr> process mounts:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">LocalTv</span><span class="p">::</span><span class="nf">hub</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the slot&#39;s view&quot;</span><span class="p">);</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="nf">is_up</span><span class="p">(</span><span class="o">&amp;</span><span class="n">view</span><span class="p">.</span><span class="nf">presence</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">()));</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="nf">api</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the hub&#39;s model&quot;</span><span class="p">);</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">api</span><span class="p">.</span><span class="n">root</span><span class="p">.</span><span class="n">items</span><span class="p">.</span><span class="nf">iter</span><span class="p">().</span><span class="nf">any</span><span class="p">(</span><span class="o">|</span><span class="n">item</span><span class="o">|</span><span class="w"> </span><span class="n">item</span><span class="p">.</span><span class="n">ident</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">&quot;add&quot;</span><span class="p">));</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="nf">call</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="no">ADD</span><span class="p">],</span><span class="w"> </span><span class="nf">add_args</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="kt">u32</span><span class="p">::</span><span class="nf">from_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sum</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">LocalTv</span><span class="p">::</span><span class="nf">hub</span><span class="p">(</span><span class="o">&amp;</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the slot&#39;s view&quot;</span><span class="p">);</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="fm">assert!</span><span class="p">(</span><span class="nf">is_up</span><span class="p">(</span><span class="o">&amp;</span><span class="n">view</span><span class="p">.</span><span class="nf">presence</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">()));</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="nf">api</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the hub&#39;s model&quot;</span><span class="p">);</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">api</span><span class="p">.</span><span class="n">root</span><span class="p">.</span><span class="n">items</span><span class="p">.</span><span class="nf">iter</span><span class="p">().</span><span class="nf">any</span><span class="p">(</span><span class="o">|</span><span class="n">item</span><span class="o">|</span><span class="w"> </span><span class="n">item</span><span class="p">.</span><span class="n">ident</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">&quot;add&quot;</span><span class="p">));</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="nf">call</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="no">ADD</span><span class="p">],</span><span class="w"> </span><span class="nf">add_args</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="kt">u32</span><span class="p">::</span><span class="nf">from_ww_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sum</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
 </span></code></pre></div>
 <p>A local implementation fills its slot with a backend, any type that implements <code>wire_weaver::slot::MountBackend</code>. A
 connection to a device (a <code>Commander</code>) and a client's mount view are backends, and <code>MountCell</code> is a slot that the
 program fills and empties at run time. An empty cell is <code>Absent</code>, and requests to it fail with
 <code>ErrorKind::Unavailable</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sd">/// A TV whose hub slot is a cell the program fills; it has no extensions.</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">pub</span><span class="p">(</span><span class="k">super</span><span class="p">)</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">super</span><span class="p">)</span><span class="w"> </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">MountCell</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">impl</span><span class="w"> </span><span class="nc">LocalTv</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">hub</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">CallContext</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">SlotView</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">call</span><span class="p">::</span><span class="nc">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="nc">SlotView</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">hub</span><span class="p">.</span><span class="nf">clone</span><span class="p">()))</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// A TV whose hub slot is a cell the program fills; it has no extensions.</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">pub</span><span class="p">(</span><span class="k">super</span><span class="p">)</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="k">pub</span><span class="p">(</span><span class="k">super</span><span class="p">)</span><span class="w"> </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="nc">Arc</span><span class="o">&lt;</span><span class="nc">MountCell</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="k">impl</span><span class="w"> </span><span class="nc">LocalTv</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">hub</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">CallContext</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nc">SlotView</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">call</span><span class="p">::</span><span class="nc">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="nc">SlotView</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">hub</span><span class="p">.</span><span class="nf">clone</span><span class="p">()))</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="p">}</span>
 </span></code></pre></div>
 <p>Behind <code>Authorized</code>, getting the view asks nothing. Each function of the view then asks the hook first, with the
 items a server's hook sees for the same request: the slot, its <code>api</code>, and the mounted API's items with the effects
@@ -15775,11 +15956,11 @@ the request's bytes. A request runs for the principal that a hook names. A sink 
 each of its items as a write that carries the item, as a server asks them. A denied item is dropped, and the sink
 answers <code>Denied</code> once it closed. Here the hook refuses
 every item with the <code>edit</code> effect, so the hub's <code>add</code> is denied before it reaches the hub:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">cell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">MountCell</span><span class="p">::</span><span class="nf">new</span><span class="p">());</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Authorized</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="n">cell</span><span class="p">.</span><span class="nf">clone</span><span class="p">()</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">hook</span><span class="p">);</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">cell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arc</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">MountCell</span><span class="p">::</span><span class="nf">new</span><span class="p">());</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Authorized</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">LocalTvImpl</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">hub</span><span class="p">:</span><span class="w"> </span><span class="n">cell</span><span class="p">.</span><span class="nf">clone</span><span class="p">()</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">hook</span><span class="p">);</span>
 </span></code></pre></div>
-<p>The program mounts a backend whenever it has one, and the view follows:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">cell</span><span class="p">.</span><span class="nf">mount</span><span class="p">(</span><span class="n">mounted</span><span class="p">.</span><span class="nf">clone</span><span class="p">());</span>
+<p>The program mounts a backend whenever it has one. The view's presence follows, and its requests go to the API it names:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">cell</span><span class="p">.</span><span class="nf">mount</span><span class="p">(</span><span class="n">mounted</span><span class="p">.</span><span class="nf">clone</span><span class="p">());</span>
 </span></code></pre></div>
 <p><code>open</code> answers a plain stream's items as <code>PathAnswer::Stream</code>. A <a aria-describedby="vz-card-term-counted-stream-7fafb2" class="vz-ref vz-term" data-vz-card="vz-card-term-counted-stream-7fafb2" href="/glossary/#term-counted-stream">counted stream</a> or a <a aria-describedby="vz-card-term-reliable-stream-bd6f6f" class="vz-ref vz-term" data-vz-card="vz-card-term-reliable-stream-bd6f6f" href="/glossary/#term-reliable-stream">reliable stream</a> answers
 <code>PathAnswer::Positioned</code>. Its items are the <code>Positioned</code> items of the typed call, with their values as bytes. The
@@ -15791,10 +15972,10 @@ slot's handlers, <code>get_&lt;slot&gt;_presence</code> and <code>&lt;slot&gt;_r
 An example is a tool that turns JSON into argument bytes with <code>ww_json</code>. For a root trait <code>Plant</code>, the API crate gets
 <code>PlantByPath&lt;T&gt;</code>, which wraps any implementor of <code>Plant</code> and implements <code>wire_weaver::by_path::ByPath</code>. No server
 and no client sit in between:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">ping</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">path</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="s">&quot;desk&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ping&quot;</span><span class="p">]);</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">local</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ping</span><span class="p">,</span><span class="w"> </span><span class="nc">PathOp</span><span class="p">::</span><span class="nc">Call</span><span class="p">(</span><span class="nf">args</span><span class="p">(</span><span class="nc">Level</span><span class="p">(</span><span class="mi">3</span><span class="p">)))).</span><span class="k">await</span><span class="p">;</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">four</span><span class="p">:</span><span class="w"> </span><span class="nc">Level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="o">&amp;</span><span class="n">answer</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">into_bytes</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">());</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">four</span><span class="p">,</span><span class="w"> </span><span class="nc">Level</span><span class="p">(</span><span class="mi">4</span><span class="p">));</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">ping</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">path</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="s">&quot;desk&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ping&quot;</span><span class="p">]);</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">local</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ping</span><span class="p">,</span><span class="w"> </span><span class="nc">PathOp</span><span class="p">::</span><span class="nc">Call</span><span class="p">(</span><span class="nf">args</span><span class="p">(</span><span class="nc">Level</span><span class="p">(</span><span class="mi">3</span><span class="p">)))).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">four</span><span class="p">:</span><span class="w"> </span><span class="nc">Level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">value</span><span class="p">(</span><span class="o">&amp;</span><span class="n">answer</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">into_bytes</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">());</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">four</span><span class="p">,</span><span class="w"> </span><span class="nc">Level</span><span class="p">(</span><span class="mi">4</span><span class="p">));</span>
 </span></code></pre></div>
 <p>A path is the same one a client sends: item ids from the root, with an element's index right after its array's id.
 <code>PlantByPath</code> walks it through the levels' accessors, decodes the arguments or the written value, calls the trait,
@@ -15849,10 +16030,26 @@ and encodes the answer as the wire carries it:</p>
 </tr>
 <tr>
 <td>a mount slot</td>
-<td>its presence at <code>[slot, 0]</code>; a request at <code>[slot, 1, ..]</code> goes to the slot's view</td>
+<td>its presence at <code>[slot, 0]</code>; a request at <code>[slot, 1, ..]</code>, with <code>PathOp::in_mount</code>, goes to the slot's view</td>
 </tr>
 </tbody>
 </table>
+<p>A path into a mount slot has ids of two APIs, and only the caller knows which API it read the second part from.
+<code>PathOp::in_mount</code> names it by the tag that <code>SlotView::api_with_tag</code> gives. <code>ApiTag::of_owned</code> makes one from the hash
+in the slot's presence. A slot that counts its loads refuses the request without that name, unless the parent's trait
+names the API itself with <code>for_api</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">PathOp</span><span class="p">::</span><span class="nc">Read</span><span class="p">.</span><span class="nf">in_mount</span><span class="p">(</span><span class="n">hub_api</span><span class="p">);</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">by_path</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lamp_on</span><span class="p">,</span><span class="w"> </span><span class="n">read</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span></code></pre></div>
+<p>A server can fill a slot from a program and serve it to clients on the wire. The slot's handler gets a <code>MountRequest</code>.
+Its <code>path_op()</code> answers the request as a <code>PathOp</code> with every API that the client named, and <code>SlotView::enter</code> takes the
+slot's own name off and compares it. <code>path_op()</code> answers <code>None</code> for a request that has no form by path, such as a
+commit or an <code>Introspect</code>. <code>path_op::slot_failure_error</code> tells the client that the module was replaced, so that it
+learns the new API. A handler that passes on the presence of a <code>MountCell</code> has a count of loads in it. A handler that
+sends a presence without a count gets requests without a name, and has to take them.</p>
+<p>A path through a slot in a slot takes a name for each, the innermost first: <code>op.in_mount(inner).in_mount(outer)</code>. A
+<code>Commander</code> takes one for each slot inside its device. It learns the slot's API at the first such request and keeps
+that view, so the next requests take one round trip each. It keeps the views of the 16 slots used last.</p>
 <p>Wrap an <code>Authorized</code> implementor to have its hook asked, with the same paths and items as for the typed calls.
 <code>with_api</code> gives the wrapper the API's model, which <code>ByPath::api</code> answers. A sink's item that doesn't decode ends the
 sink with an <code>ErrorKind::Internal</code> error, after the items before it. Batched streams and items that the
@@ -15860,9 +16057,9 @@ local trait leaves out answer <code>ErrorKind::Unimplemented</code>, and so does
 <p>A write that the API refuses with the property's own error is an answer, not an <code>Err</code>. A caller that checks only for
 <code>Err</code> takes it for done. <code>PathAnswer::into_written</code> tells the two apart, and <code>Written::error</code> decodes the refusal with
 the API's model:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">plant</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">,</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="no">TOO_HIGH</span><span class="p">)).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">written</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">answer</span><span class="p">.</span><span class="nf">into_written</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">written</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;refused&quot;</span><span class="p">);</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">plant</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">,</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="no">TOO_HIGH</span><span class="p">)).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">written</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">answer</span><span class="p">.</span><span class="nf">into_written</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">written</span><span class="p">.</span><span class="nf">error</span><span class="p">(</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="n">limit</span><span class="p">).</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;refused&quot;</span><span class="p">);</span>
 </span></code></pre></div>
 <p><code>by_path::write_error(api, path)</code> gives the error type of a property's writes, <code>None</code> for a property without one.
 Transport errors and common errors stay an <code>Err</code>. The answer is the same from a local implementation, a <code>Commander</code>
@@ -15872,21 +16069,21 @@ refusal is an <code>ErrorKind::Internal</code> error.</p>
 <p><code>PathOp::Observe</code> <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observes</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> of one <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>, named by the level's path (empty for the root). A
 caller that has only the API's model asks <code>by_path::observable(api, path)</code> which properties of the level can be
 observed. Each comes with its index, name, and type, and with <code>batched</code> set when the device can send every sample:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">properties</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">observable</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">desk</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the desk&#39;s level&quot;</span><span class="p">);</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">on_change</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ObserveMode</span><span class="p">::</span><span class="nc">OnChange</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="n">min</span><span class="p">:</span><span class="w"> </span><span class="nc">Micros</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">1_000</span><span class="p">),</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="p">};</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">asked</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">properties</span><span class="p">.</span><span class="nf">iter</span><span class="p">().</span><span class="nf">map</span><span class="p">(</span><span class="o">|</span><span class="n">property</span><span class="o">|</span><span class="w"> </span><span class="nc">ObserveProperty</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">    </span><span class="n">index</span><span class="p">:</span><span class="w"> </span><span class="n">property</span><span class="p">.</span><span class="n">index</span><span class="p">,</span>
-</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="n">mode</span><span class="p">:</span><span class="w"> </span><span class="n">on_change</span><span class="p">,</span>
-</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="p">});</span>
-</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">PathOp</span><span class="p">::</span><span class="nc">Observe</span><span class="p">(</span><span class="n">asked</span><span class="p">.</span><span class="nf">collect</span><span class="p">());</span>
-</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">plant</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">desk</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">observation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">answer</span><span class="p">.</span><span class="nf">into_observation</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="kd">let</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">observation</span><span class="p">.</span><span class="n">updates</span><span class="p">.</span><span class="nf">next</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
-</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="kd">let</span><span class="w"> </span><span class="nc">Observed</span><span class="p">::</span><span class="nc">Value</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="w">    </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;a value comes first: {first:?}&quot;</span><span class="p">);</span>
-</span><span id="__span-9-15"><a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="p">};</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">properties</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">observable</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">desk</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;the desk&#39;s level&quot;</span><span class="p">);</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">on_change</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ObserveMode</span><span class="p">::</span><span class="nc">OnChange</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="n">min</span><span class="p">:</span><span class="w"> </span><span class="nc">Micros</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">1_000</span><span class="p">),</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="p">};</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">asked</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">properties</span><span class="p">.</span><span class="nf">iter</span><span class="p">().</span><span class="nf">map</span><span class="p">(</span><span class="o">|</span><span class="n">property</span><span class="o">|</span><span class="w"> </span><span class="nc">ObserveProperty</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">    </span><span class="n">index</span><span class="p">:</span><span class="w"> </span><span class="n">property</span><span class="p">.</span><span class="n">index</span><span class="p">,</span>
+</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="n">mode</span><span class="p">:</span><span class="w"> </span><span class="n">on_change</span><span class="p">,</span>
+</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="p">});</span>
+</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">PathOp</span><span class="p">::</span><span class="nc">Observe</span><span class="p">(</span><span class="n">asked</span><span class="p">.</span><span class="nf">collect</span><span class="p">());</span>
+</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="kd">let</span><span class="w"> </span><span class="n">answer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">plant</span><span class="p">.</span><span class="nf">request</span><span class="p">(</span><span class="n">cx</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">desk</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="p">).</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">observation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">answer</span><span class="p">.</span><span class="nf">into_observation</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="kd">let</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">observation</span><span class="p">.</span><span class="n">updates</span><span class="p">.</span><span class="nf">next</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">unwrap</span><span class="p">().</span><span class="nf">unwrap</span><span class="p">();</span>
+</span><span id="__span-11-13"><a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="kd">let</span><span class="w"> </span><span class="nc">Observed</span><span class="p">::</span><span class="nc">Value</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a><span class="w">    </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;a value comes first: {first:?}&quot;</span><span class="p">);</span>
+</span><span id="__span-11-15"><a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a><span class="p">};</span>
 </span></code></pre></div>
 <p>The answer is an <code>Observation</code>. <code>granted</code> and <code>refused</code> say what is observed, and why the rest is not. <code>updates</code> yields
 one item at a time:</p>
@@ -16023,7 +16220,7 @@ whole request.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

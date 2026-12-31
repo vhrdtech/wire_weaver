@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4339,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4879,6 +4910,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../lifecycle/" class="md-nav__link">
         
   
@@ -4906,14 +4964,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../arming/" class="md-nav__link">
+      <a href="../holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6006,6 +6064,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6736,6 +6800,87 @@
                   
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
     
   
   
@@ -6768,10 +6913,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" checked>
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6789,8 +6934,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="true">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12873,7 +13018,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15462,6 +15607,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -15577,6 +15728,7 @@
 <li>The slot drops a joined path past 16 ids (<code>PATH_IDS_MAX</code>), and a message that doesn't fit the slot's buffers.</li>
 <li>The slot answers a reply that doesn't decode with <code>ResponseSerFailed</code>, under its request's seq.</li>
 <li>The slot refuses more than 8 requests in flight (<code>IN_FLIGHT_MAX</code>) with <code>Overloaded</code>, and a request longer than <code>MSG</code> with <code>ResponseSerFailed</code>.</li>
+<li>The slot remembers at most 8 open <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> levels together (<code>CLOSABLE_MAX</code>), so that it can close them later. It refuses a request for a ninth with <code>Overloaded</code>, and one whose path on the front is longer than 16 ids.</li>
 </ul>
 <p>The module never sees a request's context. The slot clears it, so a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> can't tell a module who it is.</p>
 <h2 id="faults">Faults<a class="headerlink" href="#faults" title="Permanent link">&para;</a></h2>
@@ -15645,7 +15797,7 @@
 <ul>
 <li><a href="../wasm_slot/">Wasm in a slot</a>: the module <abbr title="application binary interface">ABI</abbr>, the two interpreters, and the example on B135B.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-mount-module-28a40e" role="tooltip"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-mount-module-28a40e" role="tooltip"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div></div>
 
 
 
@@ -15738,7 +15890,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

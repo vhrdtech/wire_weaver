@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4339,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4879,6 +4910,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../lifecycle/" class="md-nav__link">
         
   
@@ -4906,14 +4964,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../arming/" class="md-nav__link">
+      <a href="../holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6006,6 +6064,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6736,6 +6800,87 @@
                   
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
     
   
   
@@ -6768,10 +6913,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" checked>
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6789,8 +6934,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="true">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12862,7 +13007,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15440,6 +15585,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -15551,6 +15702,7 @@
 <li><code>model()</code> returns the module's model: its <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data, without docs and uncompressed.</li>
 <li><code>process(request, events, reply)</code> serves one <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> at the module's own absolute path, and writes the reply into <code>reply</code>.</li>
 <li><code>poll(events)</code> gives the module a turn outside of a request, for <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> items, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> updates and deferred replies.</li>
+<li><code>unsent()</code> tells the module that the parent refused one of its events. It does nothing by default.</li>
 </ul>
 <p>A server linked into the firmware implements it in a few lines. The <code>qemu-mount-module</code> bench in <code>examples_mcu/mcu_qemu</code> serves the hub of <code>mount_backend_api</code> as a module:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Module</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">HubModule</span><span class="w"> </span><span class="p">{</span>
@@ -15579,7 +15731,7 @@
 </span></code></pre></div>
 <p><code>Linked&lt;S&gt;</code> does the same for any server generated with <code>use_async = false</code>: it takes the server and its <code>WW_SELF_BYTES_NO_DOCS</code>. Every generated server has that <a aria-describedby="vz-card-term-constant-c1b052" class="vz-ref vz-term" data-vz-card="vz-card-term-constant-c1b052" href="/glossary/#term-constant">constant</a>, and it takes flash only where it is used. A wasm module implements <code>Module</code> through <code>ww_wasm</code>, as <a href="../wasm_slot/">Wasm in a slot</a> shows.</p>
 <h2 id="the-slot">The slot<a class="headerlink" href="#the-slot" title="Permanent link">&para;</a></h2>
-<p><code>ModuleSlot&lt;M, MSG, OUT&gt;</code> holds a <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a> of type <code>M</code>. <code>MSG</code> is the longest message in and out, normally the front link's message limit, and <code>OUT</code> is the room for the module's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> in one turn. The slot is big, so it lives in a <code>static</code>, built in place by <code>ModuleSlot::init</code>:</p>
+<p><code>ModuleSlot&lt;M, MSG, OUT&gt;</code> holds a <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a> of type <code>M</code>. <code>MSG</code> is the longest message in and out, normally the front link's message limit, and <code>OUT</code> is the room for the module's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">events</a> in one turn. An event gets the slot's path in front, so the module may send one a few bytes shorter than <code>MSG</code>: <code>Outbox::max_message_len</code> tells how long. The slot is big, so it lives in a <code>static</code>, built in place by <code>ModuleSlot::init</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">static</span><span class="w"> </span><span class="no">WASEFIRE_SLOT</span><span class="p">:</span><span class="w"> </span><span class="nc">StaticCell</span><span class="o">&lt;</span><span class="nc">ModuleSlot</span><span class="o">&lt;</span><span class="nc">WasefireModule</span><span class="p">,</span><span class="w"> </span><span class="no">MSG</span><span class="p">,</span><span class="w"> </span><span class="no">OUT</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">StaticCell</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">static</span><span class="w"> </span><span class="no">WASMI_SLOT</span><span class="p">:</span><span class="w"> </span><span class="nc">StaticCell</span><span class="o">&lt;</span><span class="nc">ModuleSlot</span><span class="o">&lt;</span><span class="nc">WasmiModule</span><span class="p">,</span><span class="w"> </span><span class="no">MSG</span><span class="p">,</span><span class="w"> </span><span class="no">OUT</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">StaticCell</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
 </span></code></pre></div>
@@ -15612,14 +15764,17 @@
 </span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">wasefire</span><span class="p">.</span><span class="n">slot</span><span class="p">.</span><span class="nf">answer</span><span class="p">(</span><span class="n">forwarding</span><span class="p">)</span>
 </span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>forward</code> sends the module's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>s through <code>cx</code> and returns the module's reply as <code>MountAnswer::Replied</code>, the request's own reply. So a reply as long as the parent's message limit needs no room in <code>event_scratch</code>. The answer borrows the slot. A handler that uses the slot after the module's turn, as the wasm slot firmware does to mark the <code>presence</code> changed, calls <code>start_forward</code>, then returns <code>answer(forwarding)</code>.</p>
+<p><code>forward</code> sends the module's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>s through <code>cx</code> and returns the module's reply as <code>MountAnswer::Replied</code>, the request's own reply. So a reply as long as the parent's message limit needs no room in <code>event_scratch</code>. One case does: a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> by a <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a> is rewritten at the end of <code>scratch</code>, and a reply longer than the rest goes out as an <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a>. So make <code>event_scratch</code> as long as the longest reply to such a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>, or the client gets <code>ResponseSerFailed</code> for a call that ran. The answer borrows the slot. A handler that uses the slot after the module's turn, as the wasm slot firmware does to mark the <code>presence</code> changed, calls <code>start_forward</code>, then returns <code>answer(forwarding)</code>.</p>
 <p>A blocking parent calls <code>forward_blocking</code> and <code>poll_blocking</code> instead. The parent's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop gives the slot its turn, and marks the slot's <code>presence</code> changed when <code>take_changed()</code> says so:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">sink</span><span class="p">();</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">state</span><span class="p">.</span><span class="n">wasefire</span><span class="p">.</span><span class="n">slot</span><span class="p">.</span><span class="nf">poll</span><span class="p">(</span><span class="n">out</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">state</span><span class="p">.</span><span class="n">wasmi</span><span class="p">.</span><span class="n">slot</span><span class="p">.</span><span class="nf">poll</span><span class="p">(</span><span class="n">out</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">state</span><span class="p">.</span><span class="nf">presence_changed</span><span class="p">();</span>
 </span></code></pre></div>
+<p>A <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a> can't see that a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> went away without closing its <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>. When the firmware's last session goes down, it calls <code>link_lost()</code> on each slot. The slot then sends the module a <code>Close</code> for each open stream and an empty <code>Observe</code> for each <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> level. All <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> together have at most 8 streams open and levels observed under one slot (<code>CLOSABLE_MAX</code>), and the slot refuses one more with <code>Overloaded</code>.</p>
+<p>When the parent's <code>EventOut</code> refuses an <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> of the module, the slot counts it and calls the module's <code>unsent()</code> before the next <code>poll</code>. A module that sends the last value of something, as a registry does, sends it again.</p>
 <p><code>presence</code> is <code>Up</code> with the <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a>'s API while a module is loaded, and <code>Absent</code> otherwise. When a module is replaced or unloaded, the slot answers the old module's requests <code>Unavailable</code>. The old module's <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a> and <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> levels get a <code>Close</code> <a aria-describedby="vz-card-term-sideband-d35138" class="vz-ref vz-term" data-vz-card="vz-card-term-sideband-d35138" href="/glossary/#term-sideband">sideband</a>, as when a <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> process goes.</p>
+<p>A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> names the API that it was built for, and the slot checks the name before the module gets the request. After another module took the place, a late request for the old one is answered <code>MountChanged</code>. So is a request that names no API, such as one from a program built before 0.29.0. A module that is loaded again with the same API gets the late requests, and <code>load</code> in <code>presence</code> counts one more. <a href="../mounts/#which-api-a-request-is-for">Which API a request is for</a> says what a program does then.</p>
 <h2 id="global-paths-into-modules">Global paths into modules<a class="headerlink" href="#global-paths-into-modules" title="Permanent link">&para;</a></h2>
 <p>A <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a> reaches a <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a>'s traits as it reaches a <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> process's, in the same order:</p>
 <ol>
@@ -15628,19 +15783,23 @@
 <li>inside a module, the first trait depth first, never under a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>, in a compatible version of its crate.</li>
 </ol>
 <p>The parent's backend rewrites such a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> in <code>global_into_mount</code>, before dispatch. <code>ModuleTraits</code> does the rewrite with no heap, given the generated <code>has_global_trait</code> and the <code>api</code> path of each slot:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">global_into_mount</span><span class="o">&lt;&#39;</span><span class="na">b</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">request</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span><span class="w"> </span><span class="n">buf</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="na">b</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;&amp;&#39;</span><span class="na">b</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="nc">ModuleTraits</span><span class="p">::</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">()</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">        </span><span class="p">.</span><span class="nf">slot</span><span class="p">(</span><span class="o">&amp;</span><span class="n">server_impl</span><span class="p">::</span><span class="no">WASEFIRE_API_PATH</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">wasefire</span><span class="p">.</span><span class="n">slot</span><span class="p">)</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">        </span><span class="p">.</span><span class="nf">slot</span><span class="p">(</span><span class="o">&amp;</span><span class="n">server_impl</span><span class="p">::</span><span class="no">WASMI_API_PATH</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">wasmi</span><span class="p">.</span><span class="n">slot</span><span class="p">)</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">        </span><span class="p">.</span><span class="nf">request_into_mount</span><span class="p">(</span><span class="n">request</span><span class="p">,</span><span class="w"> </span><span class="n">server_impl</span><span class="p">::</span><span class="n">has_global_trait</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">)</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">global_into_mount</span><span class="o">&lt;&#39;</span><span class="na">b</span><span class="o">&gt;</span><span class="p">(</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">request</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="n">buf</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;&#39;</span><span class="na">b</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">],</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nb">Option</span><span class="o">&lt;&amp;&#39;</span><span class="na">b</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">shrink_wrap</span><span class="p">::</span><span class="nc">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nc">ModuleTraits</span><span class="p">::</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">::</span><span class="nf">new</span><span class="p">()</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">        </span><span class="p">.</span><span class="nf">slot</span><span class="p">(</span><span class="o">&amp;</span><span class="n">server_impl</span><span class="p">::</span><span class="no">WASEFIRE_API_PATH</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">wasefire</span><span class="p">.</span><span class="n">slot</span><span class="p">)</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">        </span><span class="p">.</span><span class="nf">slot</span><span class="p">(</span><span class="o">&amp;</span><span class="n">server_impl</span><span class="p">::</span><span class="no">WASMI_API_PATH</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">wasmi</span><span class="p">.</span><span class="n">slot</span><span class="p">)</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">        </span><span class="p">.</span><span class="nf">request_into_mount</span><span class="p">(</span><span class="n">request</span><span class="p">,</span><span class="w"> </span><span class="n">server_impl</span><span class="p">::</span><span class="n">has_global_trait</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">)</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>ww_device</code>'s <code>Server</code> and <code>blocking::Server</code> call it for every request. The generated dispatch then routes the rewritten request to the slot's <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>. The slot reads a module's traits from its model once, at <code>load</code>, into a table of fixed size. Reaching an item of the model decodes everything before it, so a walk per request would cost a decode each time. A request with an absolute path is only peeked at, which costs every request about 500 instructions.</p>
+<p><code>ww_device</code>'s <code>Server</code> and <code>blocking::Server</code> call it for every request. The generated dispatch then routes the rewritten request to the slot's <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>. The slot reads a module's traits from its model once, at <code>load</code>, into a table of fixed size. Reaching an item of the model decodes everything before it, so a walk per request would cost a decode each time. A request that doesn't fit the server's <code>scratch</code> with the slot's path is answered <code>ResponseSerFailed</code>, and no <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> runs. A request with an absolute path is only peeked at, which costs every request about 500 instructions.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../module_checks/">What the slot checks</a>: what the slot checks, counts and refuses, since a <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a> is untrusted code.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-mount-module-28a40e" role="tooltip"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-forwarder-593d78" role="tooltip"><strong>forwarder</strong>: The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-mount-module-28a40e" role="tooltip"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-forwarder-593d78" role="tooltip"><strong>forwarder</strong>: The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-sideband-d35138" role="tooltip"><strong>sideband</strong>: A channel next to the data of a stream or sink, in both directions, for open and close, the protocol's acknowledgements and the API's own signals.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div></div>
 
 
 
@@ -15733,7 +15892,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

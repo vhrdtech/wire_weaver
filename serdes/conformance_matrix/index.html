@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4331,6 +4360,8 @@
       
         
       
+        
+      
     
     
     
@@ -4868,6 +4899,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/lifecycle/" class="md-nav__link">
         
   
@@ -4895,14 +4953,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/arming/" class="md-nav__link">
+      <a href="../../advanced/holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -5987,6 +6045,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6716,6 +6780,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../advanced/run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6744,10 +6889,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6765,8 +6910,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12729,7 +12874,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15400,33 +15545,33 @@
 <tbody>
 <tr>
 <td>derive</td>
-<td>495 of 495</td>
+<td>508 of 508</td>
 <td>0</td>
 </tr>
 <tr>
 <td>borrowed</td>
-<td>491 of 495</td>
+<td>504 of 508</td>
 <td>4</td>
 </tr>
 <tr>
 <td>dynamic</td>
-<td>380 of 495</td>
-<td>115</td>
+<td>386 of 508</td>
+<td>122</td>
 </tr>
 <tr>
 <td>explain</td>
-<td>380 of 495</td>
-<td>115</td>
+<td>386 of 508</td>
+<td>122</td>
 </tr>
 <tr>
 <td>python</td>
-<td>378 of 495</td>
-<td>117</td>
+<td>384 of 508</td>
+<td>124</td>
 </tr>
 <tr>
 <td>c</td>
-<td>49 of 495</td>
-<td>446</td>
+<td>49 of 508</td>
+<td>459</td>
 </tr>
 </tbody>
 </table>
@@ -17470,6 +17615,17 @@
 <td>gap -</td>
 </tr>
 <tr>
+<td><code>client_server.error.mount_changed</code></td>
+<td><code>Error</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+</tr>
+<tr>
 <td><code>client_server.error.unavailable</code></td>
 <td><code>Error</code></td>
 <td>both</td>
@@ -18097,6 +18253,72 @@
 <td>gap -</td>
 </tr>
 <tr>
+<td><code>client_server.request.in_mount_call</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+</tr>
+<tr>
+<td><code>client_server.request.in_mount_write</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+</tr>
+<tr>
+<td><code>client_server.request.in_two_mounts_write</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+</tr>
+<tr>
+<td><code>client_server.request.at_in_mount_write</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+</tr>
+<tr>
+<td><code>client_server.request.in_load_commit</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+</tr>
+<tr>
+<td><code>client_server.request.in_two_loads_commit</code></td>
+<td><code>Request</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+<td>gap TEST-49</td>
+</tr>
+<tr>
 <td><code>client_server.request.extended_unknown</code></td>
 <td><code>Request</code></td>
 <td>both</td>
@@ -18328,6 +18550,28 @@
 <td>gap API-26</td>
 </tr>
 <tr>
+<td><code>arming.granted</code></td>
+<td><code>arm_granted</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap API-26</td>
+</tr>
+<tr>
+<td><code>arming.granted.keeps_going</code></td>
+<td><code>arm_granted</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap API-26</td>
+</tr>
+<tr>
 <td><code>arming.end.closed</code></td>
 <td><code>arm_end</code></td>
 <td>both</td>
@@ -18350,6 +18594,17 @@
 <td>gap API-26</td>
 </tr>
 <tr>
+<td><code>arming.end.stopped</code></td>
+<td><code>arm_end</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap API-26</td>
+</tr>
+<tr>
 <td><code>arming.refusal.unknown_id</code></td>
 <td><code>arm_refusal</code></td>
 <td>both</td>
@@ -18362,6 +18617,17 @@
 </tr>
 <tr>
 <td><code>arming.refusal.ended</code></td>
+<td><code>arm_refusal</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap API-26</td>
+</tr>
+<tr>
+<td><code>arming.refusal.kept</code></td>
 <td><code>arm_refusal</code></td>
 <td>both</td>
 <td>✅</td>
@@ -19264,6 +19530,28 @@
 </tr>
 <tr>
 <td><code>api.mount.presence.up</code></td>
+<td><code>mount_presence</code></td>
+<td>decode</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap API-26</td>
+</tr>
+<tr>
+<td><code>api.mount.presence.up_no_load</code></td>
+<td><code>mount_presence</code></td>
+<td>both</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>gap API-26</td>
+</tr>
+<tr>
+<td><code>api.mount.presence.up_loaded</code></td>
 <td><code>mount_presence</code></td>
 <td>both</td>
 <td>✅</td>
@@ -21890,7 +22178,7 @@
 <tr>
 <td>c</td>
 <td>no generated C for this type yet: C from the ww_self model (API-26)</td>
-<td><code>vec.u16</code>, <code>vec.u16.five</code>, <code>vec.array_vec</code>, <code>vec.string</code>, <code>vec.bool</code>, <code>vec.option</code>, <code>vec.vec</code>, <code>array_vec.u16</code>, <code>array_vec.struct</code>, <code>option.none</code>, <code>option.some</code>, <code>option.str</code>, <code>option.option.some_some</code>, <code>option.option.some_none</code>, <code>result.ok</code>, <code>result.err</code>, <code>array.u16</code>, <code>array.bool</code>, <code>tuple</code>, <code>range</code>, <code>range_inclusive</code>, <code>struct.bits</code>, <code>struct.nested</code>, <code>struct.bytes.empty_end</code>, <code>struct.bytes.empty_mid</code>, <code>struct.bytes.mid</code>, <code>struct.flags.relocated</code>, <code>struct.flags.relocated_other</code>, <code>struct.tuple</code>, <code>struct.tuple.none</code>, <code>struct.tuple.plain</code>, <code>struct.owned_bounded</code>, <code>struct.unit</code>, <code>struct.sized</code>, <code>struct.final_structure</code>, <code>struct.generic</code>, <code>struct.phantom</code>, <code>struct.validate.ok</code>, <code>struct.validate.rejected</code>, <code>struct.tail_size</code>, <code>struct.generic_const</code>, <code>struct.sparse.empty</code>, <code>struct.sparse.slots</code>, <code>struct.recursive.list</code>, <code>struct.recursive.box</code>, <code>enum.unit</code>, <code>enum.tuple</code>, <code>enum.struct</code>, <code>enum.explicit_discriminant</code>, <code>enum.unknown_variant</code>, <code>enum.appended_variant</code>, <code>enum.sub_byte.seven</code>, <code>enum.sub_byte.ten</code>, <code>enum.sized</code>, <code>enum.sized.wide_discriminant</code>, <code>enum.u2</code>, <code>enum.nibble.unit</code>, <code>enum.nibble.payload</code>, <code>enum.cfg.kept</code>, <code>enum.cfg.kept_after_gap</code>, <code>enum.cfg.compiled_out</code>, <code>evolution.v1</code>, <code>evolution.v2</code>, <code>evolution.new_reads_old</code>, <code>evolution.old_reads_new</code>, <code>evolution.elide_defaults.elided</code>, <code>evolution.elide_defaults.partial</code>, <code>evolution.elide_defaults.non_default_after</code>, <code>series.u16</code>, <code>series.struct</code>, <code>transparent.u64</code>, <code>transparent.unib32</code>, <code>transparent.inib32</code>, <code>transparent.fields.plain</code>, <code>transparent.fields</code>, <code>transparent.sized.plain</code>, <code>transparent.sized</code>, <code>transparent.vec.unib32.plain</code>, <code>transparent.vec.unib32</code>, <code>transparent.vec.inib32.plain</code>, <code>transparent.vec.inib32</code>, <code>transparent.vec.nibble.plain</code>, <code>transparent.vec.nibble</code>, <code>transparent.option.plain</code>, <code>transparent.option</code>, <code>transparent.array.plain</code>, <code>transparent.array</code>, <code>transparent.series.plain</code>, <code>transparent.series</code>, <code>transparent.series.struct.plain</code>, <code>transparent.series.struct</code>, <code>wire.struct</code>, <code>wire.struct.out_of_range</code>, <code>wire.struct.signed</code>, <code>wire.struct.signed.out_of_range</code>, <code>wire.enum.tuple</code>, <code>wire.enum.named</code>, <code>wire.series</code>, <code>cfg_attr.v1</code>, <code>cfg_attr.v2</code>, <code>cfg_attr.new_reads_old</code>, <code>tail_bytes</code>, <code>common.detail.text</code>, <code>common.detail.typed</code>, <code>common.detail.typed_unit</code>, <code>common.detail.raw</code>, <code>stdlib.timebase.steer_point</code>, <code>stdlib.timebase.steer_point.steerer</code>, <code>stdlib.timebase.sync_status</code>, <code>stdlib.timebase.sync_status.steerers</code>, <code>arming.id</code>, <code>arming.take</code>, <code>arming.take.default</code>, <code>arming.end.closed</code>, <code>arming.end.leave</code>, <code>arming.refusal.unknown_id</code>, <code>arming.refusal.ended</code>, <code>arming.state.free</code>, <code>arming.state.armed</code>, <code>arming.state.ended</code>, <code>stdlib.si.dim.volt</code>, <code>stdlib.si.dim.rad_bit</code>, <code>stdlib.si.dim.counted</code>, <code>stdlib.si.dim.six_bases</code>, <code>stdlib.si.dim.rejected</code>, <code>stdlib.si.dim.zero.rejected</code>, <code>stdlib.si.dim.count.rejected</code>, <code>stdlib.si.dim.root</code>, <code>stdlib.si.dim.gaussian_half</code>, <code>stdlib.si.dim.gaussian.count.rejected</code>, <code>stdlib.si.dim.gaussian.ratio.rejected</code>, <code>stdlib.si.fixed.pow10</code>, <code>stdlib.si.fixed.duty16</code>, <code>stdlib.si.coded.pq.black</code>, <code>stdlib.si.coded.pq.white</code>, <code>stdlib.si.coded.pq.mid</code>, <code>stdlib.si.coded.mu_law.loudest</code>, <code>stdlib.si.coded.mu_law.loudest_negative</code>, <code>stdlib.si.coded.mu_law.zero</code>, <code>stdlib.si.coded.mu_law.negative_zero</code>, <code>stdlib.si.coded.mu_law.segment_0_top</code>, <code>stdlib.si.coded.mu_law.segment_1_bottom</code>, <code>stdlib.si.coded.mu_law_single_zero.zero</code>, <code>stdlib.si.coded.mu_law_single_zero.loudest</code>, <code>stdlib.si.coded.mu_law_single_zero.spare.rejected</code>, <code>stdlib.si.niched.mu_law.value</code>, <code>stdlib.si.niched.mu_law.niche</code>, <code>stdlib.si.fixed.bounded</code>, <code>stdlib.si.fixed.bounded.rejected</code>, <code>stdlib.si.fixed.f32</code>, <code>stdlib.si.fixed.f32.inf</code>, <code>stdlib.si.fixed.f32.nan.rejected</code>, <code>stdlib.si.fixed.finite</code>, <code>stdlib.si.fixed.finite.inf.rejected</code>, <code>stdlib.si.fixed.finite.nan.rejected</code>, <code>stdlib.si.fixed.maybe_nan.nan</code>, <code>stdlib.si.fixed.maybe_nan.number</code>, <code>stdlib.si.fixed.customary</code>, <code>stdlib.si.quantity.milli</code>, <code>stdlib.si.quantity.kibi</code>, <code>stdlib.si.quantity.pow10</code>, <code>stdlib.si.quantity.pow2</code>, <code>stdlib.si.quantity.fullscale</code>, <code>stdlib.si.quantity.unknown_scale</code>, <code>stdlib.si.quantity.bounded</code>, <code>stdlib.si.quantity.bounded.rejected</code>, <code>stdlib.si.quantity.bounded.micro</code>, <code>stdlib.si.quantity.bounded.micro.rejected</code>, <code>stdlib.si.quantity.bounded.pow2</code>, <code>stdlib.si.quantity.bounded.pow2.rejected</code>, <code>stdlib.si.quantity.bounded.fullscale</code>, <code>stdlib.si.quantity.bounded.fullscale.rejected</code>, <code>stdlib.si.quantity.bounded.f32</code>, <code>stdlib.si.quantity.bounded.f32.rejected</code>, <code>stdlib.si.magnitude.one</code>, <code>stdlib.si.magnitude.milli</code>, <code>stdlib.si.magnitude.kibi</code>, <code>stdlib.si.magnitude.duty16</code>, <code>stdlib.si.magnitude.degree</code>, <code>stdlib.si.magnitude.sqrt2</code>, <code>stdlib.si.magnitude.decibel_in_neper</code>, <code>stdlib.si.magnitude.pound</code>, <code>stdlib.si.magnitude.rejected</code>, <code>stdlib.si.magnitude.atomic_mass_constant</code>, <code>stdlib.si.magnitude.wide_prime</code>, <code>stdlib.si.fraction.exp</code>, <code>stdlib.si.fraction.negative</code>, <code>stdlib.si.fraction.third</code>, <code>stdlib.si.fraction.rejected</code>, <code>stdlib.si.run_scale.ntsc</code>, <code>stdlib.si.run_scale.rejected</code>, <code>stdlib.si.ticks</code>, <code>stdlib.si.point.celsius</code>, <code>stdlib.si.point.bounded</code>, <code>stdlib.si.point.bounded.rejected</code>, <code>stdlib.keyed.added</code>, <code>stdlib.keyed.removed</code>, <code>api.mount.presence.absent</code>, <code>api.mount.presence.up</code>, <code>api.mount.name</code>, <code>stdlib.si.timed.default</code>, <code>api.totals.item</code>, <code>stdlib.si.timed.millis_u16</code>, <code>stdlib.si.timed.series</code>, <code>stdlib.si.timed.series.prefix_change</code>, <code>stdlib.si.index.in_struct</code>, <code>stdlib.si.index_from_1</code>, <code>stdlib.si.index_from_1.zero.rejected</code>, <code>stdlib.si.index_from_1.bounded.rejected</code>, <code>stdlib.si.seq.nibble_wrap</code>, <code>stdlib.si.offset.zero</code>, <code>stdlib.si.offset.celsius</code>, <code>stdlib.si.offset.minus_forty</code>, <code>stdlib.si.offset.fahrenheit</code>, <code>stdlib.si.offset.rejected</code>, <code>stdlib.si.si_expr.volt</code>, <code>stdlib.si.si_expr.pound_force</code>, <code>stdlib.si.si_expr.sqrt</code>, <code>stdlib.si.si_expr.decibel_loss_per_hundred_metres</code>, <code>stdlib.si.si_expr.ref</code>, <code>stdlib.si.si_expr.ref_per</code>, <code>stdlib.si.any_quantity.def</code>, <code>stdlib.si.any_quantity.ref</code>, <code>stdlib.si.si_expr.rejected</code>, <code>model.marker_def.unit</code>, <code>model.marker_def.unit_conventional</code>, <code>model.marker_def.unit_kind</code>, <code>model.marker_def.base</code>, <code>model.marker_def.scale</code>, <code>model.marker_def.per</code>, <code>model.marker_def.product</code>, <code>model.marker_def.quotient</code>, <code>model.marker_def.origin</code>, <code>model.marker_def.origin_time_scale</code>, <code>model.marker_def.codec</code>, <code>model.marker_def.codec.spare</code>, <code>model.marker_def.codec.offset</code>, <code>model.marker_def.codec.curve</code>, <code>model.marker_def.reference</code>, <code>model.marker_def.reference_run_time</code>, <code>model.marker_def.angle</code>, <code>model.marker_def.maybe_nan</code>, <code>model.marker_def.finite</code>, <code>model.marker_def.curve</code>, <code>model.marker_def.transfer</code>, <code>model.marker_def.of</code>, <code>model.marker_def.quantity</code>, <code>model.marker_def.quantity_kind</code>, <code>model.marker_def.system</code>, <code>model.item_struct_extra.transparent</code>, <code>model.item_struct_extra.marker</code>, <code>shape.bytes.aligned_last.empty</code>, <code>shape.bytes.aligned_last.one</code>, <code>shape.bytes.aligned_last.many</code>, <code>shape.bytes.aligned_bool.empty</code>, <code>shape.bytes.aligned_bool.one</code>, <code>shape.bytes.aligned_bool.many</code>, <code>shape.bytes.mid_last.empty</code>, <code>shape.bytes.mid_last.one</code>, <code>shape.bytes.mid_last.many</code>, <code>shape.bytes.mid_bool.empty</code>, <code>shape.bytes.mid_bool.one</code>, <code>shape.bytes.mid_bool.many</code>, <code>shape.vec.aligned_last.empty</code>, <code>shape.vec.aligned_last.one</code>, <code>shape.vec.aligned_last.many</code>, <code>shape.vec.aligned_bool.empty</code>, <code>shape.vec.aligned_bool.one</code>, <code>shape.vec.aligned_bool.many</code>, <code>shape.vec.mid_last.empty</code>, <code>shape.vec.mid_last.one</code>, <code>shape.vec.mid_last.many</code>, <code>shape.vec.mid_bool.empty</code>, <code>shape.vec.mid_bool.one</code>, <code>shape.vec.mid_bool.many</code>, <code>shape.vec_bool.aligned_last.empty</code>, <code>shape.vec_bool.aligned_last.one</code>, <code>shape.vec_bool.aligned_last.many</code>, <code>shape.vec_bool.aligned_bool.empty</code>, <code>shape.vec_bool.aligned_bool.one</code>, <code>shape.vec_bool.aligned_bool.many</code>, <code>shape.vec_bool.mid_last.empty</code>, <code>shape.vec_bool.mid_last.one</code>, <code>shape.vec_bool.mid_last.many</code>, <code>shape.vec_bool.mid_bool.empty</code>, <code>shape.vec_bool.mid_bool.one</code>, <code>shape.vec_bool.mid_bool.many</code>, <code>shape.vec_str.aligned_last.empty</code>, <code>shape.vec_str.aligned_last.one</code>, <code>shape.vec_str.aligned_last.many</code>, <code>shape.vec_str.aligned_bool.empty</code>, <code>shape.vec_str.aligned_bool.one</code>, <code>shape.vec_str.aligned_bool.many</code>, <code>shape.vec_str.mid_last.empty</code>, <code>shape.vec_str.mid_last.one</code>, <code>shape.vec_str.mid_last.many</code>, <code>shape.vec_str.mid_bool.empty</code>, <code>shape.vec_str.mid_bool.one</code>, <code>shape.vec_str.mid_bool.many</code>, <code>shape.str.aligned_last.empty</code>, <code>shape.str.aligned_last.one</code>, <code>shape.str.aligned_last.many</code>, <code>shape.str.aligned_bool.empty</code>, <code>shape.str.aligned_bool.one</code>, <code>shape.str.aligned_bool.many</code>, <code>shape.str.mid_last.empty</code>, <code>shape.str.mid_last.one</code>, <code>shape.str.mid_last.many</code>, <code>shape.str.mid_bool.empty</code>, <code>shape.str.mid_bool.one</code>, <code>shape.str.mid_bool.many</code>, <code>shape.option.aligned_last.empty</code>, <code>shape.option.aligned_last.one</code>, <code>shape.option.aligned_last.many</code>, <code>shape.option.aligned_bool.empty</code>, <code>shape.option.aligned_bool.one</code>, <code>shape.option.aligned_bool.many</code>, <code>shape.option.mid_last.empty</code>, <code>shape.option.mid_last.one</code>, <code>shape.option.mid_last.many</code>, <code>shape.option.mid_bool.empty</code>, <code>shape.option.mid_bool.one</code>, <code>shape.option.mid_bool.many</code>, <code>shape.array.aligned_last.empty</code>, <code>shape.array.aligned_last.one</code>, <code>shape.array.aligned_last.many</code>, <code>shape.array.aligned_bool.empty</code>, <code>shape.array.aligned_bool.one</code>, <code>shape.array.aligned_bool.many</code>, <code>shape.array.mid_last.empty</code>, <code>shape.array.mid_last.one</code>, <code>shape.array.mid_last.many</code>, <code>shape.array.mid_bool.empty</code>, <code>shape.array.mid_bool.one</code>, <code>shape.array.mid_bool.many</code>, <code>shape.tail.aligned_last.empty</code>, <code>shape.tail.aligned_last.one</code>, <code>shape.tail.aligned_last.many</code>, <code>shape.tail.mid_last.empty</code>, <code>shape.tail.mid_last.one</code>, <code>shape.tail.mid_last.many</code></td>
+<td><code>vec.u16</code>, <code>vec.u16.five</code>, <code>vec.array_vec</code>, <code>vec.string</code>, <code>vec.bool</code>, <code>vec.option</code>, <code>vec.vec</code>, <code>array_vec.u16</code>, <code>array_vec.struct</code>, <code>option.none</code>, <code>option.some</code>, <code>option.str</code>, <code>option.option.some_some</code>, <code>option.option.some_none</code>, <code>result.ok</code>, <code>result.err</code>, <code>array.u16</code>, <code>array.bool</code>, <code>tuple</code>, <code>range</code>, <code>range_inclusive</code>, <code>struct.bits</code>, <code>struct.nested</code>, <code>struct.bytes.empty_end</code>, <code>struct.bytes.empty_mid</code>, <code>struct.bytes.mid</code>, <code>struct.flags.relocated</code>, <code>struct.flags.relocated_other</code>, <code>struct.tuple</code>, <code>struct.tuple.none</code>, <code>struct.tuple.plain</code>, <code>struct.owned_bounded</code>, <code>struct.unit</code>, <code>struct.sized</code>, <code>struct.final_structure</code>, <code>struct.generic</code>, <code>struct.phantom</code>, <code>struct.validate.ok</code>, <code>struct.validate.rejected</code>, <code>struct.tail_size</code>, <code>struct.generic_const</code>, <code>struct.sparse.empty</code>, <code>struct.sparse.slots</code>, <code>struct.recursive.list</code>, <code>struct.recursive.box</code>, <code>enum.unit</code>, <code>enum.tuple</code>, <code>enum.struct</code>, <code>enum.explicit_discriminant</code>, <code>enum.unknown_variant</code>, <code>enum.appended_variant</code>, <code>enum.sub_byte.seven</code>, <code>enum.sub_byte.ten</code>, <code>enum.sized</code>, <code>enum.sized.wide_discriminant</code>, <code>enum.u2</code>, <code>enum.nibble.unit</code>, <code>enum.nibble.payload</code>, <code>enum.cfg.kept</code>, <code>enum.cfg.kept_after_gap</code>, <code>enum.cfg.compiled_out</code>, <code>evolution.v1</code>, <code>evolution.v2</code>, <code>evolution.new_reads_old</code>, <code>evolution.old_reads_new</code>, <code>evolution.elide_defaults.elided</code>, <code>evolution.elide_defaults.partial</code>, <code>evolution.elide_defaults.non_default_after</code>, <code>series.u16</code>, <code>series.struct</code>, <code>transparent.u64</code>, <code>transparent.unib32</code>, <code>transparent.inib32</code>, <code>transparent.fields.plain</code>, <code>transparent.fields</code>, <code>transparent.sized.plain</code>, <code>transparent.sized</code>, <code>transparent.vec.unib32.plain</code>, <code>transparent.vec.unib32</code>, <code>transparent.vec.inib32.plain</code>, <code>transparent.vec.inib32</code>, <code>transparent.vec.nibble.plain</code>, <code>transparent.vec.nibble</code>, <code>transparent.option.plain</code>, <code>transparent.option</code>, <code>transparent.array.plain</code>, <code>transparent.array</code>, <code>transparent.series.plain</code>, <code>transparent.series</code>, <code>transparent.series.struct.plain</code>, <code>transparent.series.struct</code>, <code>wire.struct</code>, <code>wire.struct.out_of_range</code>, <code>wire.struct.signed</code>, <code>wire.struct.signed.out_of_range</code>, <code>wire.enum.tuple</code>, <code>wire.enum.named</code>, <code>wire.series</code>, <code>cfg_attr.v1</code>, <code>cfg_attr.v2</code>, <code>cfg_attr.new_reads_old</code>, <code>tail_bytes</code>, <code>common.detail.text</code>, <code>common.detail.typed</code>, <code>common.detail.typed_unit</code>, <code>common.detail.raw</code>, <code>stdlib.timebase.steer_point</code>, <code>stdlib.timebase.steer_point.steerer</code>, <code>stdlib.timebase.sync_status</code>, <code>stdlib.timebase.sync_status.steerers</code>, <code>arming.id</code>, <code>arming.take</code>, <code>arming.take.default</code>, <code>arming.granted</code>, <code>arming.granted.keeps_going</code>, <code>arming.end.closed</code>, <code>arming.end.leave</code>, <code>arming.end.stopped</code>, <code>arming.refusal.unknown_id</code>, <code>arming.refusal.ended</code>, <code>arming.refusal.kept</code>, <code>arming.state.free</code>, <code>arming.state.armed</code>, <code>arming.state.ended</code>, <code>stdlib.si.dim.volt</code>, <code>stdlib.si.dim.rad_bit</code>, <code>stdlib.si.dim.counted</code>, <code>stdlib.si.dim.six_bases</code>, <code>stdlib.si.dim.rejected</code>, <code>stdlib.si.dim.zero.rejected</code>, <code>stdlib.si.dim.count.rejected</code>, <code>stdlib.si.dim.root</code>, <code>stdlib.si.dim.gaussian_half</code>, <code>stdlib.si.dim.gaussian.count.rejected</code>, <code>stdlib.si.dim.gaussian.ratio.rejected</code>, <code>stdlib.si.fixed.pow10</code>, <code>stdlib.si.fixed.duty16</code>, <code>stdlib.si.coded.pq.black</code>, <code>stdlib.si.coded.pq.white</code>, <code>stdlib.si.coded.pq.mid</code>, <code>stdlib.si.coded.mu_law.loudest</code>, <code>stdlib.si.coded.mu_law.loudest_negative</code>, <code>stdlib.si.coded.mu_law.zero</code>, <code>stdlib.si.coded.mu_law.negative_zero</code>, <code>stdlib.si.coded.mu_law.segment_0_top</code>, <code>stdlib.si.coded.mu_law.segment_1_bottom</code>, <code>stdlib.si.coded.mu_law_single_zero.zero</code>, <code>stdlib.si.coded.mu_law_single_zero.loudest</code>, <code>stdlib.si.coded.mu_law_single_zero.spare.rejected</code>, <code>stdlib.si.niched.mu_law.value</code>, <code>stdlib.si.niched.mu_law.niche</code>, <code>stdlib.si.fixed.bounded</code>, <code>stdlib.si.fixed.bounded.rejected</code>, <code>stdlib.si.fixed.f32</code>, <code>stdlib.si.fixed.f32.inf</code>, <code>stdlib.si.fixed.f32.nan.rejected</code>, <code>stdlib.si.fixed.finite</code>, <code>stdlib.si.fixed.finite.inf.rejected</code>, <code>stdlib.si.fixed.finite.nan.rejected</code>, <code>stdlib.si.fixed.maybe_nan.nan</code>, <code>stdlib.si.fixed.maybe_nan.number</code>, <code>stdlib.si.fixed.customary</code>, <code>stdlib.si.quantity.milli</code>, <code>stdlib.si.quantity.kibi</code>, <code>stdlib.si.quantity.pow10</code>, <code>stdlib.si.quantity.pow2</code>, <code>stdlib.si.quantity.fullscale</code>, <code>stdlib.si.quantity.unknown_scale</code>, <code>stdlib.si.quantity.bounded</code>, <code>stdlib.si.quantity.bounded.rejected</code>, <code>stdlib.si.quantity.bounded.micro</code>, <code>stdlib.si.quantity.bounded.micro.rejected</code>, <code>stdlib.si.quantity.bounded.pow2</code>, <code>stdlib.si.quantity.bounded.pow2.rejected</code>, <code>stdlib.si.quantity.bounded.fullscale</code>, <code>stdlib.si.quantity.bounded.fullscale.rejected</code>, <code>stdlib.si.quantity.bounded.f32</code>, <code>stdlib.si.quantity.bounded.f32.rejected</code>, <code>stdlib.si.magnitude.one</code>, <code>stdlib.si.magnitude.milli</code>, <code>stdlib.si.magnitude.kibi</code>, <code>stdlib.si.magnitude.duty16</code>, <code>stdlib.si.magnitude.degree</code>, <code>stdlib.si.magnitude.sqrt2</code>, <code>stdlib.si.magnitude.decibel_in_neper</code>, <code>stdlib.si.magnitude.pound</code>, <code>stdlib.si.magnitude.rejected</code>, <code>stdlib.si.magnitude.atomic_mass_constant</code>, <code>stdlib.si.magnitude.wide_prime</code>, <code>stdlib.si.fraction.exp</code>, <code>stdlib.si.fraction.negative</code>, <code>stdlib.si.fraction.third</code>, <code>stdlib.si.fraction.rejected</code>, <code>stdlib.si.run_scale.ntsc</code>, <code>stdlib.si.run_scale.rejected</code>, <code>stdlib.si.ticks</code>, <code>stdlib.si.point.celsius</code>, <code>stdlib.si.point.bounded</code>, <code>stdlib.si.point.bounded.rejected</code>, <code>stdlib.keyed.added</code>, <code>stdlib.keyed.removed</code>, <code>api.mount.presence.absent</code>, <code>api.mount.presence.up</code>, <code>api.mount.presence.up_no_load</code>, <code>api.mount.presence.up_loaded</code>, <code>api.mount.name</code>, <code>stdlib.si.timed.default</code>, <code>api.totals.item</code>, <code>stdlib.si.timed.millis_u16</code>, <code>stdlib.si.timed.series</code>, <code>stdlib.si.timed.series.prefix_change</code>, <code>stdlib.si.index.in_struct</code>, <code>stdlib.si.index_from_1</code>, <code>stdlib.si.index_from_1.zero.rejected</code>, <code>stdlib.si.index_from_1.bounded.rejected</code>, <code>stdlib.si.seq.nibble_wrap</code>, <code>stdlib.si.offset.zero</code>, <code>stdlib.si.offset.celsius</code>, <code>stdlib.si.offset.minus_forty</code>, <code>stdlib.si.offset.fahrenheit</code>, <code>stdlib.si.offset.rejected</code>, <code>stdlib.si.si_expr.volt</code>, <code>stdlib.si.si_expr.pound_force</code>, <code>stdlib.si.si_expr.sqrt</code>, <code>stdlib.si.si_expr.decibel_loss_per_hundred_metres</code>, <code>stdlib.si.si_expr.ref</code>, <code>stdlib.si.si_expr.ref_per</code>, <code>stdlib.si.any_quantity.def</code>, <code>stdlib.si.any_quantity.ref</code>, <code>stdlib.si.si_expr.rejected</code>, <code>model.marker_def.unit</code>, <code>model.marker_def.unit_conventional</code>, <code>model.marker_def.unit_kind</code>, <code>model.marker_def.base</code>, <code>model.marker_def.scale</code>, <code>model.marker_def.per</code>, <code>model.marker_def.product</code>, <code>model.marker_def.quotient</code>, <code>model.marker_def.origin</code>, <code>model.marker_def.origin_time_scale</code>, <code>model.marker_def.codec</code>, <code>model.marker_def.codec.spare</code>, <code>model.marker_def.codec.offset</code>, <code>model.marker_def.codec.curve</code>, <code>model.marker_def.reference</code>, <code>model.marker_def.reference_run_time</code>, <code>model.marker_def.angle</code>, <code>model.marker_def.maybe_nan</code>, <code>model.marker_def.finite</code>, <code>model.marker_def.curve</code>, <code>model.marker_def.transfer</code>, <code>model.marker_def.of</code>, <code>model.marker_def.quantity</code>, <code>model.marker_def.quantity_kind</code>, <code>model.marker_def.system</code>, <code>model.item_struct_extra.transparent</code>, <code>model.item_struct_extra.marker</code>, <code>shape.bytes.aligned_last.empty</code>, <code>shape.bytes.aligned_last.one</code>, <code>shape.bytes.aligned_last.many</code>, <code>shape.bytes.aligned_bool.empty</code>, <code>shape.bytes.aligned_bool.one</code>, <code>shape.bytes.aligned_bool.many</code>, <code>shape.bytes.mid_last.empty</code>, <code>shape.bytes.mid_last.one</code>, <code>shape.bytes.mid_last.many</code>, <code>shape.bytes.mid_bool.empty</code>, <code>shape.bytes.mid_bool.one</code>, <code>shape.bytes.mid_bool.many</code>, <code>shape.vec.aligned_last.empty</code>, <code>shape.vec.aligned_last.one</code>, <code>shape.vec.aligned_last.many</code>, <code>shape.vec.aligned_bool.empty</code>, <code>shape.vec.aligned_bool.one</code>, <code>shape.vec.aligned_bool.many</code>, <code>shape.vec.mid_last.empty</code>, <code>shape.vec.mid_last.one</code>, <code>shape.vec.mid_last.many</code>, <code>shape.vec.mid_bool.empty</code>, <code>shape.vec.mid_bool.one</code>, <code>shape.vec.mid_bool.many</code>, <code>shape.vec_bool.aligned_last.empty</code>, <code>shape.vec_bool.aligned_last.one</code>, <code>shape.vec_bool.aligned_last.many</code>, <code>shape.vec_bool.aligned_bool.empty</code>, <code>shape.vec_bool.aligned_bool.one</code>, <code>shape.vec_bool.aligned_bool.many</code>, <code>shape.vec_bool.mid_last.empty</code>, <code>shape.vec_bool.mid_last.one</code>, <code>shape.vec_bool.mid_last.many</code>, <code>shape.vec_bool.mid_bool.empty</code>, <code>shape.vec_bool.mid_bool.one</code>, <code>shape.vec_bool.mid_bool.many</code>, <code>shape.vec_str.aligned_last.empty</code>, <code>shape.vec_str.aligned_last.one</code>, <code>shape.vec_str.aligned_last.many</code>, <code>shape.vec_str.aligned_bool.empty</code>, <code>shape.vec_str.aligned_bool.one</code>, <code>shape.vec_str.aligned_bool.many</code>, <code>shape.vec_str.mid_last.empty</code>, <code>shape.vec_str.mid_last.one</code>, <code>shape.vec_str.mid_last.many</code>, <code>shape.vec_str.mid_bool.empty</code>, <code>shape.vec_str.mid_bool.one</code>, <code>shape.vec_str.mid_bool.many</code>, <code>shape.str.aligned_last.empty</code>, <code>shape.str.aligned_last.one</code>, <code>shape.str.aligned_last.many</code>, <code>shape.str.aligned_bool.empty</code>, <code>shape.str.aligned_bool.one</code>, <code>shape.str.aligned_bool.many</code>, <code>shape.str.mid_last.empty</code>, <code>shape.str.mid_last.one</code>, <code>shape.str.mid_last.many</code>, <code>shape.str.mid_bool.empty</code>, <code>shape.str.mid_bool.one</code>, <code>shape.str.mid_bool.many</code>, <code>shape.option.aligned_last.empty</code>, <code>shape.option.aligned_last.one</code>, <code>shape.option.aligned_last.many</code>, <code>shape.option.aligned_bool.empty</code>, <code>shape.option.aligned_bool.one</code>, <code>shape.option.aligned_bool.many</code>, <code>shape.option.mid_last.empty</code>, <code>shape.option.mid_last.one</code>, <code>shape.option.mid_last.many</code>, <code>shape.option.mid_bool.empty</code>, <code>shape.option.mid_bool.one</code>, <code>shape.option.mid_bool.many</code>, <code>shape.array.aligned_last.empty</code>, <code>shape.array.aligned_last.one</code>, <code>shape.array.aligned_last.many</code>, <code>shape.array.aligned_bool.empty</code>, <code>shape.array.aligned_bool.one</code>, <code>shape.array.aligned_bool.many</code>, <code>shape.array.mid_last.empty</code>, <code>shape.array.mid_last.one</code>, <code>shape.array.mid_last.many</code>, <code>shape.array.mid_bool.empty</code>, <code>shape.array.mid_bool.one</code>, <code>shape.array.mid_bool.many</code>, <code>shape.tail.aligned_last.empty</code>, <code>shape.tail.aligned_last.one</code>, <code>shape.tail.aligned_last.many</code>, <code>shape.tail.mid_last.empty</code>, <code>shape.tail.mid_last.one</code>, <code>shape.tail.mid_last.many</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -21921,6 +22209,11 @@
 <td>c</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model</td>
 <td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code>, <code>client_server.error.clock_not_locked</code>, <code>client_server.error.at_queue_full</code></td>
+</tr>
+<tr>
+<td>c</td>
+<td>ww_client_server's Error is the error answer of a request, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)</td>
+<td><code>client_server.error.mount_changed</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -21956,6 +22249,11 @@
 <td>c</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
 <td><code>client_server.request.hold_take</code>, <code>client_server.request.hold_take_default</code>, <code>client_server.request.hold_feed</code>, <code>client_server.request.hold_values</code>, <code>client_server.request.hold_end_lost</code>, <code>client_server.request.hold_describe</code>, <code>client_server.request.extended_unknown</code></td>
+</tr>
+<tr>
+<td>c</td>
+<td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)</td>
+<td><code>client_server.request.in_mount_call</code>, <code>client_server.request.in_mount_write</code>, <code>client_server.request.in_two_mounts_write</code>, <code>client_server.request.at_in_mount_write</code>, <code>client_server.request.in_load_commit</code>, <code>client_server.request.in_two_loads_commit</code></td>
 </tr>
 <tr>
 <td>c</td>
@@ -22054,6 +22352,11 @@
 </tr>
 <tr>
 <td>dynamic</td>
+<td>ww_client_server's Error is the error answer of a request, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)</td>
+<td><code>client_server.error.mount_changed</code></td>
+</tr>
+<tr>
+<td>dynamic</td>
 <td>ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)</td>
 <td><code>client_server.error.overloaded</code>, <code>client_server.error.denied</code>, <code>client_server.error.denied_no_reason</code>, <code>client_server.error.denied_reason</code>, <code>client_server.error.deadline_exceeded</code>, <code>client_server.error.cancelled</code>, <code>client_server.error.internal</code>, <code>client_server.error.unavailable</code>, <code>client_server.error.clock_not_locked</code>, <code>client_server.error.at_queue_full</code></td>
 </tr>
@@ -22086,6 +22389,11 @@
 <td>dynamic</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
 <td><code>client_server.request.hold_take</code>, <code>client_server.request.hold_take_default</code>, <code>client_server.request.hold_feed</code>, <code>client_server.request.hold_values</code>, <code>client_server.request.hold_end_lost</code>, <code>client_server.request.hold_describe</code>, <code>client_server.request.extended_unknown</code></td>
+</tr>
+<tr>
+<td>dynamic</td>
+<td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)</td>
+<td><code>client_server.request.in_mount_call</code>, <code>client_server.request.in_mount_write</code>, <code>client_server.request.in_two_mounts_write</code>, <code>client_server.request.at_in_mount_write</code>, <code>client_server.request.in_load_commit</code>, <code>client_server.request.in_two_loads_commit</code></td>
 </tr>
 <tr>
 <td>dynamic</td>
@@ -22194,6 +22502,11 @@
 </tr>
 <tr>
 <td>explain</td>
+<td>ww_client_server's Error is the error answer of a request, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)</td>
+<td><code>client_server.error.mount_changed</code></td>
+</tr>
+<tr>
+<td>explain</td>
 <td>ww_client_server's Event is a protocol message, not a type of an API in the model</td>
 <td><code>client_server.event.stream_data_path</code>, <code>client_server.event.queued</code>, <code>client_server.event.common_error</code></td>
 </tr>
@@ -22226,6 +22539,11 @@
 <td>explain</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
 <td><code>client_server.request.hold_take</code>, <code>client_server.request.hold_take_default</code>, <code>client_server.request.hold_feed</code>, <code>client_server.request.hold_values</code>, <code>client_server.request.hold_end_lost</code>, <code>client_server.request.hold_describe</code>, <code>client_server.request.extended_unknown</code></td>
+</tr>
+<tr>
+<td>explain</td>
+<td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)</td>
+<td><code>client_server.request.in_mount_call</code>, <code>client_server.request.in_mount_write</code>, <code>client_server.request.in_two_mounts_write</code>, <code>client_server.request.at_in_mount_write</code>, <code>client_server.request.in_load_commit</code>, <code>client_server.request.in_two_loads_commit</code></td>
 </tr>
 <tr>
 <td>explain</td>
@@ -22329,6 +22647,11 @@
 </tr>
 <tr>
 <td>python</td>
+<td>ww_client_server's Error is the error answer of a request, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)</td>
+<td><code>client_server.error.mount_changed</code></td>
+</tr>
+<tr>
+<td>python</td>
 <td>ww_client_server's Event is a protocol message, not a type of an API in the model</td>
 <td><code>client_server.event.stream_data_path</code>, <code>client_server.event.queued</code>, <code>client_server.event.common_error</code></td>
 </tr>
@@ -22361,6 +22684,11 @@
 <td>python</td>
 <td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)</td>
 <td><code>client_server.request.hold_take</code>, <code>client_server.request.hold_take_default</code>, <code>client_server.request.hold_feed</code>, <code>client_server.request.hold_values</code>, <code>client_server.request.hold_end_lost</code>, <code>client_server.request.hold_describe</code>, <code>client_server.request.extended_unknown</code></td>
+</tr>
+<tr>
+<td>python</td>
+<td>ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)</td>
+<td><code>client_server.request.in_mount_call</code>, <code>client_server.request.in_mount_write</code>, <code>client_server.request.in_two_mounts_write</code>, <code>client_server.request.at_in_mount_write</code>, <code>client_server.request.in_load_commit</code>, <code>client_server.request.in_two_loads_commit</code></td>
 </tr>
 <tr>
 <td>python</td>
@@ -22462,6 +22790,18 @@
 <td>EVO-84 / the reserved bit after priority is the flag of the request context; no sender ever set it</td>
 </tr>
 <tr>
+<td><code>arming.refusal.ended</code></td>
+<td>EVO-116 / ww_arming on w1.0: the time in force, ages, the result of the steps and whether the outputs were kept</td>
+</tr>
+<tr>
+<td><code>arming.state.armed</code></td>
+<td>EVO-116 / ww_arming on w1.0: the time in force, ages, the result of the steps and whether the outputs were kept</td>
+</tr>
+<tr>
+<td><code>arming.state.ended</code></td>
+<td>EVO-116 / ww_arming on w1.0: the time in force, ages, the result of the steps and whether the outputs were kept</td>
+</tr>
+<tr>
 <td><code>stdlib.si.dim.volt</code></td>
 <td>EVO-47 / exact_units UNIT-9: a Dim starts with the MarkerId of its system (exact_units::Si here), then as many exponents as the system has</td>
 </tr>
@@ -22520,6 +22860,10 @@
 <tr>
 <td><code>stdlib.si.magnitude.rejected</code></td>
 <td>EVO-43 / Magnitude's Irrational becomes Symbols with mu0 and g (exact_units NUM-10), and MAX_FACTORS 16 gives 4 more prime slots</td>
+</tr>
+<tr>
+<td><code>api.mount.presence.up</code></td>
+<td>EVO-117 / the bytes of a device from before the appended load, read as None; encoding None now writes its flag</td>
 </tr>
 <tr>
 <td><code>stdlib.si.offset.celsius</code></td>
@@ -22712,7 +23056,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

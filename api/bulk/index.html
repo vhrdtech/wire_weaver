@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4341,6 +4370,8 @@
       
         
       
+        
+      
     
     
     
@@ -5028,6 +5059,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/lifecycle/" class="md-nav__link">
         
   
@@ -5055,14 +5113,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/arming/" class="md-nav__link">
+      <a href="../../advanced/holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6153,6 +6211,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6885,6 +6949,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../advanced/run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6913,10 +7058,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6934,8 +7079,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12905,7 +13050,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15572,6 +15717,8 @@
       
         
       
+        
+      
     
     
     
@@ -15657,7 +15804,7 @@ this:</p>
   verdict is <code>Stuck</code> too.</li>
 </ul>
 <h2 id="sending-from-a-host">Sending from a host<a class="headerlink" href="#sending-from-a-host" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-item-wire-weaver-client-can-bulk-bulktransfer-wi-5539f3" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-can-bulk-bulktransfer-wi-5539f3" href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs#L295-L317"><code>BulkTransfer</code></a> needs the <abbr title="Controller Area Network">CAN</abbr> bus, a target, the data, and a configuration:</p>
+<p><a aria-describedby="vz-card-item-wire-weaver-client-can-bulk-bulktransfer-wi-5539f3" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-can-bulk-bulktransfer-wi-5539f3" href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs#L295-L317"><code>BulkTransfer</code></a> needs the <abbr title="Controller Area Network">CAN</abbr> bus, a target, the data, and a configuration:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Gives the image to every node with the trait, and returns the ones that don&#39;t have it now.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">bus</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">CanBus</span><span class="p">,</span>
@@ -15675,7 +15822,7 @@ this:</p>
 </span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span>
 </span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The result has a <a aria-describedby="vz-card-item-wire-weaver-client-can-bulk-nodestatus-wire-b4d925" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-can-bulk-nodestatus-wire-b4d925" href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs#L169-L195"><code>NodeStatus</code></a> for each node: <code>Done</code>, <code>Failed</code> with the reason, <code>Silent</code>, or <code>Stuck</code>. The host only
+<p>The result has a <a aria-describedby="vz-card-item-wire-weaver-client-can-bulk-nodestatus-wire-b4d925" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-client-can-bulk-nodestatus-wire-b4d925" href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs#L169-L195"><code>NodeStatus</code></a> for each node: <code>Done</code>, <code>Failed</code> with the reason, <code>Silent</code>, or <code>Stuck</code>. The host only
 knows nodes that answered, so a node that is switched off is missing from the list. Name the nodes that have to take
 part with <code>expect</code>, and such a node appears as <code>Silent</code>. <code>progress()</code> returns a channel that shows the state of every
 node while the transfer runs.</p>
@@ -15883,9 +16030,9 @@ them again only once for all nodes that miss it.</p>
 </table>
 <p>A <abbr title="Controller Area Network">CAN</abbr> bus has at most 63 nodes, loses few frames, and lets every node answer. Asking all nodes after each burst is
 cheap there. The node then needs a small bitmap and no timers, and the host alone decides how much of the bus is used.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-bulk-transfer-807c89" role="tooltip"><strong>bulk transfer</strong>: The same bytes from a host to many nodes of a bus at once, cut into chunks, with a verdict from each node; the host sends again only the chunks that somebody misses.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-can-bulk-bulktransfer-wi-5539f3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs#L295-L317">struct wire_weaver_client::can::bulk::BulkTransfer</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">BulkTransfer</span>
-</code></pre></div></div><div class="vz-card-doc"><p>One transfer to many nodes. Nothing happens on its own: <a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs#L413-L417">BulkTransfer::run</a> does the work.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver_client/src/can/bulk.rs:295</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs#L295-L317">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-can-bulk-nodestatus-wire-b4d925" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs#L169-L195">enum wire_weaver_client::can::bulk::NodeStatus</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">NodeStatus</span>
-</code></pre></div></div><div class="vz-card-doc"><p>How a node is in a transfer.</p></div><div class="vz-card-where">wire_weaver_client/src/can/bulk.rs:169</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs#L169-L195">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver_client/src/can/bulk.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-chunk-c426f3" role="tooltip"><strong>chunk</strong>: A part of a bulk transfer that travels in one message, 128 bytes on classic CAN and 240 bytes on CAN FD by default.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-bulk-transfer-807c89" role="tooltip"><strong>bulk transfer</strong>: The same bytes from a host to many nodes of a bus at once, cut into chunks, with a verdict from each node; the host sends again only the chunks that somebody misses.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-can-bulk-bulktransfer-wi-5539f3" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs#L295-L317">struct wire_weaver_client::can::bulk::BulkTransfer</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">BulkTransfer</span>
+</code></pre></div></div><div class="vz-card-doc"><p>One transfer to many nodes. Nothing happens on its own: <a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs#L413-L417">BulkTransfer::run</a> does the work.</p></div><div class="vz-card-more">The docs go on in the source</div><div class="vz-card-where">wire_weaver_client/src/can/bulk.rs:295</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs#L295-L317">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs">File on GitHub</a></div></div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-client-can-bulk-nodestatus-wire-b4d925" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs#L169-L195">enum wire_weaver_client::can::bulk::NodeStatus</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">NodeStatus</span>
+</code></pre></div></div><div class="vz-card-doc"><p>How a node is in a transfer.</p></div><div class="vz-card-where">wire_weaver_client/src/can/bulk.rs:169</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs#L169-L195">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver_client/src/can/bulk.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-chunk-c426f3" role="tooltip"><strong>chunk</strong>: A part of a bulk transfer that travels in one message, 128 bytes on classic CAN and 240 bytes on CAN FD by default.</div></div>
 
 
 
@@ -15978,7 +16125,7 @@ cheap there. The node then needs a small bitmap and no timers, and the host alon
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

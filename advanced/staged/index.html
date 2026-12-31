@@ -19,7 +19,7 @@
         <link rel="prev" href="../board_calls_board/">
       
       
-        <link rel="next" href="../lifecycle/">
+        <link rel="next" href="../arming/">
       
       
         
@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4341,6 +4370,8 @@
       
         
       
+        
+      
     
     
     
@@ -4946,6 +4977,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#staged-values-in-a-mount-slot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Staged values in a mount slot
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -5017,6 +5059,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../lifecycle/" class="md-nav__link">
         
   
@@ -5044,14 +5113,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../arming/" class="md-nav__link">
+      <a href="../holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6142,6 +6211,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6874,6 +6949,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6902,10 +7058,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6923,8 +7079,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12894,7 +13050,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15369,6 +15525,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#staged-values-in-a-mount-slot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Staged values in a mount slot
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -15497,6 +15664,8 @@
   
     
     
+      
+        
       
         
       
@@ -15772,6 +15941,28 @@ cycle of leg 0, which is still staged. A dynamic client calls <code>commit</code
 <p>The device answers a commit with <code>Written</code> once every handler ran. A commit with nothing staged also answers
 <code>Written</code>. When a handler returns an error, the commit still runs the handlers after it, and it answers with the first
 error. A commit to a path with no staged property under it is refused with <code>OperationNotSupported</code>.</p>
+<h3 id="staged-values-in-a-mount-slot">Staged values in a mount slot<a class="headerlink" href="#staged-values-in-a-mount-slot" title="Permanent link">&para;</a></h3>
+<p>Values staged in a <a aria-describedby="vz-card-term-mount-module-28a40e" class="vz-ref vz-term" data-vz-card="vz-card-term-mount-module-28a40e" href="/glossary/#term-mount-module">mount module</a> go when the module is replaced, also by the same module loaded again. A slot that
+counts its loads tells the two apart, and a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> names the count in each commit that it sends there. The slot
+compares it before the commit runs. When the count is another one, the slot applies nothing and answers
+<code>MountChanged</code>.</p>
+<p>A slot that forwards to another process has a link to that <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> for each client. When the link fails, the values
+that the client staged through it count as lost, even if the backend itself goes on: it may keep them for each
+connection. The next commit that names the count of that time is answered <code>MountChanged</code>, and the slot counts one more
+load.</p>
+<p>A commit by a <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a> names no count. The slot can't tell which load its values were staged in, so nothing
+protects it. After the module was replaced, such a commit applies what is staged in the new module, and it answers
+<code>Written</code> even when that is nothing. A slot in firmware refuses it only while no write has reached the module since its
+load. A slot that forwards to another process always passes it on. Open a view of the slot to commit there safely.</p>
+<p>The client's view of a slot remembers which staged values were written through it. A commit through the view that would
+miss some of them fails with <code>Error::StagedLost</code>, which lists their names. Write those values again and send the commit
+again. A commit that ran before the module was replaced succeeds as usual, also when its answer comes later.</p>
+<p>After a reconnect the client counts every staged value of a mounted API as lost. The device may have started again, and
+then its slot counts the first load again, with nothing staged. The link doesn't tell a start from a short gap, so a
+commit after a gap fails too.</p>
+<p>A device that counts loads but is too old to know them in a commit refuses the commit with <code>OperationNotSupported</code>.</p>
+<p>The count is one byte and wraps. A module replaced exactly 256 times, or a multiple of that, while one commit is on its
+way isn't noticed.</p>
 <h2 id="requests-at-a-shared-time">Requests at a shared time<a class="headerlink" href="#requests-at-a-shared-time" title="Permanent link">&para;</a></h2>
 <p>A timed request carries a time and another request: <code>RequestKind::At { t, kind }</code>. The time is <abbr title="Coordinated Universal Time">UTC</abbr> in microseconds, as
 the device's shared clock (<code>Clock::shared_now</code> of <code>ww_timebase</code>) counts it. <a href="../device_time/">Device time and clock
@@ -15971,7 +16162,7 @@ takes about 240 bytes more than a plain one. The queue adds about 3.9 <abbr titl
 know, because a write to a staged property does nothing visible until a commit.</p>
 <p>The <a aria-describedby="vz-card-term-evolution-checker-ca4e56" class="vz-ref vz-term" data-vz-card="vz-card-term-evolution-checker-ca4e56" href="/glossary/#term-evolution-checker">evolution checker</a> treats <code>#[staged]</code> as part of the property. Adding it or taking it away breaks the
 <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>, because a client of the other version would not send the commit (<a href="../../evolution/rules_api/#streams-and-properties">Rules for APIs</a>).</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-staged-property-f56377" role="tooltip"><strong>staged property</strong>: A writable property marked <code>#[staged]</code>: a write to it is checked and kept, and takes effect at the next commit.</div><div class="vz-card vz-card-term" id="vz-card-term-commit-7fae83" role="tooltip"><strong>commit</strong>: A request that applies every staged value at or under its path at once, in the order the API declares the properties.</div><div class="vz-card vz-card-term" id="vz-card-term-timed-request-bac190" role="tooltip"><strong>timed request</strong>: A request that carries a time and another request, which the device runs when its shared clock reaches that time.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-api-trait-fef0df" role="tooltip"><strong>API trait</strong>: A Rust trait marked <code>#[ww_trait]</code> or <code>#[ww_api_root]</code> that describes what a device offers: methods, properties, streams, sinks and nested traits.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-module-28a40e" role="tooltip"><strong>mount module</strong>: A backend in the firmware's own process, such as a WireWeaver server compiled to wasm and run by an interpreter, served from a mount slot without a link.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-global-trait-path-ee0609" role="tooltip"><strong>global trait path</strong>: A trait's crate, version and name, such as <code>ww_gpio::Bank</code>: a host finds a standard trait by it wherever it sits in a device's API.</div><div class="vz-card vz-card-term" id="vz-card-term-evolution-checker-ca4e56" role="tooltip"><strong>evolution checker</strong>: The tool behind <code>ww api check</code> and <code>ww api diff</code> that compares two snapshots of an API and says whether a change keeps compatibility.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-staged-property-f56377" role="tooltip"><strong>staged property</strong>: A writable property marked <code>#[staged]</code>: a write to it is checked and kept, and takes effect at the next commit.</div><div class="vz-card vz-card-term" id="vz-card-term-commit-7fae83" role="tooltip"><strong>commit</strong>: A request that applies every staged value at or under its path at once, in the order the API declares the properties.</div><div class="vz-card vz-card-term" id="vz-card-term-timed-request-bac190" role="tooltip"><strong>timed request</strong>: A request that carries a time and another request, which the device runs when its shared clock reaches that time.</div></div>
 
 
 
@@ -16032,13 +16223,13 @@ know, because a write to a staged property does nothing visible until a commit.<
         
         
           
-          <a href="../lifecycle/" class="md-footer__link md-footer__link--next" aria-label="Next: When the host goes away">
+          <a href="../arming/" class="md-footer__link md-footer__link--next" aria-label="Next: Arming a level">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                When the host goes away
+                Arming a level
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -16064,7 +16255,7 @@ know, because a write to a staged property does nothing visible until a commit.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

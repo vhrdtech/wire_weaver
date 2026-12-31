@@ -16,10 +16,10 @@
       
       
       
-        <link rel="prev" href="../lifecycle/">
+        <link rel="prev" href="../staged/">
       
       
-        <link rel="next" href="../../api/metadata/">
+        <link rel="next" href="../lifecycle/">
       
       
         
@@ -30,7 +30,7 @@
     
     
       
-        <title>Arming a level through a trait - WireWeaver</title>
+        <title>Arming a level - WireWeaver</title>
       
     
     
@@ -127,7 +127,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Arming a level through a trait
+              Arming a level
             
           </span>
         </div>
@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4341,6 +4370,8 @@
       
         
       
+        
+      
     
     
     
@@ -4878,33 +4909,6 @@
                   
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../lifecycle/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  When the host goes away
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
     
   
   
@@ -4924,7 +4928,7 @@
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Arming a level
 
     
   </span>
@@ -4941,7 +4945,7 @@
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Arming a level
 
     
   </span>
@@ -4967,10 +4971,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#the-three-calls" class="md-nav__link">
+  <a href="#what-arming-does" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The three calls
+        What arming does
       </span>
     </span>
   </a>
@@ -4978,22 +4982,44 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#opting-in" class="md-nav__link">
+  <a href="#in-a-program" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Opting in
+        In a program
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Opting in">
+    <nav class="md-nav" aria-label="In a program">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#showing-who-has-a-level" class="md-nav__link">
+  <a href="#ping-from-your-own-loop" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Showing who has a level
+        Ping from your own loop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#let-the-library-ping" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Let the library ping
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#disarming" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Disarming
       </span>
     </span>
   </a>
@@ -5006,22 +5032,105 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#when-an-arming-ends" class="md-nav__link">
+  <a href="#when-the-arming-is-lost" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        When an arming ends
+        When the arming is lost
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="When an arming ends">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-device-does-when-a-program-dies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the device does when a program dies
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the device does when a program dies">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#work-before-the-safe-values" class="md-nav__link">
+  <a href="#what-the-ww-hub-adds" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Work before the safe values
+        What the ww hub adds
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#levels-that-keep-going" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Levels that keep going
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-that-serve-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Devices that serve holds
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python-and-ww" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Python and <code>ww</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-the-firmware-of-another-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From the firmware of another board
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-the-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In the API
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="In the API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#showing-who-has-a-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Showing who has a level
       </span>
     </span>
   </a>
@@ -5042,8 +5151,41 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="In the firmware">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-an-arming-ends-on-the-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When an arming ends on the device
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When an arming ends on the device">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#work-before-the-safe-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Work before the safe values
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#showing-all-levels-in-one-place" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Showing all levels in one place
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#what-a-person-can-choose" class="md-nav__link">
@@ -5087,6 +5229,60 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../holds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Holds, the older way
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -6170,6 +6366,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6902,6 +7104,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6930,10 +7213,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6951,8 +7234,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12922,7 +13205,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15364,10 +15647,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#the-three-calls" class="md-nav__link">
+  <a href="#what-arming-does" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        The three calls
+        What arming does
       </span>
     </span>
   </a>
@@ -15375,22 +15658,44 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#opting-in" class="md-nav__link">
+  <a href="#in-a-program" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Opting in
+        In a program
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Opting in">
+    <nav class="md-nav" aria-label="In a program">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#showing-who-has-a-level" class="md-nav__link">
+  <a href="#ping-from-your-own-loop" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Showing who has a level
+        Ping from your own loop
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#let-the-library-ping" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Let the library ping
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#disarming" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Disarming
       </span>
     </span>
   </a>
@@ -15403,22 +15708,105 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#when-an-arming-ends" class="md-nav__link">
+  <a href="#when-the-arming-is-lost" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        When an arming ends
+        When the arming is lost
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="When an arming ends">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-device-does-when-a-program-dies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the device does when a program dies
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the device does when a program dies">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#work-before-the-safe-values" class="md-nav__link">
+  <a href="#what-the-ww-hub-adds" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Work before the safe values
+        What the ww hub adds
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#levels-that-keep-going" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Levels that keep going
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#devices-that-serve-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Devices that serve holds
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python-and-ww" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Python and <code>ww</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-the-firmware-of-another-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From the firmware of another board
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#in-the-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        In the API
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="In the API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#showing-who-has-a-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Showing who has a level
       </span>
     </span>
   </a>
@@ -15439,8 +15827,41 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="In the firmware">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-an-arming-ends-on-the-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When an arming ends on the device
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When an arming ends on the device">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#work-before-the-safe-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Work before the safe values
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#showing-all-levels-in-one-place" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Showing all levels in one place
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#what-a-person-can-choose" class="md-nav__link">
@@ -15606,6 +16027,8 @@
       
         
       
+        
+      
     
     
     
@@ -15654,15 +16077,19 @@
   
 
 
-<h1 id="arming-a-level-through-a-trait">Arming a level through a trait<a class="headerlink" href="#arming-a-level-through-a-trait" title="Permanent link">&para;</a></h1>
-<p>A motor must stop when the program that drives it crashes. The device can do that by itself when it knows two things:
-which program is in charge, and which values are safe. The trait <code>ww_arming::Arming</code> gives an API three calls for the
-first, and <code>#[safe(..)]</code> declares the second.</p>
-<p>This page is for the author of an API and of its firmware. It shows how a <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> opts in, what the device
-does when a program is gone, and what the firmware has to provide.</p>
-<h2 id="the-three-calls">The three calls<a class="headerlink" href="#the-three-calls" title="Permanent link">&para;</a></h2>
-<p>A program is in charge of a level from its <code>arm</code> until the end of this <strong><a aria-describedby="vz-card-term-arming-322ce1" class="vz-ref vz-term" data-vz-card="vz-card-term-arming-322ce1" href="/glossary/#term-arming">arming</a></strong>. It draws one random number, its id,
-and uses it for every level that it arms. The id is a secret: whoever knows it can keep the level armed or end it.</p>
+<h1 id="arming-a-level">Arming a level<a class="headerlink" href="#arming-a-level" title="Permanent link">&para;</a></h1>
+<p>A script switches a power supply on, starts a test that runs for hours, and crashes. The supply knows nothing of it and
+stays on. That is often what you want, because a tool that sets a voltage and exits must not switch the supply off. For
+a motor or a heater it is not.</p>
+<p>To <strong>arm</strong> a <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> is to tell the device that your program is in charge of it. The device then writes the
+level's <strong><a aria-describedby="vz-card-term-safe-value-ccbe35" class="vz-ref vz-term" data-vz-card="vz-card-term-safe-value-ccbe35" href="/glossary/#term-safe-value">safe values</a></strong> by itself when your program is gone. This page shows what a program does, what
+the device does, and what the firmware has to provide.</p>
+<p>The example is the bench supply. Its API is <a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and its simulated device and
+programs are in <code>examples/bench_supply</code>.</p>
+<h2 id="what-arming-does">What arming does<a class="headerlink" href="#what-arming-does" title="Permanent link">&para;</a></h2>
+<p>A program draws one random number, its id, and uses it for every level that it arms. The id is a secret, because
+whoever knows it can keep the level armed or end the arming. The time from <code>arm</code> to its end is one <strong><a aria-describedby="vz-card-term-arming-322ce1" class="vz-ref vz-term" data-vz-card="vz-card-term-arming-322ce1" href="/glossary/#term-arming">arming</a></strong>.</p>
+<p>The API's author mounts the trait <code>ww_arming::Arming</code> in a level. It has three calls.</p>
 <table>
 <thead>
 <tr>
@@ -15673,7 +16100,7 @@ and uses it for every level that it arms. The id is a secret: whoever knows it c
 <tbody>
 <tr>
 <td><code>arm(id, take)</code></td>
-<td>Takes the level for the program. <code>take</code> has the program's name and the time it asks for. The answer is the time in force.</td>
+<td>Takes the level for the program. <code>take</code> has the program's name and the time it asks for.</td>
 </tr>
 <tr>
 <td><code>ping(id)</code></td>
@@ -15681,64 +16108,12 @@ and uses it for every level that it arms. The id is a secret: whoever knows it c
 </tr>
 <tr>
 <td><code>disarm(id, how)</code></td>
-<td>Ends the arming. <code>how</code> says whether the program is done, is gone, or leaves the outputs on.</td>
+<td>Ends the arming, and says whether the program is done, is gone, or leaves the outputs on.</td>
 </tr>
 </tbody>
 </table>
-<p>A program pings every quarter of the time in force, so two pings in a row may get lost. It has to ping every level that
-it armed, because each level has a deadline of its own.</p>
-<p>A ping never arms a level. When the time is over, the end is final, and a late ping is answered with the error
-<code>NotArmed</code>. The error says how the arming ended and whether the safe values are written. The program then has to arm the
-level again, so it can't miss that the outputs were off meanwhile. After a restart of the device the answer is
-<code>NotArmed::UnknownId</code>.</p>
-<p>Sending <code>arm</code> or <code>disarm</code> twice does the same as sending it once, so a program repeats a call whose answer got lost.
-While one program has the level, <code>arm</code> of another is refused with <code>InUse</code> and the name of the first.</p>
-<div class="admonition note">
-<p class="admonition-title">Two ways to the same protection</p>
-<p><a href="../lifecycle/">Holds</a> protect a level too, with requests of their own that the client library, the hub and
-<code>ww</code> know. <code>Arming</code> is a trait like any other and takes less flash, but a host program has to call it by itself
-today. A device uses one of the two, not both.</p>
-</div>
-<h2 id="opting-in">Opting in<a class="headerlink" href="#opting-in" title="Permanent link">&para;</a></h2>
-<p>A level opts in by mounting the trait next to its declaration of the time and the safe values:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// Moves by itself, so it needs a program.</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[ww_trait]</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="cp">#[lifecycle(hold = required, time = </span><span class="s">&quot;500 ms&quot;</span><span class="cp">, time_max = </span><span class="s">&quot;1 s&quot;</span><span class="cp">, steps = </span><span class="s">&quot;ramps the speed down&quot;</span><span class="cp">, limit = </span><span class="s">&quot;800 ms&quot;</span><span class="cp">)]</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="cp">#[effect(actuate)]</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Motor</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="sd">/// Who watches it.</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">arming</span><span class="p">:</span><span class="w"> </span><span class="n">ww_arming</span><span class="p">::</span><span class="nc">Arming</span><span class="p">);</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="sd">/// Bridge on</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="cp">#[safe(false)]</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">enabled</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">);</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="p">}</span>
-</span></code></pre></div>
-<p>The arguments of <code>#[lifecycle(..)]</code> and the events of <code>#[safe(..)]</code> are those of
-<a href="../lifecycle/#declaring-it-in-the-api">holds</a>. With <code>hold = required</code>, the device refuses to move anything on this
-level until a program has armed it. With <code>hold = optional</code>, the level works without a program too.</p>
-<p>The code generator binds the trait to the level around it, so the firmware has no <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> for the three calls. It
-refuses an API where that can't work:</p>
-<ul>
-<li>A level has the trait and no <code>hold = ..</code>. Once one level has the trait, every level with a <code>hold = ..</code> needs it too.</li>
-<li>A level with a declaration is inside another one. Both would write the same outputs, with two programs in charge.</li>
-<li>The trait is mounted twice in one level, or in an array.</li>
-</ul>
-<p>A level without the trait generates nothing and costs 0 bytes.</p>
-<h3 id="showing-who-has-a-level">Showing who has a level<a class="headerlink" href="#showing-who-has-a-level" title="Permanent link">&para;</a></h3>
-<p>The trait has a fourth, optional item: the property <code>state</code>. It names the program that has the level and tells how the
-last arming ended. Viewers can <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> it. A small firmware leaves it out with
-<code>omit = ["motor.arming.state"]</code> in its <code>ww_codegen!</code> call.</p>
-<h2 id="when-an-arming-ends">When an arming ends<a class="headerlink" href="#when-an-arming-ends" title="Permanent link">&para;</a></h2>
-<p>The device ends an arming at its deadline, when <code>disarm</code> arrives, and when it is about to restart. It then does the
-following in this order:</p>
-<ol>
-<li>It drops what still waits for the level: requests at a <a href="../staged/">shared time</a>, staged values, and open sinks. A
-   write that was sent before the end can't switch the output on after it.</li>
-<li>It calls the driver, when the declaration has <code>steps = ".."</code>.</li>
-<li>It writes the safe values, each through the property's own handler. It counts the ones that fail, and <code>state</code> and
-   <code>NotArmed</code> show the count.</li>
-</ol>
-<p>Until this is over, the level refuses every write, and the device refuses a reset.</p>
+<p>The <strong>time in force</strong> is the time the device granted. A program pings every quarter of it, so two pings in a row may get
+lost. It pings every level that it armed, because each level has a deadline of its own.</p>
 <figure class="vz-figure" markdown="0">
 <svg class="vz-svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-label="The end of an arming on a time axis: the program pings a motor and stops; at the deadline the device drops what waits for the level, then the driver ramps the speed down, then the device writes the safe values; the level refuses writes from the deadline until the values are written, and a ping that comes after the deadline is answered with NotArmed" xmlns="http://www.w3.org/2000/svg">
   <!-- the lanes -->
@@ -15781,62 +16156,389 @@ following in this order:</p>
 the safe values. A ping in between is too late.</figcaption>
 </figure>
 
-<p>A busy device can come to its deadline while a ping waits in its receive queue. It reads what has arrived first, so
-such a ping still counts. A host that never stops sending can't use this to keep an output on: the device stops after
-64 messages or 100 ms.</p>
-<p>The three calls run as they arrive. The device refuses them in a multi request and at a shared time, because a ping
-that waits in the device could outlive its program.</p>
-<h3 id="work-before-the-safe-values">Work before the safe values<a class="headerlink" href="#work-before-the-safe-values" title="Permanent link">&para;</a></h3>
-<p>Some outputs can't just be switched off. The driver of a motor may have to ramp the speed down first. It implements
-<a aria-describedby="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver/src/lifecycle.rs#L83-L99"><code>wire_weaver::lifecycle::Lifecycle</code></a>, and the device calls it until it is done or until the <code>limit</code> of the
-declaration is over:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// Brings the motor to a stop before its bridge goes off: one wait of 100 ms.</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[derive(Default)]</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Brake</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="n">fails</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="p">}</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Lifecycle</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Brake</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">on_host_lost</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_now</span><span class="p">:</span><span class="w"> </span><span class="nc">Instant</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Step</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">fails</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nc">Step</span><span class="p">::</span><span class="nc">Failed</span><span class="p">;</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="nc">Step</span><span class="p">::</span><span class="nc">Again</span><span class="p">(</span><span class="nc">Millis</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="p">}</span>
+<p>A program does not use the three calls directly. The client library has <code>arm(who)</code> on every level that mounts the
+trait, and adds the pings, the id, and the refusals that this page describes. The raw calls are for tests only.</p>
+<h2 id="in-a-program">In a program<a class="headerlink" href="#in-a-program" title="Permanent link">&para;</a></h2>
+<p><code>arm</code> takes the name that other programs see. Arm the channel before you switch anything on. If another program has the
+level, <code>arm</code> fails with <code>InUse</code> and that program's name, while your output is still off.</p>
+<h3 id="ping-from-your-own-loop">Ping from your own loop<a class="headerlink" href="#ping-from-your-own-loop" title="Permanent link">&para;</a></h3>
+<p>A program that pings from the loop that does the work loses the level when that loop hangs. This is the protection that
+you usually want:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">armed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="nf">arm</span><span class="p">(</span><span class="s">&quot;soak test&quot;</span><span class="p">).</span><span class="nf">send</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nf">turn_on</span><span class="p">(</span><span class="n">device</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">for</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="n">rounds</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">measured</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">channel</span><span class="p">.</span><span class="nf">read_measured</span><span class="p">().</span><span class="nf">read</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;{}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">measured</span><span class="p">.</span><span class="n">voltage</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="n">armed</span><span class="p">.</span><span class="nf">alive</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="n">tokio</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="nf">sleep</span><span class="p">(</span><span class="n">armed</span><span class="p">.</span><span class="nf">ping_every</span><span class="p">()).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">}</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">armed</span><span class="p">.</span><span class="nf">disarm</span><span class="p">(</span><span class="nc">End</span><span class="p">::</span><span class="nc">Closed</span><span class="p">).</span><span class="nf">send</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
-<p>This driver asks for another call after 100 ms each time and never finishes, so the limit of 800 ms ends its work. The
-device writes the safe values in any case, also when a step fails.</p>
+<p><code>alive</code> sends a ping when one is due, and fails once the level is lost. Call it every <code>ping_every</code>, which is a quarter
+of the time in force.</p>
+<h3 id="let-the-library-ping">Let the library ping<a class="headerlink" href="#let-the-library-ping" title="Permanent link">&para;</a></h3>
+<p><code>auto_ping</code> lets the client library ping from its event loop:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">armed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">device</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">channel</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">arm</span><span class="p">(</span><span class="s">&quot;soak test&quot;</span><span class="p">)</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="p">.</span><span class="nf">auto_ping</span><span class="p">()</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="p">.</span><span class="nf">send</span><span class="p">()</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="nf">turn_on</span><span class="p">(</span><span class="n">device</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span></code></pre></div>
+<p>A ping from the library says only that the process runs and the link works. It goes on when your own loop hangs, so use
+it for a program that has no loop to call <code>alive</code> from, such as a script that waits for a key.</p>
+<h3 id="disarming">Disarming<a class="headerlink" href="#disarming" title="Permanent link">&para;</a></h3>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">armed</span><span class="p">.</span><span class="nf">disarm</span><span class="p">(</span><span class="nc">End</span><span class="p">::</span><span class="nc">Closed</span><span class="p">).</span><span class="nf">send</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>How the arming ends</th>
+<th>What the device does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>End::Closed</code></td>
+<td>Writes the <code>closed</code> values.</td>
+</tr>
+<tr>
+<td><code>End::Leave</code></td>
+<td>Writes nothing: the output stays on, and nobody watches it. Refused where a program is required.</td>
+</tr>
+<tr>
+<td>The <code>Armed</code> handle is dropped</td>
+<td>Writes the <code>lost</code> values, because the program did not say that it is done.</td>
+</tr>
+<tr>
+<td>The program is killed</td>
+<td>Writes the <code>lost</code> values after the time in force, or at once through the hub.</td>
+</tr>
+</tbody>
+</table>
+<p><code>Armed</code> has <code>time</code>, the time in force, and <code>keeps_going</code>, which <a href="#levels-that-keep-going">a person's choice</a> sets.
+<code>time(..)</code> on the request asks for another time, and the device cuts it to the longest one the level allows.</p>
+<h2 id="when-the-arming-is-lost">When the arming is lost<a class="headerlink" href="#when-the-arming-is-lost" title="Permanent link">&para;</a></h2>
+<p>A ping never arms a level. When the time is over the end is final, and the device answers a late ping with <code>NotArmed</code>,
+which says why the arming ended and whether the safe values are written. After a restart the device no longer knows the
+id.</p>
+<p>In the client library, a lost arming is the error <code>Error::ArmingLost</code>. It says which level, why, how long ago, and how
+many safe values failed. After a loss these rules apply:</p>
+<ul>
+<li><code>alive</code> and <code>check</code> on the handle fail with <code>ArmingLost</code>.</li>
+<li>Every call and write at or under the level through this connection fails with it too, also one that waits to be sent.
+  Reading goes on.</li>
+<li>The library never arms the level again by itself. The program arms it again, and switches its outputs on again.</li>
+<li>The refusal lasts until the program arms the level again or drops the old handle.</li>
+</ul>
+<p>The refusal helps the program and is no protection. Where a program is required, the device refuses the writes itself.
+Where it is optional, the level is open again on the device, so this check is what keeps a lost program from switching
+the output on.</p>
+<h2 id="what-the-device-does-when-a-program-dies">What the device does when a program dies<a class="headerlink" href="#what-the-device-does-when-a-program-dies" title="Permanent link">&para;</a></h2>
+<p>When a program is killed, its pings stop. The device waits for the time in force, then writes the <code>lost</code> values. It does
+this also when no host is connected, and when the link is down.</p>
+<p>A program that loses its link and is back within the time goes on with the same arming, and the output never changed.
+The arming belongs to the program, not to its <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>.</p>
+<h3 id="what-the-ww-hub-adds">What the ww hub adds<a class="headerlink" href="#what-the-ww-hub-adds" title="Permanent link">&para;</a></h3>
+<p>A program that connects through the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> needs nothing more. Before it arms a level, the client library tells the hub
+which level it arms. The hub then does three things:</p>
+<ul>
+<li>When the program's process ends, the hub disarms the level at once and does not wait for the time to run out.</li>
+<li>A level with <code>#[claim]</code> is claimed together with the arming, so other programs cannot write to it meanwhile.
+  <code>without_claim</code> arms the level alone. A level of an API mounted in a slot takes no claim.
+  See <a href="../hub_claims/">claims</a>.</li>
+<li><code>ww hub armed</code> lists who has armed which level, and <code>ww hub disarm</code> ends an arming for a person. The device records
+  that a person stopped it.</li>
+</ul>
+<p>The hub never pings for a program, so a hub that hangs cannot hide a crash. An older hub does not know this call. It
+passes the pings on, and the library writes one warning. The device alone then ends the arming, after the time in force.
+On such a hub, another program's claim on the level keeps the pings out, and the arming is lost.</p>
+<h2 id="levels-that-keep-going">Levels that keep going<a class="headerlink" href="#levels-that-keep-going" title="Permanent link">&para;</a></h2>
+<p>With <code>keep_going = allowed</code> in the declaration, a person can choose that a level stays on when its program is gone. This
+suits a test that runs over a weekend while the PC restarts. The device then answers <code>arm</code> with <code>keeps_going</code>, which
+<code>Armed::keeps_going</code> returns. A program that relies on the safe values checks it first.</p>
+<h2 id="devices-that-serve-holds">Devices that serve holds<a class="headerlink" href="#devices-that-serve-holds" title="Permanent link">&para;</a></h2>
+<p><a href="../holds/">Holds</a> are the older way to the same protection, with requests of their own. A device serves one of the two,
+not both. The client library, <code>ww</code>, and Python choose by the device's API: a level with the trait is armed.</p>
+<p>A device with holds is reached with <code>hold(who)</code>, as <a href="../holds/">its page</a> describes. It refuses an arming, and a device
+that is armed refuses a hold. The simulated bench supply serves holds with <code>--holds</code>:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>bench_supply<span class="w"> </span>--example<span class="w"> </span>bench_supply_sim<span class="w"> </span>--<span class="w"> </span>--holds
+</span></code></pre></div>
+<h2 id="python-and-ww">Python and <code>ww</code><a class="headerlink" href="#python-and-ww" title="Permanent link">&para;</a></h2>
+<p>In Python, <code>level.arm("name")</code> is a <code>with</code> block. A normal end of the block disarms the level, and an exception counts
+as a loss. A script that pings from its own loop says <code>auto_ping=False</code>, and <code>ping()</code> raises <code>wire_weaver.ArmingLost</code> once
+the level is lost:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">with</span> <span class="n">channel</span><span class="o">.</span><span class="n">arm</span><span class="p">(</span><span class="s2">&quot;soak test&quot;</span><span class="p">,</span> <span class="n">time</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">auto_ping</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="k">as</span> <span class="n">armed</span><span class="p">:</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">channel</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">rounds</span><span class="p">):</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">channel</span><span class="o">.</span><span class="n">measured</span><span class="o">.</span><span class="n">read</span><span class="p">()[</span><span class="s2">&quot;voltage&quot;</span><span class="p">])</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>        <span class="n">armed</span><span class="o">.</span><span class="n">ping</span><span class="p">()</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+</span></code></pre></div>
+<p>A script with no such loop lets the library ping:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">with</span> <span class="n">channel</span><span class="o">.</span><span class="n">arm</span><span class="p">(</span><span class="s2">&quot;soak test&quot;</span><span class="p">):</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="n">channel</span><span class="o">.</span><span class="n">set_output</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;output on, Enter disarms the channel&quot;</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="nb">input</span><span class="p">()</span>
+</span></code></pre></div>
+<p><code>ww arm motor -- ./spin.py</code> runs any program with the level armed. The level is disarmed when that program ends with 0,
+and counts as lost otherwise. <code>ww lifecycle show</code> prints the values that a level declares, and <code>ww lifecycle test</code>
+tries them on a device.</p>
+<h2 id="from-the-firmware-of-another-board">From the firmware of another board<a class="headerlink" href="#from-the-firmware-of-another-board" title="Permanent link">&para;</a></h2>
+<p>A controller can arm a level of the board that it drives. When the controller resets or its cable breaks, the other
+board writes the safe values. The <a href="../board_calls_board/">client for firmware</a> does this with the feature <code>arming</code> of
+<code>ww_device</code>.</p>
+<p>The firmware makes one <code>Program</code> at its start, from 64 random bits and a name. Take new bits after every reset, for
+example from the random number generator of the chip. With the same bits after a reset, the board would continue the
+arming from before it. The generated client of a level that mounts the trait has the method <code>arm_path</code>, which says where
+the level is.</p>
+<p>In async firmware, one task pings while another future does the work:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="sd">/// Does `work` with the motor armed.</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">with_motor_armed</span><span class="p">(</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="n">remote</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="n">remote</span><span class="p">::</span><span class="nc">Remote</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="nc">SimClock</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="n">me</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">Program</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="n">work</span><span class="p">:</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">Future</span><span class="o">&lt;</span><span class="nc">Output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">MotorError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">link</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">remote</span><span class="p">.</span><span class="nf">link</span><span class="p">();</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">motor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">remote</span><span class="p">.</span><span class="nf">motor</span><span class="p">().</span><span class="nf">arm_path</span><span class="p">();</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">armed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">link</span><span class="p">.</span><span class="nf">arm</span><span class="p">(</span><span class="n">me</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">motor</span><span class="p">,</span><span class="w"> </span><span class="nb">None</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="nf">select</span><span class="p">(</span><span class="n">link</span><span class="p">.</span><span class="nf">ping_while_armed</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">armed</span><span class="p">),</span><span class="w"> </span><span class="n">work</span><span class="p">).</span><span class="k">await</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">        </span><span class="nc">Either</span><span class="p">::</span><span class="nc">First</span><span class="p">(</span><span class="n">lost</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">lost</span><span class="p">.</span><span class="nf">into</span><span class="p">()),</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">        </span><span class="nc">Either</span><span class="p">::</span><span class="nc">Second</span><span class="p">(())</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="n">link</span><span class="p">.</span><span class="nf">disarm</span><span class="p">(</span><span class="n">armed</span><span class="p">,</span><span class="w"> </span><span class="nc">End</span><span class="p">::</span><span class="nc">Closed</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">),</span>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The pings are sent ahead of calls that wait for their answers. Each ping needs a free slot, so give the <code>Peer</code> one slot
+more than the number of calls that run at once. A slot of <code>ARMING_SLOT_LEN</code> bytes, which is 64, is long enough for the
+calls of the trait.</p>
+<p>This task keeps pinging when another task hangs. To cover that case, let the loop that does the work call <code>ping</code>
+instead of <code>ping_while_armed</code>. Blocking firmware always works this way:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sd">/// Calls `step` with the motor armed until it returns `false`.</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">step_motor</span><span class="p">(</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="n">remote</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Remote</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="n">me</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">Program</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="k">mut</span><span class="w"> </span><span class="n">step</span><span class="p">:</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nb">FnMut</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Remote</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">MotorError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">motor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">remote</span><span class="p">.</span><span class="nf">motor</span><span class="p">().</span><span class="nf">arm_path</span><span class="p">();</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">armed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">remote</span><span class="p">.</span><span class="nf">link</span><span class="p">().</span><span class="nf">arm</span><span class="p">(</span><span class="n">me</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">motor</span><span class="p">,</span><span class="w"> </span><span class="nb">None</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span><span class="n">remote</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">        </span><span class="n">remote</span><span class="p">.</span><span class="nf">link</span><span class="p">().</span><span class="nf">ping</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">armed</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">remote</span><span class="p">.</span><span class="nf">link</span><span class="p">().</span><span class="nf">disarm</span><span class="p">(</span><span class="n">armed</span><span class="p">,</span><span class="w"> </span><span class="nc">End</span><span class="p">::</span><span class="nc">Closed</span><span class="p">)</span><span class="o">?</span><span class="p">)</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>ping</code> sends nothing until a ping is due, so the loop can call it on every pass. It has to do so more often than every
+quarter of the time in force. A blocking call sends no pings while it waits, so its timeout has to be shorter than that
+too.</p>
+<p>The rules after a loss differ from those of the client library on a PC:</p>
+<ul>
+<li><code>ping</code> returns <code>ArmingLost</code>, which says that the other board ended the arming, or that no ping was answered in time.
+  The loss is final for this <code>Armed</code>.</li>
+<li>The client does not refuse later calls to the level. Where a program is optional, the other board takes such a write,
+  so the firmware itself has to stop writing.</li>
+<li>A dropped <code>Armed</code> sends nothing. The level stays armed until the time in force is over. Call <code>disarm</code> to end the
+  arming at once.</li>
+</ul>
+<h2 id="in-the-api">In the API<a class="headerlink" href="#in-the-api" title="Permanent link">&para;</a></h2>
+<p>A level opts in by mounting the trait next to its declaration of the time and the safe values. The bench supply lets a
+program arm each output channel:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="cp">#[lifecycle(hold = optional, time = </span><span class="s">&quot;2 s&quot;</span><span class="cp">, time_max = </span><span class="s">&quot;10 s&quot;</span><span class="cp">, keep_going = allowed)]</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="cp">#[claim(exclusive)]</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="cp">#[label(</span><span class="s">&quot;CH1, left terminals&quot;</span><span class="cp">, </span><span class="s">&quot;CH2, right terminals&quot;</span><span class="cp">)]</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">channel</span><span class="p">[]:</span><span class="w"> </span><span class="nc">Channel</span><span class="p">);</span>
+</span></code></pre></div>
+<p>The channel mounts the trait as one of its items:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="sd">/// Lets a program take the channel, so that the output goes off when the program is gone.</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">arming</span><span class="p">:</span><span class="w"> </span><span class="n">ww_arming</span><span class="p">::</span><span class="nc">Arming</span><span class="p">);</span>
+</span></code></pre></div>
+<p>The declaration and its values are those of <a href="../lifecycle/">the lifecycle attributes</a>. Their argument <code>hold = ..</code> says
+whether a program is required: <code>required</code> refuses to move anything on the level until a program has armed it, and
+<code>optional</code> lets the level work without a program too.</p>
+<p>The code generator binds the trait to the level around it, so the firmware has no <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> for the three calls. It
+refuses an API where that cannot work:</p>
+<ul>
+<li>A level has the trait and no <code>hold = ..</code>. When the trait is mounted with <code>#[optional]</code>, the server leaves it out there
+  instead. A reusable trait can offer the arming this way, and each API that mounts it decides.</li>
+<li>One level of the API has the trait, and another level with <code>hold = ..</code> does not.</li>
+<li>A level with a declaration is inside another one. Both would write the same outputs, with two deadlines.</li>
+<li>The trait is mounted twice in one level, or as an array.</li>
+</ul>
+<p>A level without the trait generates nothing and costs 0 bytes.</p>
+<h3 id="showing-who-has-a-level">Showing who has a level<a class="headerlink" href="#showing-who-has-a-level" title="Permanent link">&para;</a></h3>
+<p>The trait has a fourth, optional item: the property <code>state</code>. For an armed level it has the program's name, the time in
+force, and how long ago the program took the level. After an arming it says how long ago and why that ended:</p>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>What happened</th>
+<th>Values written</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Closed</code></td>
+<td>The program was done.</td>
+<td><code>closed</code></td>
+</tr>
+<tr>
+<td><code>TimeOver</code></td>
+<td>No ping came in time.</td>
+<td><code>lost</code></td>
+</tr>
+<tr>
+<td><code>Lost</code></td>
+<td>A hub said that the program is gone, or its link went down.</td>
+<td><code>lost</code></td>
+</tr>
+<tr>
+<td><code>Stopped</code></td>
+<td>A person ended it.</td>
+<td><code>lost</code></td>
+</tr>
+<tr>
+<td><code>Left</code></td>
+<td>The program left the outputs on.</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>GoingDown</code>, <code>Start</code></td>
+<td>The device was about to restart, or started.</td>
+<td><code>going_down</code>, <code>start</code></td>
+</tr>
+</tbody>
+</table>
+<p>The end also has how the driver's steps went, how many safe values failed, and whether the outputs stayed on (<code>kept</code>).</p>
+<p>Viewers can <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <code>state</code>. A ping sends them no update, so an age counts from when its value was sent. A
+small firmware leaves the property out with <code>omit = ["motor.arming.state"]</code> in its <code>ww_codegen!</code> call.</p>
 <h2 id="in-the-firmware">In the firmware<a class="headerlink" href="#in-the-firmware" title="Permanent link">&para;</a></h2>
 <p>The feature <code>arming</code> of <code>ww_device</code> has the table of the armed levels. The table is a <code>static</code>, sized by the generated
 constant <code>PLACES</code>, and it reads the declared values from the generated <code>ARMING</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">use</span><span class="w"> </span><span class="k">crate</span><span class="p">::</span><span class="n">machine</span><span class="p">::</span><span class="n">blocking_impl</span><span class="p">;</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_device</span><span class="p">::</span><span class="n">arming</span><span class="p">::</span><span class="nc">Arms</span><span class="p">;</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">static</span><span class="w"> </span><span class="no">ARMS</span><span class="p">:</span><span class="w"> </span><span class="nc">Arms</span><span class="o">&lt;</span><span class="p">{</span><span class="w"> </span><span class="n">blocking_impl</span><span class="p">::</span><span class="no">PLACES</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arms</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">blocking_impl</span><span class="p">::</span><span class="no">ARMING</span><span class="p">);</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="sd">/// Who has armed which channel, with a place for each (`hold_elements`). A firmware keeps it in a `static`.</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">ChannelArms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arms</span><span class="o">&lt;</span><span class="p">{</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="no">PLACES</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="sd">/// Who has armed which channel.</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="k">static</span><span class="w"> </span><span class="no">ARMS</span><span class="p">:</span><span class="w"> </span><span class="nc">ChannelArms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ChannelArms</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api_impl</span><span class="p">::</span><span class="no">ARMING</span><span class="p">);</span>
 </span></code></pre></div>
-<p>The generated code asks the server struct for the table's gate before it runs a handler. A device that shows <code>state</code>
-also hands out the table:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">lifecycle_gate</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">Gate</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">arms</span><span class="p">.</span><span class="nf">gate</span><span class="p">()</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">}</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="sd">/// The generated server reads the property `state` here.</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="k">fn</span><span class="w"> </span><span class="nf">arming</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">MachineArms</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">arms</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">}</span>
+<p>The server struct hands out the table's gate. The generated code asks it before it runs a handler, which is how a level
+refuses a write while it goes to its safe values:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">lifecycle_gate</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">Gate</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">holds</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">        </span><span class="nb">Some</span><span class="p">(</span><span class="n">holds</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">holds</span><span class="p">.</span><span class="nf">gate</span><span class="p">(),</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">        </span><span class="nb">None</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">arms</span><span class="p">.</span><span class="nf">gate</span><span class="p">(),</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Each server of the device then gets the same table with <code>with_arming</code>, so a level armed over USB counts on Ethernet
-too. Up to four servers share one table. Call <code>on_device_start</code> before the server's loop, which writes the <code>start</code>
-values, and <code>on_going_down</code> before a restart.</p>
+<p>The bench supply answers holds as well, so its gate is that of whichever table the device serves. A device that only
+arms returns <code>self.arms.gate()</code>. A device that shows <code>state</code> also hands out the table:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="sd">/// The generated server reads the property `state` of each channel here.</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">arming</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="nc">ChannelArms</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">arms</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The backend hands out the generated levels, with their declared values:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">levels</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;&amp;</span><span class="k">mut</span><span class="w"> </span><span class="k">dyn</span><span class="w"> </span><span class="nc">Levels</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">    </span><span class="nb">Some</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Each server of the device gets the same table with <code>with_arming</code>, so a level armed over USB counts on Ethernet too. Up
+to four servers share one table:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">ww_server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">ws_server</span><span class="p">(</span><span class="nf">link_config</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">conn</span><span class="p">,</span><span class="w"> </span><span class="nc">TokioClock</span><span class="p">::</span><span class="nf">new</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buffers</span><span class="p">)</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">with_arming</span><span class="p">(</span><span class="n">server</span><span class="p">.</span><span class="n">arms</span><span class="p">)</span>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">with_send_limit</span><span class="p">(</span><span class="no">SEND_LIMIT</span><span class="p">);</span>
+</span></code></pre></div>
+<p>Call <code>on_device_start</code> before the server's loop, which writes the <code>start</code> values, and <code>on_going_down</code> before a restart.
+The safe value of an output arrives in the ordinary handler of the property:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="sd">/// The device itself writes `false` here when the program that armed or holds the channel is gone.</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_channel_output_on</span><span class="p">(</span>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">    </span><span class="n">index_chain</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">ww_client_server</span><span class="p">::</span><span class="nc">ResourceIndex</span><span class="p">;</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">    </span><span class="n">value</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">SetResult</span><span class="o">&lt;</span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">reason</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">match</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="nf">switch</span><span class="p">(</span><span class="n">index_chain</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nc">Set</span><span class="p">,</span>
+</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="nc">OutputError</span><span class="p">::</span><span class="nc">NoVoltageSet</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">&quot;no voltage set&quot;</span><span class="p">,</span>
+</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">&quot;the load would draw more than current_limit&quot;</span><span class="p">,</span>
+</span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">    </span><span class="p">};</span>
+</span><span id="__span-15-13"><a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="w">    </span><span class="nc">SetError</span><span class="p">(</span><span class="nc">CommonError</span><span class="p">::</span><span class="nc">Refused</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-15-14"><a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="w">        </span><span class="n">reason</span><span class="p">:</span><span class="w"> </span><span class="nc">Detail</span><span class="p">::</span><span class="nf">text</span><span class="p">(</span><span class="n">reason</span><span class="p">),</span>
+</span><span id="__span-15-15"><a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="w">    </span><span class="p">})</span>
+</span><span id="__span-15-16"><a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="p">}</span>
+</span></code></pre></div>
 <p>The protection holds under these conditions:</p>
 <ul>
 <li>Every write to a medium ends in time. A host that stops reading can block a server in the middle of a write.
-  <code>with_send_limit</code>, from the feature <code>send-limit</code>, gives up such a write and drops the link. Its time adds to the
-  time that the safe values take.</li>
+  <code>with_send_limit</code>, from the feature <code>send-limit</code>, gives up such a write and drops the link. Its time adds to the time
+  that the safe values take.</li>
 <li>Every handler returns in time, because the device never interrupts one.</li>
 <li>All servers with one table run at one priority on one core.</li>
 <li>A server that armed a level keeps running, because it ends the arming. The levels of a dropped server go to the
   others.</li>
+</ul>
+<p>The link sessions of armed programs are safe from other hosts. When a new host finds every session taken, it never gets
+the one of a program that has a level.</p>
+<h2 id="when-an-arming-ends-on-the-device">When an arming ends on the device<a class="headerlink" href="#when-an-arming-ends-on-the-device" title="Permanent link">&para;</a></h2>
+<p>The device ends an arming at its deadline, when <code>disarm</code> arrives, and when it is about to restart. It then does the
+following in this order:</p>
+<ol>
+<li>It drops what still waits for the level: requests at a <a href="../staged/">shared time</a>, staged values, and open sinks. A
+   write that was sent before the end cannot switch the output on after it.</li>
+<li>It calls the driver, when the declaration has <code>steps = ".."</code>.</li>
+<li>It writes the safe values, each through the property's own handler. It counts the ones that fail, and <code>state</code> and
+   <code>NotArmed</code> show the count.</li>
+</ol>
+<p>Until this is over, the level refuses every write, and the device refuses a reset.</p>
+<p>A busy device can come to its deadline while a ping waits in its receive queue. It reads what has arrived first, so such
+a ping still counts. A host that never stops sending cannot use this to keep an output on: the device stops after 64
+messages or 100 ms.</p>
+<p>The three calls run as they arrive. The device refuses them in a multi request and at a shared time, because a ping that
+waits in the device could outlive its program.</p>
+<h3 id="work-before-the-safe-values">Work before the safe values<a class="headerlink" href="#work-before-the-safe-values" title="Permanent link">&para;</a></h3>
+<p>Some outputs cannot just be switched off, because the driver of a motor may have to ramp the speed down first. Such a
+level declares the steps and their limit:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="sd">/// Moves by itself, so it needs a program.</span>
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="cp">#[lifecycle(hold = required, time = </span><span class="s">&quot;500 ms&quot;</span><span class="cp">, time_max = </span><span class="s">&quot;1 s&quot;</span><span class="cp">, steps = </span><span class="s">&quot;ramps the speed down&quot;</span><span class="cp">, limit = </span><span class="s">&quot;800 ms&quot;</span><span class="cp">)]</span>
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="cp">#[effect(actuate)]</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="k">trait</span><span class="w"> </span><span class="nc">Motor</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w">    </span><span class="sd">/// Who watches it.</span>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">arming</span><span class="p">:</span><span class="w"> </span><span class="n">ww_arming</span><span class="p">::</span><span class="nc">Arming</span><span class="p">);</span>
+</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">    </span><span class="sd">/// Bridge on</span>
+</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">    </span><span class="cp">#[safe(false)]</span>
+</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">enabled</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">);</span>
+</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The driver implements <a aria-describedby="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver/src/lifecycle.rs#L83-L99"><code>wire_weaver::lifecycle::Lifecycle</code></a>, and the device calls it until it is done or until the
+<code>limit</code> of the declaration is over:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="sd">/// Brings the motor to a stop before its bridge goes off: asks again every 100 ms whether it stands still.</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="cp">#[derive(Default)]</span>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Brake</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="w">    </span><span class="n">fails</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="w">    </span><span class="n">is_still</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span>
+</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="p">}</span>
+</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>
+</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Lifecycle</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Brake</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">on_host_lost</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">_now</span><span class="p">:</span><span class="w"> </span><span class="nc">Instant</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Step</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">fails</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-11"><a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nc">Step</span><span class="p">::</span><span class="nc">Failed</span><span class="p">;</span>
+</span><span id="__span-17-12"><a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-17-13"><a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">is_still</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-17-14"><a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nc">Step</span><span class="p">::</span><span class="nc">Done</span><span class="p">;</span>
+</span><span id="__span-17-15"><a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-17-16"><a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a><span class="w">        </span><span class="nc">Step</span><span class="p">::</span><span class="nc">Again</span><span class="p">(</span><span class="nc">Millis</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="mi">100</span><span class="p">))</span>
+</span><span id="__span-17-17"><a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-17-18"><a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>This driver asks for another call after 100 ms, until the motor stands still. When the motor never does, the limit of
+800 ms ends the wait. The device writes the safe values in any case, also when a step fails.</p>
+<h3 id="showing-all-levels-in-one-place">Showing all levels in one place<a class="headerlink" href="#showing-all-levels-in-one-place" title="Permanent link">&para;</a></h3>
+<p>The table also answers for the whole device, without the property <code>state</code>. A firmware can build a property of its own
+from these:</p>
+<ul>
+<li><code>armed</code> lists the armed levels, each with the program, the time in force, and its age.</li>
+<li><code>last_end</code> has the last arming that ended, also when a program has the level again. After a restart it is the start.</li>
+<li><code>changes</code> counts when one of the two changes.</li>
 </ul>
 <h3 id="what-a-person-can-choose">What a person can choose<a class="headerlink" href="#what-a-person-can-choose" title="Permanent link">&para;</a></h3>
 <p>The firmware can offer two settings for each level, and keep them in its <a href="../../basic/settings/">settings</a>:</p>
@@ -15845,74 +16547,214 @@ values, and <code>on_going_down</code> before a restart.</p>
 <li><code>set_without_host</code> lets the level go on without a program. The API has to allow it with <code>keep_going = allowed</code>.</li>
 </ul>
 <h2 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h2>
-<p>The rows with "the trait Arming" below come from the same board as those for holds, with three armed levels. Each
-size is the difference to a firmware that takes no holds.</p>
-<p>commit 3dc538c851 of 27 Dec 2026</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-z, sync</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="go">  no declaration, with the feature lifecycle           552 B       0 B</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="go">  one level that can be held                         21264 B     400 B</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="go">  each level more                                      378 B     228 B</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="go">  room for 64 bytes of the holder&#39;s values            2644 B      64 B</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="go">  a board: 3 levels, observes, streams               22392 B     816 B</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="go">    the board with SmallHolds                        16748 B     480 B</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="go">    the board with the trait Arming instead           9880 B     272 B</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="go">      more for its observed property state            3400 B     288 B</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="go">      more for a limit on a stuck send                 512 B       0 B</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="go">  no declaration, with the feature lifecycle          1340 B       0 B</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="go">  one level that can be held                         21788 B     392 B</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="go">  each level more                                      337 B     228 B</span>
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="go">  room for 64 bytes of the holder&#39;s values            2640 B      64 B</span>
-</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="go">  a board: 3 levels, 2 servers, observes, streams    27076 B     824 B</span>
-</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="go">    of it, a holder&#39;s own values                      2728 B     192 B</span>
-</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="go">    of it, the detailed report                        2968 B     144 B</span>
-</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="go">    the board with SmallHolds, without both          21436 B     488 B</span>
-</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="go">    more for choices of a person, stored               156 B      44 B</span>
-</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="go">    more to show open holds and the last action        352 B       0 B</span>
-</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="go">    the levels declared, with holds = false           -344 B       0 B</span>
-</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="go">    the board with the trait Arming instead          11836 B     272 B</span>
-</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="go">      more for its observed property state            4072 B     288 B</span>
-</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="go">      more for a limit on a stuck send                2312 B       0 B</span>
-</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>
-</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-3, sync</span>
-</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="go">  no declaration, with the feature lifecycle           928 B       0 B</span>
-</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="go">  one level that can be held                         30516 B     400 B</span>
-</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="go">  each level more                                     2856 B     228 B</span>
-</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="go">  room for 64 bytes of the holder&#39;s values            4748 B      64 B</span>
-</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="go">  a board: 3 levels, observes, streams               37456 B     816 B</span>
-</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="go">    the board with SmallHolds                        27664 B     480 B</span>
-</span><span id="__span-4-35"><a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a><span class="go">    the board with the trait Arming instead          15756 B     272 B</span>
-</span><span id="__span-4-36"><a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a><span class="go">      more for its observed property state            5660 B     288 B</span>
-</span><span id="__span-4-37"><a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a><span class="go">      more for a limit on a stuck send                 160 B       0 B</span>
-</span><span id="__span-4-38"><a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a>
-</span><span id="__span-4-39"><a id="__codelineno-4-39" name="__codelineno-4-39" href="#__codelineno-4-39"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async</span>
-</span><span id="__span-4-40"><a id="__codelineno-4-40" name="__codelineno-4-40" href="#__codelineno-4-40"></a><span class="go">  no declaration, with the feature lifecycle          1176 B       0 B</span>
-</span><span id="__span-4-41"><a id="__codelineno-4-41" name="__codelineno-4-41" href="#__codelineno-4-41"></a><span class="go">  one level that can be held                         30676 B     392 B</span>
-</span><span id="__span-4-42"><a id="__codelineno-4-42" name="__codelineno-4-42" href="#__codelineno-4-42"></a><span class="go">  each level more                                     2673 B     228 B</span>
-</span><span id="__span-4-43"><a id="__codelineno-4-43" name="__codelineno-4-43" href="#__codelineno-4-43"></a><span class="go">  room for 64 bytes of the holder&#39;s values            4728 B      64 B</span>
-</span><span id="__span-4-44"><a id="__codelineno-4-44" name="__codelineno-4-44" href="#__codelineno-4-44"></a><span class="go">  a board: 3 levels, 2 servers, observes, streams    42200 B     824 B</span>
-</span><span id="__span-4-45"><a id="__codelineno-4-45" name="__codelineno-4-45" href="#__codelineno-4-45"></a><span class="go">    of it, a holder&#39;s own values                      4836 B     192 B</span>
-</span><span id="__span-4-46"><a id="__codelineno-4-46" name="__codelineno-4-46" href="#__codelineno-4-46"></a><span class="go">    of it, the detailed report                        4800 B     144 B</span>
-</span><span id="__span-4-47"><a id="__codelineno-4-47" name="__codelineno-4-47" href="#__codelineno-4-47"></a><span class="go">    the board with SmallHolds, without both          32480 B     488 B</span>
-</span><span id="__span-4-48"><a id="__codelineno-4-48" name="__codelineno-4-48" href="#__codelineno-4-48"></a><span class="go">    more for choices of a person, stored               756 B      44 B</span>
-</span><span id="__span-4-49"><a id="__codelineno-4-49" name="__codelineno-4-49" href="#__codelineno-4-49"></a><span class="go">    more to show open holds and the last action        380 B       0 B</span>
-</span><span id="__span-4-50"><a id="__codelineno-4-50" name="__codelineno-4-50" href="#__codelineno-4-50"></a><span class="go">    the levels declared, with holds = false           -848 B       0 B</span>
-</span><span id="__span-4-51"><a id="__codelineno-4-51" name="__codelineno-4-51" href="#__codelineno-4-51"></a><span class="go">    the board with the trait Arming instead          16804 B     272 B</span>
-</span><span id="__span-4-52"><a id="__codelineno-4-52" name="__codelineno-4-52" href="#__codelineno-4-52"></a><span class="go">      more for its observed property state            6604 B     288 B</span>
-</span><span id="__span-4-53"><a id="__codelineno-4-53" name="__codelineno-4-53" href="#__codelineno-4-53"></a><span class="go">      more for a limit on a stuck send                2128 B       0 B</span>
-</span><span id="__span-4-54"><a id="__codelineno-4-54" name="__codelineno-4-54" href="#__codelineno-4-54"></a>
-</span><span id="__span-4-55"><a id="__codelineno-4-55" name="__codelineno-4-55" href="#__codelineno-4-55"></a><span class="go">  first column flash, second static memory</span>
+<p>An armed level costs flash for the calls and the table, static memory for each level, and some time for
+each ping. The numbers below come from a board with three such levels, which also observes a property and streams. Its
+twin without the trait <code>Arming</code> has the same resources.</p>
+<p>The steps in the lower half run in <abbr title="Quick Emulator">QEMU</abbr>, with a program on its link and all three levels armed. For each step you see
+three numbers:</p>
+<ul>
+<li>The instructions, from the packet that arrives to the answer that leaves. <abbr title="Quick Emulator">QEMU</abbr> doesn't count cycles, and a Cortex-M7
+  needs another number of them.</li>
+<li>The stack that the step uses below the task's own frame.</li>
+<li>The largest stack frame that one of the called functions can have, with its name. A function that returns early may
+  use less than its frame.</li>
+</ul>
+<p>commit 33dca8518d of 30 Dec 2026</p>
+<p>These are the blocking server's costs at the firmware's profile <code>fw-z</code> (<code>opt-level = "z"</code>):</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="go">armed levels, thumbv6m-none-eabi (Cortex-M0+), fw-z, sync</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="go">  a board that observes and streams:                 flash     static memory</span>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="go">  without arming                                   37506 B            1048 B</span>
+</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="go">  3 levels armed                                   50762 B            1752 B</span>
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="go">    more than without                              13256 B             704 B</span>
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="go">    of it, the property state                       3532 B             288 B</span>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="go">  through the link:                               instr.    stack largest frame</span>
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="go">  arm                                               7306   1488 B    696 B  blocking::Core::receive</span>
+</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="go">  a write to an armed level                         7838   2448 B   1248 B  blocking::Core::run</span>
+</span><span id="__span-18-10"><a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="go">  ping                                              6670   1488 B    696 B  blocking::Core::receive</span>
+</span><span id="__span-18-11"><a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="go">  the deadline check, 3 levels armed                1183    516 B    368 B  link::Session::poll_transmit</span>
+</span><span id="__span-18-12"><a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="go">  a deadline is over, its safe value is written     7416   1624 B   1248 B  blocking::Core::run</span>
+</span><span id="__span-18-13"><a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="go">  disarm                                           12701   2448 B   1248 B  blocking::Core::run</span>
+</span><span id="__span-18-14"><a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="go">  one level pinged once a second                    7853 instructions a second</span>
+</span><span id="__span-18-15"><a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="go">  3 levels, 8 pings a second each                 188472 instructions a second</span>
+</span><span id="__span-18-16"><a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="go">  without arming:</span>
+</span><span id="__span-18-17"><a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="go">  a write                                           4429   1816 B   1016 B  blocking::Core::receive</span>
+</span><span id="__span-18-18"><a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a><span class="go">  a look at the clock, nothing due                   143    516 B    368 B  link::Session::poll_transmit</span>
+</span><span id="__span-18-19"><a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a>
+</span><span id="__span-18-20"><a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a><span class="go">armed levels, thumbv7em-none-eabihf (Cortex-M7), fw-z, sync</span>
+</span><span id="__span-18-21"><a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a><span class="go">  a board that observes and streams:                 flash     static memory</span>
+</span><span id="__span-18-22"><a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a><span class="go">  without arming                                   36158 B            1048 B</span>
+</span><span id="__span-18-23"><a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a><span class="go">  3 levels armed                                   48302 B            1752 B</span>
+</span><span id="__span-18-24"><a id="__codelineno-18-24" name="__codelineno-18-24" href="#__codelineno-18-24"></a><span class="go">    more than without                              12144 B             704 B</span>
+</span><span id="__span-18-25"><a id="__codelineno-18-25" name="__codelineno-18-25" href="#__codelineno-18-25"></a><span class="go">    of it, the property state                       2428 B             288 B</span>
+</span><span id="__span-18-26"><a id="__codelineno-18-26" name="__codelineno-18-26" href="#__codelineno-18-26"></a><span class="go">  through the link:                               instr.    stack largest frame</span>
+</span><span id="__span-18-27"><a id="__codelineno-18-27" name="__codelineno-18-27" href="#__codelineno-18-27"></a><span class="go">  arm                                               5416   1344 B    672 B  blocking::Core::receive</span>
+</span><span id="__span-18-28"><a id="__codelineno-18-28" name="__codelineno-18-28" href="#__codelineno-18-28"></a><span class="go">  a write to an armed level                         5523   2240 B   1104 B  blocking::Core::run</span>
+</span><span id="__span-18-29"><a id="__codelineno-18-29" name="__codelineno-18-29" href="#__codelineno-18-29"></a><span class="go">  ping                                              4799   1344 B    672 B  blocking::Core::receive</span>
+</span><span id="__span-18-30"><a id="__codelineno-18-30" name="__codelineno-18-30" href="#__codelineno-18-30"></a><span class="go">  the deadline check, 3 levels armed                 584    220 B    352 B  link::Session::poll_transmit</span>
+</span><span id="__span-18-31"><a id="__codelineno-18-31" name="__codelineno-18-31" href="#__codelineno-18-31"></a><span class="go">  a deadline is over, its safe value is written     5110   1456 B   1104 B  blocking::Core::run</span>
+</span><span id="__span-18-32"><a id="__codelineno-18-32" name="__codelineno-18-32" href="#__codelineno-18-32"></a><span class="go">  disarm                                            9245   2240 B   1104 B  blocking::Core::run</span>
+</span><span id="__span-18-33"><a id="__codelineno-18-33" name="__codelineno-18-33" href="#__codelineno-18-33"></a><span class="go">  one level pinged once a second                    5383 instructions a second</span>
+</span><span id="__span-18-34"><a id="__codelineno-18-34" name="__codelineno-18-34" href="#__codelineno-18-34"></a><span class="go">  3 levels, 8 pings a second each                 129192 instructions a second</span>
+</span><span id="__span-18-35"><a id="__codelineno-18-35" name="__codelineno-18-35" href="#__codelineno-18-35"></a><span class="go">  without arming:</span>
+</span><span id="__span-18-36"><a id="__codelineno-18-36" name="__codelineno-18-36" href="#__codelineno-18-36"></a><span class="go">  a write                                           3063   1672 B   1000 B  blocking::Core::receive</span>
+</span><span id="__span-18-37"><a id="__codelineno-18-37" name="__codelineno-18-37" href="#__codelineno-18-37"></a><span class="go">  a look at the clock, nothing due                   103    220 B    352 B  link::Session::poll_transmit</span>
 </span></code></pre></div>
+<details class="note">
+<summary>The async server at <code>fw-z</code></summary>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="go">armed levels, thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="go">  a board that observes and streams:                 flash     static memory</span>
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="go">  without arming                                   53214 B            1944 B</span>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="go">  3 levels armed                                   69366 B            2648 B</span>
+</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="go">    more than without                              16152 B             704 B</span>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="go">    of it, the property state                       4248 B             288 B</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="go">  through the link:                               instr.    stack largest frame</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="go">  arm                                               9222   1696 B    760 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="go">  a write to an armed level                        10774   2280 B    784 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="go">  ping                                              8600   1696 B    760 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-11"><a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a><span class="go">  the deadline check, 3 levels armed                 460    472 B    344 B  arming_steps::device::serve</span>
+</span><span id="__span-19-12"><a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="go">  a deadline is over, its safe value is written     9439   2280 B    784 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-13"><a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="go">  disarm                                           15358   2280 B    784 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-14"><a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="go">  one level pinged once a second                    8600 instructions a second</span>
+</span><span id="__span-19-15"><a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a><span class="go">  3 levels, 8 pings a second each                 206400 instructions a second</span>
+</span><span id="__span-19-16"><a id="__codelineno-19-16" name="__codelineno-19-16" href="#__codelineno-19-16"></a><span class="go">  without arming:</span>
+</span><span id="__span-19-17"><a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a><span class="go">  a write                                           7761   1632 B    800 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-18"><a id="__codelineno-19-18" name="__codelineno-19-18" href="#__codelineno-19-18"></a><span class="go">  a look at the clock, nothing due                   388    416 B    408 B  arming_steps::device::serve</span>
+</span><span id="__span-19-19"><a id="__codelineno-19-19" name="__codelineno-19-19" href="#__codelineno-19-19"></a>
+</span><span id="__span-19-20"><a id="__codelineno-19-20" name="__codelineno-19-20" href="#__codelineno-19-20"></a><span class="go">armed levels, thumbv7em-none-eabihf (Cortex-M7), fw-z, use_async</span>
+</span><span id="__span-19-21"><a id="__codelineno-19-21" name="__codelineno-19-21" href="#__codelineno-19-21"></a><span class="go">  a board that observes and streams:                 flash     static memory</span>
+</span><span id="__span-19-22"><a id="__codelineno-19-22" name="__codelineno-19-22" href="#__codelineno-19-22"></a><span class="go">  without arming                                   49778 B            1944 B</span>
+</span><span id="__span-19-23"><a id="__codelineno-19-23" name="__codelineno-19-23" href="#__codelineno-19-23"></a><span class="go">  3 levels armed                                   63878 B            2648 B</span>
+</span><span id="__span-19-24"><a id="__codelineno-19-24" name="__codelineno-19-24" href="#__codelineno-19-24"></a><span class="go">    more than without                              14100 B             704 B</span>
+</span><span id="__span-19-25"><a id="__codelineno-19-25" name="__codelineno-19-25" href="#__codelineno-19-25"></a><span class="go">    of it, the property state                       3400 B             288 B</span>
+</span><span id="__span-19-26"><a id="__codelineno-19-26" name="__codelineno-19-26" href="#__codelineno-19-26"></a><span class="go">  through the link:                               instr.    stack largest frame</span>
+</span><span id="__span-19-27"><a id="__codelineno-19-27" name="__codelineno-19-27" href="#__codelineno-19-27"></a><span class="go">  arm                                               6643   1480 B    672 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-28"><a id="__codelineno-19-28" name="__codelineno-19-28" href="#__codelineno-19-28"></a><span class="go">  a write to an armed level                         7266   2000 B    712 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-29"><a id="__codelineno-19-29" name="__codelineno-19-29" href="#__codelineno-19-29"></a><span class="go">  ping                                              6049   1480 B    672 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-30"><a id="__codelineno-19-30" name="__codelineno-19-30" href="#__codelineno-19-30"></a><span class="go">  the deadline check, 3 levels armed                 286    328 B    248 B  arming_steps::device::serve</span>
+</span><span id="__span-19-31"><a id="__codelineno-19-31" name="__codelineno-19-31" href="#__codelineno-19-31"></a><span class="go">  a deadline is over, its safe value is written     6331   2000 B    712 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-32"><a id="__codelineno-19-32" name="__codelineno-19-32" href="#__codelineno-19-32"></a><span class="go">  disarm                                           10881   2000 B    712 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-33"><a id="__codelineno-19-33" name="__codelineno-19-33" href="#__codelineno-19-33"></a><span class="go">  one level pinged once a second                    6049 instructions a second</span>
+</span><span id="__span-19-34"><a id="__codelineno-19-34" name="__codelineno-19-34" href="#__codelineno-19-34"></a><span class="go">  3 levels, 8 pings a second each                 145176 instructions a second</span>
+</span><span id="__span-19-35"><a id="__codelineno-19-35" name="__codelineno-19-35" href="#__codelineno-19-35"></a><span class="go">  without arming:</span>
+</span><span id="__span-19-36"><a id="__codelineno-19-36" name="__codelineno-19-36" href="#__codelineno-19-36"></a><span class="go">  a write                                           5033   1376 B    736 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-19-37"><a id="__codelineno-19-37" name="__codelineno-19-37" href="#__codelineno-19-37"></a><span class="go">  a look at the clock, nothing due                   265    292 B    320 B  arming_steps::device::serve</span>
+</span></code></pre></div>
+</details>
+<details class="note">
+<summary>Both servers at <code>fw-3</code></summary>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="go">armed levels, thumbv6m-none-eabi (Cortex-M0+), fw-3, sync</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="go">  a board that observes and streams:                 flash     static memory</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="go">  without arming                                   48650 B            1048 B</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="go">  3 levels armed                                   71146 B            1752 B</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="go">    more than without                              22496 B             704 B</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="go">    of it, the property state                       6672 B             288 B</span>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="go">  through the link:                               instr.    stack largest frame</span>
+</span><span id="__span-20-8"><a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="go">  arm                                               4928   1344 B    688 B  blocking::Core::receive</span>
+</span><span id="__span-20-9"><a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="go">  a write to an armed level                         5294   2520 B   1344 B  blocking::Ctx::dispatch</span>
+</span><span id="__span-20-10"><a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="go">  ping                                              4438   1344 B    688 B  blocking::Core::receive</span>
+</span><span id="__span-20-11"><a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="go">  the deadline check, 3 levels armed                1017    492 B    344 B  link::Session::poll_transmit</span>
+</span><span id="__span-20-12"><a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="go">  a deadline is over, its safe value is written     5022   1744 B   1344 B  blocking::Ctx::dispatch</span>
+</span><span id="__span-20-13"><a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a><span class="go">  disarm                                            8315   2520 B   1344 B  blocking::Ctx::dispatch</span>
+</span><span id="__span-20-14"><a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="go">  one level pinged once a second                    5455 instructions a second</span>
+</span><span id="__span-20-15"><a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="go">  3 levels, 8 pings a second each                 130920 instructions a second</span>
+</span><span id="__span-20-16"><a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a><span class="go">  without arming:</span>
+</span><span id="__span-20-17"><a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a><span class="go">  a write                                           3004   1392 B    728 B  blocking::Core::receive</span>
+</span><span id="__span-20-18"><a id="__codelineno-20-18" name="__codelineno-20-18" href="#__codelineno-20-18"></a><span class="go">  a look at the clock, nothing due                   105    492 B    344 B  link::Session::poll_transmit</span>
+</span><span id="__span-20-19"><a id="__codelineno-20-19" name="__codelineno-20-19" href="#__codelineno-20-19"></a>
+</span><span id="__span-20-20"><a id="__codelineno-20-20" name="__codelineno-20-20" href="#__codelineno-20-20"></a><span class="go">armed levels, thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async</span>
+</span><span id="__span-20-21"><a id="__codelineno-20-21" name="__codelineno-20-21" href="#__codelineno-20-21"></a><span class="go">  a board that observes and streams:                 flash     static memory</span>
+</span><span id="__span-20-22"><a id="__codelineno-20-22" name="__codelineno-20-22" href="#__codelineno-20-22"></a><span class="go">  without arming                                   70998 B            1944 B</span>
+</span><span id="__span-20-23"><a id="__codelineno-20-23" name="__codelineno-20-23" href="#__codelineno-20-23"></a><span class="go">  3 levels armed                                   96034 B            2648 B</span>
+</span><span id="__span-20-24"><a id="__codelineno-20-24" name="__codelineno-20-24" href="#__codelineno-20-24"></a><span class="go">    more than without                              25036 B             704 B</span>
+</span><span id="__span-20-25"><a id="__codelineno-20-25" name="__codelineno-20-25" href="#__codelineno-20-25"></a><span class="go">    of it, the property state                       7996 B             288 B</span>
+</span><span id="__span-20-26"><a id="__codelineno-20-26" name="__codelineno-20-26" href="#__codelineno-20-26"></a><span class="go">  through the link:                               instr.    stack largest frame</span>
+</span><span id="__span-20-27"><a id="__codelineno-20-27" name="__codelineno-20-27" href="#__codelineno-20-27"></a><span class="go">  arm                                               6580   1628 B    840 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-28"><a id="__codelineno-20-28" name="__codelineno-20-28" href="#__codelineno-20-28"></a><span class="go">  a write to an armed level                         7686   2376 B    840 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-29"><a id="__codelineno-20-29" name="__codelineno-20-29" href="#__codelineno-20-29"></a><span class="go">  ping                                              6104   1628 B    840 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-30"><a id="__codelineno-20-30" name="__codelineno-20-30" href="#__codelineno-20-30"></a><span class="go">  the deadline check, 3 levels armed                 446    436 B    384 B  arming_steps::device::serve</span>
+</span><span id="__span-20-31"><a id="__codelineno-20-31" name="__codelineno-20-31" href="#__codelineno-20-31"></a><span class="go">  a deadline is over, its safe value is written     6749   2376 B    840 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-32"><a id="__codelineno-20-32" name="__codelineno-20-32" href="#__codelineno-20-32"></a><span class="go">  disarm                                           10500   2376 B    840 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-33"><a id="__codelineno-20-33" name="__codelineno-20-33" href="#__codelineno-20-33"></a><span class="go">  one level pinged once a second                    6104 instructions a second</span>
+</span><span id="__span-20-34"><a id="__codelineno-20-34" name="__codelineno-20-34" href="#__codelineno-20-34"></a><span class="go">  3 levels, 8 pings a second each                 146496 instructions a second</span>
+</span><span id="__span-20-35"><a id="__codelineno-20-35" name="__codelineno-20-35" href="#__codelineno-20-35"></a><span class="go">  without arming:</span>
+</span><span id="__span-20-36"><a id="__codelineno-20-36" name="__codelineno-20-36" href="#__codelineno-20-36"></a><span class="go">  a write                                           5539   1604 B    800 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-37"><a id="__codelineno-20-37" name="__codelineno-20-37" href="#__codelineno-20-37"></a><span class="go">  a look at the clock, nothing due                   393    388 B    432 B  arming_steps::device::serve</span>
+</span><span id="__span-20-38"><a id="__codelineno-20-38" name="__codelineno-20-38" href="#__codelineno-20-38"></a>
+</span><span id="__span-20-39"><a id="__codelineno-20-39" name="__codelineno-20-39" href="#__codelineno-20-39"></a><span class="go">armed levels, thumbv7em-none-eabihf (Cortex-M7), fw-3, sync</span>
+</span><span id="__span-20-40"><a id="__codelineno-20-40" name="__codelineno-20-40" href="#__codelineno-20-40"></a><span class="go">  a board that observes and streams:                 flash     static memory</span>
+</span><span id="__span-20-41"><a id="__codelineno-20-41" name="__codelineno-20-41" href="#__codelineno-20-41"></a><span class="go">  without arming                                   47854 B            1048 B</span>
+</span><span id="__span-20-42"><a id="__codelineno-20-42" name="__codelineno-20-42" href="#__codelineno-20-42"></a><span class="go">  3 levels armed                                   69350 B            1752 B</span>
+</span><span id="__span-20-43"><a id="__codelineno-20-43" name="__codelineno-20-43" href="#__codelineno-20-43"></a><span class="go">    more than without                              21496 B             704 B</span>
+</span><span id="__span-20-44"><a id="__codelineno-20-44" name="__codelineno-20-44" href="#__codelineno-20-44"></a><span class="go">    of it, the property state                       6216 B             288 B</span>
+</span><span id="__span-20-45"><a id="__codelineno-20-45" name="__codelineno-20-45" href="#__codelineno-20-45"></a><span class="go">  through the link:                               instr.    stack largest frame</span>
+</span><span id="__span-20-46"><a id="__codelineno-20-46" name="__codelineno-20-46" href="#__codelineno-20-46"></a><span class="go">  arm                                               3778   1024 B    648 B  blocking::Core::receive</span>
+</span><span id="__span-20-47"><a id="__codelineno-20-47" name="__codelineno-20-47" href="#__codelineno-20-47"></a><span class="go">  a write to an armed level                         3964   2216 B   1128 B  blocking::Ctx::dispatch</span>
+</span><span id="__span-20-48"><a id="__codelineno-20-48" name="__codelineno-20-48" href="#__codelineno-20-48"></a><span class="go">  ping                                              3224   1024 B    648 B  blocking::Core::receive</span>
+</span><span id="__span-20-49"><a id="__codelineno-20-49" name="__codelineno-20-49" href="#__codelineno-20-49"></a><span class="go">  the deadline check, 3 levels armed                 399    188 B    336 B  link::Session::poll_transmit</span>
+</span><span id="__span-20-50"><a id="__codelineno-20-50" name="__codelineno-20-50" href="#__codelineno-20-50"></a><span class="go">  a deadline is over, its safe value is written     3405   1488 B   1128 B  blocking::Ctx::dispatch</span>
+</span><span id="__span-20-51"><a id="__codelineno-20-51" name="__codelineno-20-51" href="#__codelineno-20-51"></a><span class="go">  disarm                                            6254   2216 B   1128 B  blocking::Ctx::dispatch</span>
+</span><span id="__span-20-52"><a id="__codelineno-20-52" name="__codelineno-20-52" href="#__codelineno-20-52"></a><span class="go">  one level pinged once a second                    3623 instructions a second</span>
+</span><span id="__span-20-53"><a id="__codelineno-20-53" name="__codelineno-20-53" href="#__codelineno-20-53"></a><span class="go">  3 levels, 8 pings a second each                  86952 instructions a second</span>
+</span><span id="__span-20-54"><a id="__codelineno-20-54" name="__codelineno-20-54" href="#__codelineno-20-54"></a><span class="go">  without arming:</span>
+</span><span id="__span-20-55"><a id="__codelineno-20-55" name="__codelineno-20-55" href="#__codelineno-20-55"></a><span class="go">  a write                                           2340    984 B    696 B  blocking::Core::receive</span>
+</span><span id="__span-20-56"><a id="__codelineno-20-56" name="__codelineno-20-56" href="#__codelineno-20-56"></a><span class="go">  a look at the clock, nothing due                    67    188 B    336 B  link::Session::poll_transmit</span>
+</span><span id="__span-20-57"><a id="__codelineno-20-57" name="__codelineno-20-57" href="#__codelineno-20-57"></a>
+</span><span id="__span-20-58"><a id="__codelineno-20-58" name="__codelineno-20-58" href="#__codelineno-20-58"></a><span class="go">armed levels, thumbv7em-none-eabihf (Cortex-M7), fw-3, use_async</span>
+</span><span id="__span-20-59"><a id="__codelineno-20-59" name="__codelineno-20-59" href="#__codelineno-20-59"></a><span class="go">  a board that observes and streams:                 flash     static memory</span>
+</span><span id="__span-20-60"><a id="__codelineno-20-60" name="__codelineno-20-60" href="#__codelineno-20-60"></a><span class="go">  without arming                                   72402 B            1944 B</span>
+</span><span id="__span-20-61"><a id="__codelineno-20-61" name="__codelineno-20-61" href="#__codelineno-20-61"></a><span class="go">  3 levels armed                                   93314 B            2648 B</span>
+</span><span id="__span-20-62"><a id="__codelineno-20-62" name="__codelineno-20-62" href="#__codelineno-20-62"></a><span class="go">    more than without                              20912 B             704 B</span>
+</span><span id="__span-20-63"><a id="__codelineno-20-63" name="__codelineno-20-63" href="#__codelineno-20-63"></a><span class="go">    of it, the property state                       4144 B             288 B</span>
+</span><span id="__span-20-64"><a id="__codelineno-20-64" name="__codelineno-20-64" href="#__codelineno-20-64"></a><span class="go">  through the link:                               instr.    stack largest frame</span>
+</span><span id="__span-20-65"><a id="__codelineno-20-65" name="__codelineno-20-65" href="#__codelineno-20-65"></a><span class="go">  arm                                               4631   1272 B    696 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-66"><a id="__codelineno-20-66" name="__codelineno-20-66" href="#__codelineno-20-66"></a><span class="go">  a write to an armed level                         5239   2000 B    728 B  ww_device::server::process_request</span>
+</span><span id="__span-20-67"><a id="__codelineno-20-67" name="__codelineno-20-67" href="#__codelineno-20-67"></a><span class="go">  ping                                              4077   1272 B    696 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-68"><a id="__codelineno-20-68" name="__codelineno-20-68" href="#__codelineno-20-68"></a><span class="go">  the deadline check, 3 levels armed                 257    332 B    280 B  arming_steps::device::serve</span>
+</span><span id="__span-20-69"><a id="__codelineno-20-69" name="__codelineno-20-69" href="#__codelineno-20-69"></a><span class="go">  a deadline is over, its safe value is written     4412   2016 B    728 B  ww_device::server::process_request</span>
+</span><span id="__span-20-70"><a id="__codelineno-20-70" name="__codelineno-20-70" href="#__codelineno-20-70"></a><span class="go">  disarm                                            7423   2016 B    728 B  ww_device::server::process_request</span>
+</span><span id="__span-20-71"><a id="__codelineno-20-71" name="__codelineno-20-71" href="#__codelineno-20-71"></a><span class="go">  one level pinged once a second                    4077 instructions a second</span>
+</span><span id="__span-20-72"><a id="__codelineno-20-72" name="__codelineno-20-72" href="#__codelineno-20-72"></a><span class="go">  3 levels, 8 pings a second each                  97848 instructions a second</span>
+</span><span id="__span-20-73"><a id="__codelineno-20-73" name="__codelineno-20-73" href="#__codelineno-20-73"></a><span class="go">  without arming:</span>
+</span><span id="__span-20-74"><a id="__codelineno-20-74" name="__codelineno-20-74" href="#__codelineno-20-74"></a><span class="go">  a write                                           3636   1288 B    704 B  server::PollOutOfLine::poll</span>
+</span><span id="__span-20-75"><a id="__codelineno-20-75" name="__codelineno-20-75" href="#__codelineno-20-75"></a><span class="go">  a look at the clock, nothing due                   231    308 B    312 B  arming_steps::device::serve</span>
+</span></code></pre></div>
+</details>
+<p>The client library sends a ping each quarter of the level's time. A level with 500 ms gets eight pings a second, and the
+row with three levels adds them up. The blocking server looks at the deadlines in a call of its own, so its rows for
+pings include one deadline check for each ping.</p>
+<p>A ping stays off the dispatcher, the function that decodes requests and calls your handlers. This keeps its stack
+small: no function in the path of a ping has a frame over 1 <abbr title="kilobyte">KB</abbr>. The measurement fails when one does. Leave stack
+for the write of a safe value all the same, because that one runs your handler.</p>
+<p><a href="../holds/#what-it-costs">What holds cost</a> compares the trait with holds on the same board, and has the row for a limit
+on a stuck send. To measure again, run <code>just holds-budget</code>, or <code>cargo run --release -- --arming</code> in
+<code>examples_mcu/fw_budget</code> for this part alone.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../lifecycle/">When the host goes away</a> explains the declarations in full, and how to choose the time.</li>
+<li><a href="../lifecycle/">When the host goes away</a> explains the declarations in full, how to choose the time, and the limits of
+  the protection.</li>
+<li><a href="../holds/">Holds</a> is the older way.</li>
 <li><a href="../staged/">Staged and timed writes</a> covers the requests that the end of an arming drops.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-arming-322ce1" role="tooltip"><strong>arming</strong>: The time in which one program is in charge of a trait level through the trait <code>Arming</code>: when its pings stop, the device writes the level's safe values by itself.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver/src/lifecycle.rs#L83-L99">trait wire_weaver::lifecycle::Lifecycle</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Lifecycle</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-safe-value-ccbe35" role="tooltip"><strong>safe value</strong>: The value a device writes to a property marked <code>#[safe(..)]</code> when its host is gone, before a restart, or at the start.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
+<span class="sd">//! voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).</span>
+<span class="sd">//!</span>
+<span class="sd">//! Every number carries its unit, step and bounds in its type: a limit is `Fixed&lt;Volt, Milli, u16, Range&lt;0,</span>
+<span class="sd">//! 30_000&gt;&gt;` or `Fixed&lt;Ampere, Milli, u16, Range&lt;0, 5_000&gt;&gt;`. On the wire each is exactly its integer.</span>
+<span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
+
+<span class="k">use</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">prefix</span><span class="p">::</span><span class="n">Milli</span><span class="p">;</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::</span><span class="n">units</span><span class="p">::{</span><span class="n">Ampere</span><span class="p">,</span><span class="w"> </span><span class="n">Volt</span><span class="p">};</span>
+<span class="k">use</span><span class="w"> </span><span class="n">ww_si</span><span class="p">::{</span><span class="n">Fixed</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="p">};</span>
+
+<span class="sd">/// 0 to 30.000 V in steps of 1 mV.</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Voltage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Volt</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+<span class="sd">/// 0 to 5.000 A in steps of 1 mA.</span>
+<span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Ampere</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">5_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+</code></pre></div></div><div class="vz-card-more">113 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-129</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-arming-322ce1" role="tooltip"><strong>arming</strong>: The time in which one program is in charge of a trait level through the trait <code>Arming</code>: when its pings stop, the device writes the level's safe values by itself.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-acad52" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver/src/lifecycle.rs#L83-L99">trait wire_weaver::lifecycle::Lifecycle</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Lifecycle</span>
 </code></pre></div></div><div class="vz-card-doc"><p>What a driver does on its way to the safe values, for a level with <code>steps = ".."</code>.</p>
 <p>Every method returns at once. None may block, write flash, call the host, take a hold or switch anything on. The
-declared safe values are written after it in any case, so a driver whose output only has to go off needs none.</p></div><div class="vz-card-where">wire_weaver/src/lifecycle.rs:83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver/src/lifecycle.rs#L83-L99">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/wire_weaver/src/lifecycle.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/lifecycle/trait.Lifecycle.html">docs.rs</a></div></div></div>
+declared safe values are written after it in any case, so a driver whose output only has to go off needs none.</p></div><div class="vz-card-where">wire_weaver/src/lifecycle.rs:83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver/src/lifecycle.rs#L83-L99">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/wire_weaver/src/lifecycle.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/lifecycle/trait.Lifecycle.html">docs.rs</a></div></div></div>
 
 
 
@@ -15956,7 +16798,7 @@ declared safe values are written after it in any case, so a driver whose output 
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../lifecycle/" class="md-footer__link md-footer__link--prev" aria-label="Previous: When the host goes away">
+          <a href="../staged/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Staged and timed writes">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -15966,20 +16808,20 @@ declared safe values are written after it in any case, so a driver whose output 
                 Previous
               </span>
               <div class="md-ellipsis">
-                When the host goes away
+                Staged and timed writes
               </div>
             </div>
           </a>
         
         
           
-          <a href="../../api/metadata/" class="md-footer__link md-footer__link--next" aria-label="Next: Effects and the API model">
+          <a href="../lifecycle/" class="md-footer__link md-footer__link--next" aria-label="Next: When the host goes away">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Effects and the API model
+                When the host goes away
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -16005,7 +16847,7 @@ declared safe values are written after it in any case, so a driver whose output 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

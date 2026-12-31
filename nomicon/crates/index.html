@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4331,6 +4360,8 @@
       
         
       
+        
+      
     
     
     
@@ -4868,6 +4899,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/lifecycle/" class="md-nav__link">
         
   
@@ -4895,14 +4953,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/arming/" class="md-nav__link">
+      <a href="../../advanced/holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -5987,6 +6045,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6716,6 +6780,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../advanced/run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6744,10 +6889,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6765,8 +6910,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12845,7 +12990,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15461,7 +15606,7 @@
 
 <h1 id="the-crates-of-this-repository">The crates of this repository<a class="headerlink" href="#the-crates-of-this-repository" title="Permanent link">&para;</a></h1>
 <p>This repository holds layers 4 and 5 of <a href="../layers/">the stack</a>. The generated table of every crate, with its layer
-and description, is <a aria-describedby="vz-card-file-crates-md-de574e" class="vz-ref vz-file" data-vz-card="vz-card-file-crates-md-de574e" href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/CRATES.md"><code>CRATES.md</code></a>; the groups below say what each crate is for.</p>
+and description, is <a aria-describedby="vz-card-file-crates-md-de574e" class="vz-ref vz-file" data-vz-card="vz-card-file-crates-md-de574e" href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/CRATES.md"><code>CRATES.md</code></a>; the groups below say what each crate is for.</p>
 <h2 id="layer-4-api-description">Layer 4: API description<a class="headerlink" href="#layer-4-api-description" title="Permanent link">&para;</a></h2>
 <p>These crates describe an API without running it. An <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> depends on <code>ww_api</code> only, so it builds for any target
 and pulls in no runtime.</p>
@@ -15704,7 +15849,7 @@ of them.</p>
 </tbody>
 </table>
 <p>The next chapter, <a href="../../serdes/wire_format/">Inside shrink_wrap</a>, starts at layer 0: how values are laid out in bytes.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-crates-md-de574e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/CRATES.md">CRATES.md</a></div><div class="vz-card-src"><div class="language-markdown highlight"><pre><span></span><code><span class="gh"># Crates</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-crates-md-de574e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/CRATES.md">CRATES.md</a></div><div class="vz-card-src"><div class="language-markdown highlight"><pre><span></span><code><span class="gh"># Crates</span>
 
 [<span class="nt">![CI</span>](<span class="na">https://github.com/vhrdtech/wire_weaver/actions/workflows/ci.yml/badge.svg</span>)](https://github.com/vhrdtech/wire_weaver/actions/workflows/ci.yml) [<span class="nt">![Book</span>](<span class="na">https://img.shields.io/badge/book-ww.vhrd.tech-blue</span>)](https://ww.vhrd.tech/)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_quantity</span>)](https://crates.io/crates/ww_quantity)
@@ -15720,7 +15865,7 @@ of them.</p>
 [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_chorus_api</span>)](https://docs.rs/ww_chorus_api)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_chorus_decode</span>)](https://crates.io/crates/ww_chorus_decode)
 [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_chorus_decode</span>)](https://docs.rs/ww_chorus_decode)
-</code></pre></div></div><div class="vz-card-more">337 more lines in the source</div><div class="vz-card-where">CRATES.md:1-353</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/458d7ffc600c84c99ed19b0680b9b16e43f47a00/CRATES.md">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
+</code></pre></div></div><div class="vz-card-more">342 more lines in the source</div><div class="vz-card-where">CRATES.md:1-358</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c66fa0660253a2928be7883d846cc4cb79d9958d/CRATES.md">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -15813,7 +15958,7 @@ of them.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

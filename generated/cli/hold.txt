@@ -4,6 +4,8 @@ Run a program under a hold on a trait level (SRV-118).
 code 0, lost otherwise. It exits with the program's exit code. When `ww` itself dies, the device acts after the hold
 time.
 
+`ww arm` does the same, also on a device whose levels are armed through the trait Arming, which takes no holds.
+
 Examples:
 
   ww hold 0B135A01 motor -- ./sweep.sh

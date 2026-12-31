@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4339,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4879,6 +4910,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/lifecycle/" class="md-nav__link">
         
   
@@ -4906,14 +4964,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/arming/" class="md-nav__link">
+      <a href="../../advanced/holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6004,6 +6062,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6736,6 +6800,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../advanced/run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6764,10 +6909,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6785,8 +6930,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -8809,6 +8954,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         What was measured
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-was-checked-with-a-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What was checked with a model
       </span>
     </span>
   </a>
@@ -12915,7 +13071,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15456,6 +15612,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-was-checked-with-a-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What was checked with a model
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-it-cant-do" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15849,6 +16016,10 @@ Voting has limits:</p>
 <td>The driver drops the frames that wait on that bus. The other bus delivers them. After the recovery, only fresh frames go out on it</td>
 </tr>
 <tr>
+<td>A bus-off while the other bus is behind</td>
+<td>The other bus keeps the frames that neither bus sent, and sends them later</td>
+</tr>
+<tr>
 <td>A broken wire, so that nobody acknowledges</td>
 <td>The frames wait. The sender takes them back once another bus delivered them and a window passed</td>
 </tr>
@@ -15858,7 +16029,7 @@ Voting has limits:</p>
 </tr>
 <tr>
 <td>One receiver misses a frame on the bus that is ahead</td>
-<td>It gets the next frame first. The late copy from another bus is dropped and counted, so the order holds</td>
+<td>It gets the next frame first. When that one has the same priority, the late copy from another bus is dropped and counted, so the order holds</td>
 </tr>
 <tr>
 <td>Every bus is broken</td>
@@ -15870,7 +16041,10 @@ Voting has limits:</p>
 that is stuck delays the sender once, for at most a window and a half after its queue is full. That is 3.1 ms at 1
 Mbit/s. After that the sender skips it.</p>
 <p>A bus that works again joins in by itself. It first gets one frame for trial, and only after the other buses sent every
-frame that it missed. It therefore never overtakes them.</p>
+frame that it missed. It therefore never overtakes them. It stops waiting for a bus that sends nothing: after 4 windows
+when nobody acknowledges there, and after 32 windows, 66 ms at 1 Mbit/s, when other nodes keep that bus busy. A slower
+bus has longer windows: give <code>RedundantCan</code> a send timeout above 32 of them (<code>with_send_timeout</code>), or a send can fail
+while it waits.</p>
 <h2 id="time-on-several-buses">Time on several buses<a class="headerlink" href="#time-on-several-buses" title="Permanent link">&para;</a></h2>
 <p>A node on several buses follows the Chorus time leader through every bus that works, and can be the leader itself.
 Its <code>RedundantCan</code> and its server share a <code>BusSyncs</code> for that: pass it to <code>RedundantCan::with_own_bytes</code> and to
@@ -15960,14 +16134,33 @@ therefore manages a clearly lower call rate than on one bus, as the measurement 
 between two answers was 11 ms.</p>
 <p>On <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr>, between an STM32G0B1 and an STM32H725, a node makes about 750 calls a second on two buses, against 1160
 on one.</p>
+<h2 id="what-was-checked-with-a-model">What was checked with a model<a class="headerlink" href="#what-was-checked-with-a-model" title="Permanent link">&para;</a></h2>
+<p>Some orders of events are too rare for a test on boards. A <a href="https://github.com/vhrdtech/wire_weaver/tree/master/models/redundant_can">model of the sender, the buses, and the
+receiver</a> therefore has the same rules in
+TLA+, a language for such models. A program tries every order of events for a few frames, and looks for one that breaks
+a promise. While one bus works all the time and another one goes bus-off once, it finds none for these promises:</p>
+<ul>
+<li>Every message and every <a href="../can_stop/">stop</a> arrives, and only once.</li>
+<li>The value of a <a href="../time_triggered/">slot</a> arrives at most once, and never after a newer value. No bus starts to send it
+  after its block.</li>
+<li>Messages of one priority arrive in their order, and so do stops.</li>
+<li>No other ordinary frame comes into a split message. A stop or a slot value may.</li>
+<li>A stop or a slot value that was received goes before ordinary frames.</li>
+</ul>
+<p>This holds for the small cases in the model: two or three buses, one sender, at most seven frames, and receive queues
+that never overflow. The model's page lists each case, and the limits that it takes over from this page. It is written
+by hand beside the Rust code, so it checks the rules and not the code itself.</p>
 <h2 id="what-it-cant-do">What it can't do<a class="headerlink" href="#what-it-cant-do" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A break can hide from the sender. A third node may acknowledge on bus 1 while the receiver is cut off from it. The
   copy on bus 2 arrives, so nothing is lost unless bus 2 fails too.</li>
-<li>A bus that other nodes overload for longer than a window counts as stuck, and its frames are taken back. When the
-  last other bus breaks within those few milliseconds, frames are lost.</li>
-<li>One receiver alone can miss a frame on the bus that is ahead. The late copy is then dropped and counted, never
-  delivered out of order.</li>
+<li>A bus that other nodes overload for longer than a window counts as stuck, and its frames are taken back while another
+  bus still sends them. When that last other bus breaks before it sent them all, the rest is lost.</li>
+<li>A driver of your own needs <code>CanQueue::cancel_all_but</code>. Without it, a bus that is behind gives up all of its frames
+  when the other bus breaks, also those that neither bus sent.</li>
+<li>One receiver alone can miss a frame on the bus that is ahead. The late copy is dropped and counted only when a later
+  frame of the same priority was passed on. After a later frame of another priority it is passed on, and it can then end
+  a split message for a receiver that has one class for both priorities.</li>
 <li>A session survives as long as one bus works. With all of them gone, the caller cannot know whether a call without an
   answer ran.</li>
 <li>Two time leaders of the same quality on different buses, each with its own source of time, both stay. The two
@@ -16070,7 +16263,7 @@ on one.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

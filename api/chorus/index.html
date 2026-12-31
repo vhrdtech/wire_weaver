@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4341,6 +4370,8 @@
       
         
       
+        
+      
     
     
     
@@ -5238,6 +5269,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/lifecycle/" class="md-nav__link">
         
   
@@ -5265,14 +5323,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/arming/" class="md-nav__link">
+      <a href="../../advanced/holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6363,6 +6421,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -7095,6 +7159,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../advanced/run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -7123,10 +7268,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -7144,8 +7289,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -13115,7 +13260,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15992,6 +16137,8 @@
       
         
       
+        
+      
     
     
     
@@ -16219,7 +16366,8 @@ both.</p>
 <p><code>ANGLE.set(angle, clock.now())</code> gives the value for the next slot, from any task or interrupt, with the time of its
 measurement. The newest value wins. To measure just in time, a task waits with
 <code>ANGLE.before(Micros::new(300)).await</code>, and sets the value then. The 300 µs count from the moment when the interrupt
-prepares the frame.</p>
+prepares the frame. Run that task in an interrupt executor above the <abbr title="Controller Area Network">CAN</abbr> controller's interrupt, which on a full bus can
+run for over 1 ms without a break: the value would come too late, and the slot stays empty.</p>
 <p>The interrupt runs twice for each slot. It takes the newest value and gives the frame to the controller 300 µs before the
 slot, and at the slot it only starts the frame. A value that is set in between goes out in the next cycle.
 <code>SlotInterrupt::with_lead</code> sets another time than 300 µs. When two slots of a node are closer together than that, the
@@ -16593,9 +16741,8 @@ to the node itself, to all nodes and to its groups, where <code>groups</code> is
 groups than the 8 filters have room for, it takes the frames of every group, and the node drops those it is not in.
 On the STM32G0 and H7, <code>wire_weaver_can_mcan::set_filters</code> writes them.
 A node that gets another node id, bit rate or group while it runs writes them again in <code>McanCan::reconfigure</code>.</p>
-<p>The filters also hide the counts of the frames they reject. A node drops a new frame as a repeat when its count equals the
-last one it heard from that sender at that priority, 64 hidden frames later, and then misses the value in it. Narrower
-filters hide more frames, so this happens more often than with <code>CanFilter::MULTICAST</code>, see
+<p>The filters also hide the counts of the frames they reject. When exactly 63 of a sender's frames are hidden and the next
+one has the same content as the last one heard, the node drops it as a repeat, and keeps the equal value it has. See
 <a href="../../transport/can/#lost-and-repeated-frames">Lost and repeated frames</a>.</p>
 <h3 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h3>
 <p>The figures are of the joint board above, for a Cortex-M0+ in <abbr title="Quick Emulator">QEMU</abbr>, with <abbr title="Controller Area Network">CAN</abbr> frames passed in memory. They count
@@ -16949,7 +17096,7 @@ message with its nodes, role, item and values. The <code>ww_chorus_decode</code>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

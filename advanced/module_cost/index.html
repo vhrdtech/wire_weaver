@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4339,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4879,6 +4910,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../lifecycle/" class="md-nav__link">
         
   
@@ -4906,14 +4964,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../arming/" class="md-nav__link">
+      <a href="../holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6006,6 +6064,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6736,6 +6800,87 @@
                   
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
     
   
   
@@ -6768,10 +6913,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" checked>
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6789,8 +6934,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="true">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12851,7 +12996,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15418,6 +15563,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -15544,57 +15695,64 @@
 <tbody>
 <tr>
 <td><code>load</code> (decode model, trait table, hash)</td>
-<td style="text-align: right;">99 565</td>
-<td style="text-align: right;">5 240 B</td>
-<td style="text-align: right;">91 559</td>
-<td style="text-align: right;">5 736 B</td>
+<td style="text-align: right;">112 624</td>
+<td style="text-align: right;">6 176 B</td>
+<td style="text-align: right;">99 963</td>
+<td style="text-align: right;">6 712 B</td>
 </tr>
 <tr>
 <td><code>presence</code></td>
-<td style="text-align: right;">148</td>
-<td style="text-align: right;">64 B</td>
-<td style="text-align: right;">132</td>
-<td style="text-align: right;">64 B</td>
+<td style="text-align: right;">290</td>
+<td style="text-align: right;">96 B</td>
+<td style="text-align: right;">523</td>
+<td style="text-align: right;">88 B</td>
 </tr>
 <tr>
 <td><code>forward_blocking</code> of a call</td>
-<td style="text-align: right;">4 537</td>
-<td style="text-align: right;">1 672 B</td>
-<td style="text-align: right;">2 965</td>
-<td style="text-align: right;">1 304 B</td>
+<td style="text-align: right;">5 523</td>
+<td style="text-align: right;">1 780 B</td>
+<td style="text-align: right;">3 463</td>
+<td style="text-align: right;">1 488 B</td>
 </tr>
 <tr>
 <td><code>forward_blocking</code> of a stream open</td>
-<td style="text-align: right;">5 531</td>
-<td style="text-align: right;">1 672 B</td>
-<td style="text-align: right;">3 487</td>
-<td style="text-align: right;">1 304 B</td>
+<td style="text-align: right;">6 841</td>
+<td style="text-align: right;">1 780 B</td>
+<td style="text-align: right;">4 159</td>
+<td style="text-align: right;">1 488 B</td>
+</tr>
+<tr>
+<td><code>forward_blocking</code>, refused <code>MountChanged</code></td>
+<td style="text-align: right;">750</td>
+<td style="text-align: right;">1 568 B</td>
+<td style="text-align: right;">375</td>
+<td style="text-align: right;">836 B</td>
 </tr>
 <tr>
 <td><code>poll_blocking</code>, one item</td>
-<td style="text-align: right;">3 058</td>
-<td style="text-align: right;">752 B</td>
-<td style="text-align: right;">1 818</td>
-<td style="text-align: right;">580 B</td>
+<td style="text-align: right;">3 398</td>
+<td style="text-align: right;">768 B</td>
+<td style="text-align: right;">2 004</td>
+<td style="text-align: right;">724 B</td>
 </tr>
 <tr>
 <td><code>global_into_mount</code>, an absolute path</td>
-<td style="text-align: right;">576</td>
-<td style="text-align: right;">528 B</td>
-<td style="text-align: right;">467</td>
-<td style="text-align: right;">504 B</td>
+<td style="text-align: right;">729</td>
+<td style="text-align: right;">636 B</td>
+<td style="text-align: right;">515</td>
+<td style="text-align: right;">480 B</td>
 </tr>
 <tr>
 <td><code>global_into_mount</code>, <code>GlobalFull</code> to <code>Lamp</code></td>
-<td style="text-align: right;">4 854</td>
-<td style="text-align: right;">1 056 B</td>
-<td style="text-align: right;">3 481</td>
-<td style="text-align: right;">968 B</td>
+<td style="text-align: right;">6 356</td>
+<td style="text-align: right;">1 128 B</td>
+<td style="text-align: right;">4 357</td>
+<td style="text-align: right;">1 024 B</td>
 </tr>
 </tbody>
 </table>
-<p>The slot takes 2 920 B of RAM at these sizes, 584 B of it the trait table. Most of <code>load</code>'s stack is the decode of the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> <code>ApiBundle</code>. A walk of the model per <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> instead of the table would cost about 69 000 instructions and 8 <abbr title="kilobyte">KB</abbr> of stack each time.</p>
-<p>The whole bench is 76 750 B of flash at <code>fw-z</code>. The slot's code is about 12 <abbr title="kilobyte">KB</abbr> of it, the <abbr title="Secure Hash Algorithm">SHA</abbr>-256 of the model hash 7 <abbr title="kilobyte">KB</abbr>, and decoding the model at <code>load</code> 8 <abbr title="kilobyte">KB</abbr>. Global paths add about 9 <abbr title="kilobyte">KB</abbr>. Of that, 3.2 <abbr title="kilobyte">KB</abbr> decodes the model's items, and 1.1 <abbr title="kilobyte">KB</abbr> decodes a <code>Request</code>, which a firmware's dispatch has already.</p>
+<p>The slot takes 3 304 B of RAM at these sizes, 584 B of it the trait table. Most of <code>load</code>'s stack is the decode of the <a aria-describedby="vz-card-term-borrowed-981a7b" class="vz-ref vz-term" data-vz-card="vz-card-term-borrowed-981a7b" href="/glossary/#term-borrowed">borrowed</a> <code>ApiBundle</code>. A walk of the model per <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> instead of the table would cost about 69 000 instructions and 8 <abbr title="kilobyte">KB</abbr> of stack each time.</p>
+<p>The whole bench is 88 890 B of flash at <code>fw-z</code>. The slot's code is about 12 <abbr title="kilobyte">KB</abbr> of it, the <abbr title="Secure Hash Algorithm">SHA</abbr>-256 of the model hash 7 <abbr title="kilobyte">KB</abbr>, and decoding the model at <code>load</code> 8 <abbr title="kilobyte">KB</abbr>. Global paths add about 9 <abbr title="kilobyte">KB</abbr>. Of that, 3.2 <abbr title="kilobyte">KB</abbr> decodes the model's items, and 1.1 <abbr title="kilobyte">KB</abbr> decodes a <code>Request</code>, which a firmware's dispatch has already.</p>
 <h2 id="the-interpreters-on-b135b">The interpreters on B135B<a class="headerlink" href="#the-interpreters-on-b135b" title="Permanent link">&para;</a></h2>
 <p>The wasm slot firmware measures the module <code>add(a, b)</code> of the example guest on B135B:</p>
 <ul>
@@ -15769,7 +15927,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -1,4 +1,5 @@
-Who holds which level of a device through the hub (SRV-118), with the id `end-hold` takes
+Who holds which level of a device through the hub (SRV-118), with the id `end-hold` takes. Levels that programs arm are
+in `ww hub armed`
 
 Usage: ww hub holds [DEVICE]
 

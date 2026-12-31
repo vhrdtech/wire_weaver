@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4331,6 +4360,8 @@
       
         
       
+        
+      
     
     
     
@@ -4868,6 +4899,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/lifecycle/" class="md-nav__link">
         
   
@@ -4895,14 +4953,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/arming/" class="md-nav__link">
+      <a href="../../advanced/holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -5987,6 +6045,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6716,6 +6780,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../advanced/run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6744,10 +6889,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6765,8 +6910,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12729,7 +12874,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -13532,6 +13677,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Status and errors
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-gateway-without-its-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A gateway without its program
       </span>
     </span>
   </a>
@@ -15394,6 +15550,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-gateway-without-its-program" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A gateway without its program
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-can-interface-for-the-host" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15815,6 +15982,25 @@ in use, wrong state, ...) and three of its own:</p>
 <p>Each method lists what it
 returns with <code>#[errors(..)]</code>. Errors on the bus are not errors of a call: they are counted in <code>Status</code> and reported
 one by one on <code>bus_errors</code>.</p>
+<h2 id="a-gateway-without-its-program">A gateway without its program<a class="headerlink" href="#a-gateway-without-its-program" title="Permanent link">&para;</a></h2>
+<p>A gateway may have to stop sending when the program behind it crashes. The controller has the optional trait <code>arming</code>
+for this (<a href="../../advanced/arming/">Arming a level</a>). An API turns it on where it mounts <code>Can</code>, by saying how long the
+device waits and what its driver does then:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="sd">/// A gateway that leaves the bus when the program behind it is gone.</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="cp">#[ww_api_root]</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Gateway</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">    </span><span class="cp">#[lifecycle(hold = optional, time = </span><span class="s">&quot;500 ms&quot;</span><span class="cp">, time_max = </span><span class="s">&quot;2 s&quot;</span><span class="cp">, steps = </span><span class="s">&quot;leaves the bus&quot;</span><span class="cp">, limit = </span><span class="s">&quot;100 ms&quot;</span><span class="cp">)]</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">can</span><span class="p">:</span><span class="w"> </span><span class="n">ww_can_bus</span><span class="p">::</span><span class="nc">Can</span><span class="p">);</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>A program calls <code>arm</code> on the controller and pings it. When the pings stop, the device closes the streams of the
+controller and runs the driver's steps, which here take the controller off the bus. No value of <code>Can</code> is safe on every
+bus, so the API crate declares none. Without <code>steps</code>, the controller stays on the bus and sends what is queued.</p>
+<p>With <code>hold = required</code>, the device refuses <code>set_termination</code> and <code>test_pins</code> until a program has armed the controller.
+It does not refuse <code>configure</code> and <code>tx</code>, because they do not drive an output of the device itself.</p>
+<p>A bridge that mounts <code>Can</code> without such a declaration has no <code>arming</code>, and its firmware does not change. A device that
+already declares a <code>hold</code> for a controller and serves it with the table <code>Holds</code> leaves the trait out with
+<code>omit = ["can.arming"]</code>.</p>
 <h2 id="a-can-interface-for-the-host">A <abbr title="Controller Area Network">CAN</abbr> interface for the host<a class="headerlink" href="#a-can-interface-for-the-host" title="Permanent link">&para;</a></h2>
 <p><code>ww_can_bridge</code> makes a device that serves <code>ww_can_bus::Can</code> a <abbr title="Controller Area Network">CAN</abbr> interface of the host. A host program then reaches
 the nodes behind it by WireWeaver's <abbr title="Controller Area Network">CAN</abbr> link (<code>ClientConfig::can</code>), and <code>ww</code> does too, because <code>ww_std_cli</code> registers
@@ -15954,7 +16140,7 @@ transceiver, filters and message memory, and time-triggered <abbr title="Control
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

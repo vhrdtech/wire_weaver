@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4331,6 +4360,8 @@
       
         
       
+        
+      
     
     
     
@@ -4868,6 +4899,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/lifecycle/" class="md-nav__link">
         
   
@@ -4895,14 +4953,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/arming/" class="md-nav__link">
+      <a href="../../advanced/holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -5987,6 +6045,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6716,6 +6780,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../advanced/run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6744,10 +6889,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6765,8 +6910,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12729,7 +12874,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15449,7 +15594,7 @@ lists them all. The three pages behind it say what each one shows, how to run it
 </tr>
 <tr>
 <td><a href="../basic/#bench-supply">Bench supply</a></td>
-<td>A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, a hold that switches the output off when its program is gone, and a pytest bench through the ww hub.</td>
+<td>A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, an armed channel that switches its output off when the program is gone, and a pytest bench through the ww hub.</td>
 </tr>
 <tr>
 <td><a href="../basic/#settings-across-a-reboot">Settings across a reboot</a></td>
@@ -15522,6 +15667,10 @@ lists them all. The three pages behind it say what each one shows, how to run it
 <tr>
 <td><a href="../boards/#raspberry-pi-pico-2">Raspberry Pi Pico 2</a></td>
 <td>Blinky and the thermometer on the RP2350 over USB, <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, and UDP or WebSocket on a network over USB.</td>
+</tr>
+<tr>
+<td><a href="../boards/#a-sketch-on-a-raspberry-pi-pico">A sketch on a Raspberry Pi Pico</a></td>
+<td>A thermostat prototype in one file, with its API built at start, on an RP2040 or an RP2350 over USB or <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>.</td>
 </tr>
 <tr>
 <td><a href="../boards/#nucleo-h743zi2">Nucleo H743ZI2</a></td>
@@ -15663,7 +15812,7 @@ The <a href="../../api/folder_structure/">folder structure</a> page explains thi
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

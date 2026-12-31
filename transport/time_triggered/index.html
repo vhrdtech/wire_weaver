@@ -1074,6 +1074,8 @@
       
         
       
+        
+      
     
     
     
@@ -1214,6 +1216,33 @@
     
   
   On a Pico 2
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basic/sketch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A prototype in one file
 
     
   </span>
@@ -4339,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4879,6 +4910,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../advanced/lifecycle/" class="md-nav__link">
         
   
@@ -4906,14 +4964,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../advanced/arming/" class="md-nav__link">
+      <a href="../../advanced/holds/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Arming a level through a trait
+  Holds, the older way
 
     
   </span>
@@ -6004,6 +6062,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -6736,6 +6800,87 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../advanced/run_time_registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API built at start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/registry_c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  An API in C
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/prototype_to_project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  From a prototype to a project
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
     
     
       
@@ -6764,10 +6909,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_6_4" id="__nav_3_6_4_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_6_7" id="__nav_3_6_7_label" tabindex="0">
             
   
   
@@ -6785,8 +6930,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_3_6_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_6_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -12943,7 +13088,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect, ww call, ww lifecycle and ww hold
+  ww list, ww introspect, ww call, ww lifecycle, ww arm and ww hold
 
     
   </span>
@@ -15763,6 +15908,9 @@ time it takes to fill a frame therefore doesn't delay the slot. <code>SlotInterr
 longer than everything that can delay the interrupt, and the time to prepare the frame on all buses. A preparation that
 isn't over in time delays its own slot, and each bus makes it longer. It also takes longer when a frame of the node ended
 shortly before, because the interrupt then reads what became of that one first.</p>
+<p>At the start of the block the interrupt takes the waiting frames back one at a time, and gives way to other interrupts
+and tasks after each. A task that sets a slot's value then still runs in time. What is left twice the lead before the
+first slot, it takes back at once.</p>
 <p><code>SlotInterrupt::with_start</code> makes the slots more exact. The interrupt then comes a little before each slot, by
 <code>wake_ahead</code>, and waits in it for the moment to start the frame, which is <code>start_ahead</code> before the slot. Measure
 <code>start_ahead</code> on your chip: run with 0 first, and take the smallest distance between a frame and its slot.</p>
@@ -15916,8 +16064,15 @@ ordinary messages, once in each period. <code>Schedule::sending</code> tells whi
   <code>Schedule::set_bus</code>, at the start and after each change of the bit rate;</li>
 <li>the node has no node id, or more slots than its <code>Schedule</code> has room for.</li>
 </ul>
+<p>A node that just started keeps these values back until it has the bus's time, for 2 s at most. It doesn't know the blocks
+before that, and its messages would delay the slots of others and fill their controllers. A firmware that sends much by
+itself asks <code>Schedule::is_joining</code> and waits too. Stops, heartbeats, the time sync and answers go out at once. When the clock
+takes a node out of its slots later, no value is kept back. <code>is_joining</code> then tells the firmware to wait for 5 s at most.</p>
+<p>Without a time leader, the nodes stay in their slots by their own clocks for up to 10 s. A standby takes over within 3.3 s.</p>
 <p>The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
 slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.</p>
+<p>A node with a better time of its own, from a sync line or a host, sends in its slots by the bus's time until it takes over.
+Then it waits for 3.2 s until the others have its time, with the default period of the time sync.</p>
 <p>Receivers never see an older value of a property after a newer one. When a node changes to its slots, it drops the ordinary
 messages of scheduled properties that still wait in the controller. A dropped value is not sent again. All other messages
 stay.</p>
@@ -16226,7 +16381,7 @@ shorted five times for 30 to 80 ms: the second bus carried every slot of that ti
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -58,6 +58,9 @@
         <loc>https://ww.vhrd.tech/advanced/generic_types/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/holds/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/hub_captures/</loc>
       </url>
       <url>
@@ -160,6 +163,9 @@
         <loc>https://ww.vhrd.tech/advanced/pc_service/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/prototype_to_project/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/python_observing/</loc>
       </url>
       <url>
@@ -170,6 +176,12 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/recursive_types/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/registry_c/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/advanced/run_time_registry/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/advanced/serve_not_send/</loc>
@@ -374,6 +386,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/basic/settings/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/basic/sketch/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/basic/streams/</loc>

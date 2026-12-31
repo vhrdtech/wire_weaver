@@ -86,11 +86,12 @@ outputs = ["thermometer"]
 [[example]]
 page = "basic"
 title = "Bench supply"
-shows = "A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, a hold that switches the output off when its program is gone, and a pytest bench through the ww hub."
+shows = "A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, an armed channel that switches its output off when the program is gone, and a pytest bench through the ww hub."
 dirs = ["examples/bench_supply_api", "examples/bench_supply", "examples/bench_supply_py"]
 run = [
     "cargo run -p bench_supply --example bench_supply_sim",
     "cargo run -p bench_supply --example bench_supply_bench",
+    "cargo run -p bench_supply --example bench_supply_arm",
     "cargo run -p bench_supply --example bench_supply_hold",
     "just test-bench-supply-py",
 ]
@@ -273,6 +274,13 @@ title = "Raspberry Pi Pico 2"
 shows = "Blinky and the thermometer on the RP2350 over USB, RTT, and UDP or WebSocket on a network over USB."
 dirs = ["examples_mcu/rp2"]
 run = ["cd examples_mcu/rp2 && cargo run --release --bin rp2_usb_blinky --features usb"]
+
+[[example]]
+page = "boards"
+title = "A sketch on a Raspberry Pi Pico"
+shows = "A thermostat prototype in one file, with its API built at start, on an RP2040 or an RP2350 over USB or RTT."
+dirs = ["examples_mcu/sketch_rp2"]
+run = ["cd examples_mcu/sketch_rp2 && just run pico2", "cd examples_mcu/sketch_rp2 && just run pico"]
 
 [[example]]
 page = "boards"

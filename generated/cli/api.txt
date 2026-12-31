@@ -1,9 +1,10 @@
-Work on the source of an API crate: tree, scaffold, snapshots, checks
+Work on the source of an API crate: tree, trait, scaffold, snapshots, checks
 
 Usage: ww api <COMMAND>
 
 Commands:
   tree             Print API tree
+  trait            Print the API crate of a device: its trait, types, units and docs as Rust source
   scaffold         Generate server side scaffold: a server struct, a stub for every handler and a `ww_codegen!`
                    invocation
   save             Save all traits and types defined in a crate into

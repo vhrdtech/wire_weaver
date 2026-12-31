@@ -2,13 +2,14 @@
 |---|---|
 | <span id="ww-list"></span>[`ww list`](reference/cli/devices.md#ww-list) | List connected devices implementing a WireWeaver API, without opening them |
 | <span id="ww-usb-loopback"></span>[`ww usb-loopback`](reference/cli/usb_loopback.md) | Test the link to a device: round trips, then host → device and device → host speed |
-| <span id="ww-api"></span>[`ww api`](reference/cli/api.md) | Work on the source of an API crate: tree, scaffold, snapshots, checks |
+| <span id="ww-api"></span>[`ww api`](reference/cli/api.md) | Work on the source of an API crate: tree, trait, scaffold, snapshots, checks |
 | <span id="ww-bus"></span>[`ww bus`](reference/cli/bus.md) | Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, the load before any board exists, the cycle of the schedule, and a capture by name |
 | <span id="ww-introspect"></span>[`ww introspect`](reference/cli/devices.md#ww-introspect) | Print the resource tree of the selected device's API, using its introspection data |
 | <span id="ww-call"></span>[`ww call`](reference/cli/devices.md#ww-call) | Call a method, read a property or write one, from the device's introspection data (TOOL-41) |
 | <span id="ww-explain"></span>[`ww explain`](reference/cli/explain.md) | Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9) |
 | <span id="ww-observe"></span>[`ww observe`](reference/cli/watching.md#ww-observe) | Observe a trait level's `+observe` properties, from introspection alone (TOOL-11) |
-| <span id="ww-lifecycle"></span>[`ww lifecycle`](reference/cli/devices.md#ww-lifecycle) | What a device does with a level when its host is gone (SRV-118) |
+| <span id="ww-lifecycle"></span>[`ww lifecycle`](reference/cli/devices.md#ww-lifecycle) | What a device does with a level when its host is gone (SRV-118, SRV-122) |
+| <span id="ww-arm"></span>[`ww arm`](reference/cli/devices.md#ww-arm) | Run a program with a level armed: the device goes safe when the program fails or dies (SRV-122) |
 | <span id="ww-hold"></span>[`ww hold`](reference/cli/devices.md#ww-hold) | Run a program under a hold on a level: the device acts when the program fails or dies (SRV-118) |
 | <span id="ww-stream"></span>[`ww stream`](reference/cli/watching.md#ww-stream) | Stream a plain, counted or reliable stream, from introspection alone (API-41) |
 | <span id="ww-sync"></span>[`ww sync`](reference/cli/sync.md) | Keep several devices' clocks on the host's UTC and show how well they follow (TOOL-16) |

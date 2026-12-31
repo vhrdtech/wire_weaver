@@ -15700,7 +15700,7 @@ already. <code>state().persistent</code> is true.</p>
 <li>Every record has its own <abbr title="cyclic redundancy check">CRC</abbr>-32C, checked at boot too. If something wrote over the area before the reset, the ring is
    cut before the first bad record (<code>recovery().truncated_bytes</code>), and the <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> continues after it.</li>
 </ol>
-<p>The host tests, <code>ww_stream/src/tests/persistent_ram.rs</code>, carry the area's image over a simulated reset with
+<p>The host tests, <code>crates/protocol/ww_stream/src/tests/persistent_ram.rs</code>, carry the area's image over a simulated reset with
 <code>RamArea::image()</code> and <code>load_image()</code>. They fault a push, a release and a reset after every byte written, and attach to
 random garbage, flipped header bits and records written over.</p>
 <h2 id="sizing">Sizing<a class="headerlink" href="#sizing" title="Permanent link">&para;</a></h2>
@@ -15800,7 +15800,7 @@ over the slot and one over the record.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798721076">wire_weaver 0.31.1 · b648afe · built 2026-12-31 12:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

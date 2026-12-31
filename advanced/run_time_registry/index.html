@@ -15863,7 +15863,7 @@
 </span></code></pre></div>
 <p>Someone who sees only the board can count blinks. <code>app.blink_error(..)</code> blinks the number of the mistake on an LED, from 1 for a full table to 11 for one stream under two names. <code>app.error()</code> returns the mistake itself.</p>
 <h2 id="c-and-arduino">C and Arduino<a class="headerlink" href="#c-and-arduino" title="Permanent link">&para;</a></h2>
-<p><code>ww_registry_c/include/ww_registry.h</code> is the same registry for C. Variables become properties, functions become methods, and the medium is packets in and out:</p>
+<p><code>crates/device/ww_registry_c/include/ww_registry.h</code> is the same registry for C. Variables become properties, functions become methods, and the medium is packets in and out:</p>
 <div class="language-c highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">ww_app</span><span class="w"> </span><span class="o">*</span><span class="nf">oven_start</span><span class="p">(</span><span class="n">ww_send</span><span class="w"> </span><span class="n">send</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">context</span><span class="p">,</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="n">WW_STORAGE</span><span class="p">(</span><span class="n">memory</span><span class="p">,</span><span class="w"> </span><span class="n">ITEMS</span><span class="p">,</span><span class="w"> </span><span class="mi">1024</span><span class="p">);</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">app</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_new</span><span class="p">(</span><span class="n">memory</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">memory</span><span class="p">,</span><span class="w"> </span><span class="n">ITEMS</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;oven&quot;</span><span class="p">);</span>
@@ -16120,7 +16120,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798721076">wire_weaver 0.31.1 · b648afe · built 2026-12-31 12:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

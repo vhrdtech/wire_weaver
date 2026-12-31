@@ -15686,7 +15686,7 @@ events, a new clock epoch, and nothing of the sixth:</p>
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>oldest Some(0), next 50, dropped units 0
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>event 5 read back: false
 </span></code></pre></div>
-<p>This holds for a power cut at any write or erase. The tests in <code>ww_stream/src/tests/log_store.rs</code> check each one on a
+<p>This holds for a power cut at any write or erase. The tests in <code>crates/protocol/ww_stream/src/tests/log_store.rs</code> check each one on a
 simulated <abbr title="Secure Digital card">SD</abbr> card and on <abbr title="NOR flash memory">NOR</abbr> flash. On an <abbr title="Secure Digital card">SD</abbr> card it relies on a 512-byte block write either happening or not, as <abbr title="Secure Digital card">SD</abbr>
 cards do. On <abbr title="NOR flash memory">NOR</abbr> flash nothing is assumed about a write that was cut.</p>
 <h2 id="sizing">Sizing<a class="headerlink" href="#sizing" title="Permanent link">&para;</a></h2>
@@ -15802,7 +15802,7 @@ content over a reboot, so a device's own power-cut tests run on the host.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798721076">wire_weaver 0.31.1 · b648afe · built 2026-12-31 12:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

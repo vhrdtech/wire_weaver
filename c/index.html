@@ -15667,7 +15667,7 @@
 
 
 <h1 id="shrinkwrap-in-c">ShrinkWrap in C<a class="headerlink" href="#shrinkwrap-in-c" title="Permanent link">&para;</a></h1>
-<p><code>shrink_wrap_c/shrink_wrap.h</code> and <code>shrink_wrap_c/shrink_wrap.c</code> are the <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> reader and writer for C99,
+<p><code>crates/device/shrink_wrap_c/shrink_wrap.h</code> and <code>crates/device/shrink_wrap_c/shrink_wrap.c</code> are the <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> reader and writer for C99,
 for firmware that is not written in Rust. They write and read the same bytes as the Rust <code>BufReader</code> and <code>BufWriter</code>.
 Copy the two files into your project; they need nothing else. They call no <code>malloc</code>. From libc they take only
 <code>&lt;stdint.h&gt;</code>, <code>&lt;stddef.h&gt;</code>, <code>&lt;stdbool.h&gt;</code>, <code>&lt;string.h&gt;</code> (<code>memcpy</code>, <code>memset</code>) and the freestanding <code>&lt;limits.h&gt;</code>.</p>
@@ -15751,7 +15751,7 @@ per word into one octet per element before reading, and pack it again after writ
 <p>Checked so far: builds without warnings with <code>-std=c99 -pedantic -Wconversion -Wsign-conversion</code> on the host, and
 for MSP430 (16-bit <code>int</code> and <code>size_t</code>), Cortex-M0 and RV32 with clang. Not tested on a C2000 compiler yet.</p>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
-<p><code>shrink_wrap_c/</code> is also a Rust crate (<code>shrink_wrap_c</code>, not published). It builds the C with the <code>cc</code> crate and
+<p><code>crates/device/shrink_wrap_c/</code> is also a Rust crate (<code>shrink_wrap_c</code>, not published). It builds the C with the <code>cc</code> crate and
 checks it against the Rust one in <code>just test</code>:</p>
 <ul>
 <li>golden vectors for every primitive, the length layouts and <code>finish()</code>, the errors and the latch
@@ -15859,7 +15859,7 @@ fixed layout without calling the runtime field by field.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798721076">wire_weaver 0.31.1 · b648afe · built 2026-12-31 12:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

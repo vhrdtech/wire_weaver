@@ -15876,7 +15876,7 @@ an encode:</p>
 <ul>
 <li><code>name</code>: unique, <code>area.what</code>.</li>
 <li><code>type</code>: the <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> of <code>Conformance</code> with the case's type, or the Rust type name of one outside the model.</li>
-<li><code>value</code>: the value in the form Python uses (<code>wire_weaver_py/src/convert.rs</code>), listed in the table below. Every
+<li><code>value</code>: the value in the form Python uses (<code>crates/tools/wire_weaver_py/src/convert.rs</code>), listed in the table below. Every
   field is given.</li>
 <li><code>bytes</code>: the <a aria-describedby="vz-card-term-golden-bytes-3f97cc" class="vz-ref vz-term" data-vz-card="vz-card-term-golden-bytes-3f97cc" href="/glossary/#term-golden-bytes">golden bytes</a> in hex, spaces allowed.</li>
 <li><code>direction</code> (default <code>both</code>):<ul>
@@ -15983,7 +15983,7 @@ Every consumer has to give the result bit for bit.</p>
 </ul>
 <p>Results are worked out independently of the Rust code (exact fractions, and 60 digits of π for scales with π).
 Python runs every case through <code>ww.requantize</code> (the factor as the model gives it, its bytes). C runs them through
-<code>sw_requantize()</code> (<code>shrink_wrap_c/sw_requantize.h</code>). <code>tests/conformance/src/c.rs</code> works out each factor's constants
+<code>sw_requantize()</code> (<code>crates/device/shrink_wrap_c/sw_requantize.h</code>). <code>tests/conformance/src/c.rs</code> works out each factor's constants
 on the host from the same <code>Magnitude</code>, as a code generator would. It emits them into one C program for all cases,
 then compiles and runs it.</p>
 <h2 id="a-signature-case">A signature case<a class="headerlink" href="#a-signature-case" title="Permanent link">&para;</a></h2>
@@ -16223,7 +16223,7 @@ mark and an item, as above. Golden bytes don't change once in: a case whose byte
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798721076">wire_weaver 0.31.1 · b648afe · built 2026-12-31 12:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

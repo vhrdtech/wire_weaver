@@ -15661,7 +15661,7 @@ only older records and copies of current ones, whatever bytes it cleared and in 
 page it copied from untouched, and the next write finishes the copy first.</p>
 <p>The layout and its rules are in the <code>ww_settings::store</code> module documentation.</p>
 <h2 id="how-the-tests-check-it">How the tests check it<a class="headerlink" href="#how-the-tests-check-it" title="Permanent link">&para;</a></h2>
-<p>The tests in <code>ww_settings/tests/power_cut.rs</code> run a store several times around its pages on a simulated flash. They
+<p>The tests in <code>crates/device/ww_settings/tests/power_cut.rs</code> run a store several times around its pages on a simulated flash. They
 cut the power at every word written and every byte erased. After each cut they power the flash on again, check the
 guarantees above, and cut again while the store recovers. They do this for three kinds of flash:</p>
 <ul>
@@ -15669,7 +15669,7 @@ guarantees above, and cut again while the store recovers. They do this for three
 <li>like the STM32H7: words of 32 bytes with <abbr title="error-correcting code">ECC</abbr>;</li>
 <li>like the STM32F4: words of 4 bytes, sectors of 16 KiB.</li>
 </ul>
-<p>The tests in <code>ww_settings/tests/store.rs</code> also cut a write between any two of its words.</p>
+<p>The tests in <code>crates/device/ww_settings/tests/store.rs</code> also cut a write between any two of its words.</p>
 <p>The simulated erase clears its bytes front to back, back to front, or at random, since a datasheet doesn't promise an
 order. <code>just test-power-cut</code> runs every step in a release build, except on the large STM32F4-like sectors, which it
 samples. <code>just test</code> runs a sample everywhere: the first and last 16 steps of each write and every 11<sup>th</sup>.</p>
@@ -15783,7 +15783,7 @@ sector erase doesn't promise.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798721076">wire_weaver 0.31.1 · b648afe · built 2026-12-31 12:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15804,7 +15804,7 @@ wait: the socket drops a datagram the kernel has no room for, as the network may
 that slot copies it out. Until it does, the table receives nothing more.</p>
 <p>A server that doesn't wait therefore holds
 up the others, but no datagram is lost to it.</p>
-<p>A host waiting for <code>accept()</code> holds up nobody. <code>wire_weaver_client/src/udp.rs</code> serves two hosts both ways in its
+<p>A host waiting for <code>accept()</code> holds up nobody. <code>crates/host/wire_weaver_client/src/udp.rs</code> serves two hosts both ways in its
 tests, and <code>tests/host_server</code> many hosts on one port.</p>
 <p>There is no authentication: anyone who can reach the port can take a slot. Put the device on a trusted network, or
 use a medium with access control.</p>
@@ -15818,7 +15818,7 @@ use a medium with access control.</p>
 <li><code>EmbassyNetUdpSocket</code> gives up on a send after 1 s (<code>set_send_timeout</code>), for example when the network interface is
   down. The link then goes down instead of blocking the event loop.</li>
 <li>A <code>udp_server()</code> borrows its socket and is not <code>Send</code>, as with the other <code>embassy</code> based media. On <code>tokio</code>, run it
-  on a <code>LocalSet</code>. <code>wire_weaver_client/src/udp.rs</code> has a device on <code>tokio::net::UdpSocket</code> in its tests.</li>
+  on a <code>LocalSet</code>. <code>crates/host/wire_weaver_client/src/udp.rs</code> has a device on <code>tokio::net::UdpSocket</code> in its tests.</li>
 </ul>
 <h2 id="simulated-udp-in-tests">Simulated UDP in tests<a class="headerlink" href="#simulated-udp-in-tests" title="Permanent link">&para;</a></h2>
 <p><code>wire_weaver_client::in_process::udp_device(path)</code> registers a device that speaks UDP <a aria-describedby="vz-card-term-datagram-0c32c4" class="vz-ref vz-term" data-vz-card="vz-card-term-datagram-0c32c4" href="/glossary/#term-datagram">datagrams</a>
@@ -15977,7 +15977,7 @@ this size. The host accepts datagrams of any size, so the device picks its own f
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798712950">wire_weaver 0.31.0 · 9daeec0 · built 2026-12-31 10:29 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798721076">wire_weaver 0.31.1 · b648afe · built 2026-12-31 12:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

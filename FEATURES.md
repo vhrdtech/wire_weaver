@@ -651,8 +651,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **SRV-125 Prototype layer over the registry** — `ww_sketch`: cells, methods and plots beside a blocking loop, the
   server started in one call. Works, in tests on a PC: `Sketch` with `plot`, `App::run`, `App::delay_ms`,
   `App::blink_error`, `poll` from an interrupt, `RttPort`, and `Port` for a medium of one's own. The example ran on an
-  RP2350 over USB. Compiled only: its chip ID as the USB serial number and its `bootloader` call. Missing: a run on an
-  RP2040 and over RTT. Done: a sketch runs on a board, its loop blocks in `delay_ms` and the link stays up. Pointers: [Docs](docs/basic/sketch.md), `ww_sketch`,
+  RP2350 over USB, with its chip ID as the serial number and new images without the button. Missing: a run on an RP2040
+  and over RTT. Done: a sketch runs on a board, its loop blocks in `delay_ms` and the link stays up. Pointers: [Docs](docs/basic/sketch.md), `ww_sketch`,
   `ww_device::rtt`, `examples_mcu/sketch_rp2`, `tests/run_time_registry` `sketch`.
 - 🚧 **SRV-126 C interface of the registry** — a static library with a header, no heap: properties on C variables, methods
   as C callbacks, bytes in and out. `ww_registry.h` has every number type, texts, enums, units by symbol, methods with

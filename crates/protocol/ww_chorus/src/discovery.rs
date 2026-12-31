@@ -47,6 +47,8 @@
 //! and nobody while the node is locked (`NodeDiscovery::with_lock`, feature `lock`). The allocator's answer to a node
 //! that asked for an id is taken either way. What stays open is listed in `docs/transport/can.md`.
 
+use core::marker::PhantomData;
+
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::un::U23;
 use wire_weaver::shrink_wrap::{BufReader, Error as WireError};
@@ -370,8 +372,33 @@ pub enum Taken {
     Mine(Option<Event>),
 }
 
+/// What a node can be told, chosen at build time: a node without a part of it has no code for that part.
+pub trait NodeKind {
+    /// Its node id can be fixed: then it listens before it takes the id, and falls silent in a conflict.
+    const CAN_BE_FIXED: bool;
+    /// It takes other bit rates than the one it runs at.
+    const TAKES_BIT_RATES: bool;
+}
+
+/// A node that can be told everything, see [NodeDiscovery::new].
+pub enum AnyNode {}
+
+impl NodeKind for AnyNode {
+    const CAN_BE_FIXED: bool = true;
+    const TAKES_BIT_RATES: bool = true;
+}
+
+/// A node that keeps nothing over a restart, such as a bootloader, see [NodeDiscovery::movable].
+pub enum MovableNode {}
+
+impl NodeKind for MovableNode {
+    const CAN_BE_FIXED: bool = false;
+    const TAKES_BIT_RATES: bool = false;
+}
+
 /// A node's side of discovery, in a `static` (`const fn new`).
-pub struct NodeDiscovery<'a> {
+pub struct NodeDiscovery<'a, K = AnyNode> {
+    kind: PhantomData<K>,
     config: NodeConfig<'a>,
     uid_hash: UidHash,
     id: Id,
@@ -396,6 +423,20 @@ pub struct NodeDiscovery<'a> {
     own_id_heard: u16,
 }
 
+impl<'a> NodeDiscovery<'a, MovableNode> {
+    /// [new](NodeDiscovery::new) for a node whose id is always movable ([IdPolicy::Movable], whatever `config` says) and
+    /// that stays at the bit rate it runs at. It answers a request for this bit rate, which
+    /// [can_run_at](NodeConfig::can_run_at) tells, and refuses all others.
+    pub const fn movable(
+        config: NodeConfig<'a>,
+        kept: Option<KeptId>,
+        preferred: Option<NodeId>,
+        seed: u32,
+    ) -> Self {
+        Self::build(config, kept, preferred, seed)
+    }
+}
+
 impl<'a> NodeDiscovery<'a> {
     /// A node with the node id it kept (set by a person, built in or from an earlier allocation), or `None` to ask
     /// the allocator, which gets `preferred` as a hint. `seed` adds randomness to the unique id's (a free-running timer, an ADC's
@@ -406,8 +447,21 @@ impl<'a> NodeDiscovery<'a> {
         preferred: Option<NodeId>,
         seed: u32,
     ) -> Self {
+        Self::build(config, kept, preferred, seed)
+    }
+}
+
+impl<'a, K: NodeKind> NodeDiscovery<'a, K> {
+    const fn build(
+        config: NodeConfig<'a>,
+        kept: Option<KeptId>,
+        preferred: Option<NodeId>,
+        seed: u32,
+    ) -> Self {
         let (id, origin) = match kept {
-            Some(KeptId { node, origin }) if is_fixed(config.id_policy, origin) => {
+            Some(KeptId { node, origin })
+                if K::CAN_BE_FIXED && is_fixed(config.id_policy, origin) =>
+            {
                 (Id::Listening(node), origin)
             }
             Some(KeptId { node, origin }) => (Id::Used(node), origin),
@@ -419,6 +473,7 @@ impl<'a> NodeDiscovery<'a> {
             rng = 0x9e37_79b9;
         }
         let mut discovery = NodeDiscovery {
+            kind: PhantomData,
             config,
             uid_hash,
             id,
@@ -518,7 +573,7 @@ impl<'a> NodeDiscovery<'a> {
 
     /// Whether the node never leaves its id by itself.
     const fn fixed(&self) -> bool {
-        is_fixed(self.config.id_policy, self.origin)
+        K::CAN_BE_FIXED && is_fixed(self.config.id_policy, self.origin)
     }
 
     /// Where the node sends from: its node id, or its pseudo-id.
@@ -644,6 +699,10 @@ impl<'a> NodeDiscovery<'a> {
         args: &[u8],
         shared: impl FnOnce() -> SharedTime,
     ) {
+        if !K::TAKES_BIT_RATES {
+            self.reply(now, source, seq, ReplyKind::BitRateNotSupported);
+            return;
+        }
         let Ok(args) = SwitchBitRateArgs::from_ww_bytes(args) else {
             self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
             return;
@@ -686,6 +745,8 @@ impl<'a> NodeDiscovery<'a> {
     ) -> (ReplyKind, Option<Event>) {
         match self.switch {
             _ if !(self.config.can_run_at)(rates) => (ReplyKind::BitRateNotSupported, None),
+            // it runs at them
+            _ if !K::TAKES_BIT_RATES => (ReplyKind::Done, None),
             Switch::Trial { .. }
             | Switch::Staged {
                 committed: true, ..
@@ -722,6 +783,13 @@ impl<'a> NodeDiscovery<'a> {
 
     /// Takes a step of the switch at `at`: what to answer, and what the node is told to do.
     fn step(&mut self, at: UnixMicros<u64>, step: SwitchStep) -> (ReplyKind, Option<Event>) {
+        if !K::TAKES_BIT_RATES {
+            // none is ever staged; a host waits for the yes to its call-off
+            return match step {
+                SwitchStep::CallOff => (ReplyKind::Done, None),
+                SwitchStep::Commit | SwitchStep::Keep => (ReplyKind::NoSuchSwitch, None),
+            };
+        }
         let same = |t: UnixMicros<u64>| t.raw() == at.raw();
         match (step, &mut self.switch) {
             (SwitchStep::Commit, Switch::Staged { t, committed, .. }) if same(*t) => {
@@ -757,6 +825,9 @@ impl<'a> NodeDiscovery<'a> {
     /// without a keep. A switch that is not committed by its time, or whose time comes with the shared clock lost, is
     /// forgotten.
     pub fn due(&mut self, now: DeviceMicros<u64>, shared: SharedTime) -> Option<Event> {
+        if !K::TAKES_BIT_RATES {
+            return None;
+        }
         match self.switch {
             Switch::Staged {
                 t,
@@ -794,6 +865,9 @@ impl<'a> NodeDiscovery<'a> {
     /// How long the owner may sleep before it asks [NodeDiscovery::due] again, as `ww_client_server`'s `Held`
     /// says it: `None` while no switch waits, zero when a step is due or the shared time is gone.
     pub fn sleep(&self, now: DeviceMicros<u64>, shared: SharedTime) -> Option<Micros<u64>> {
+        if !K::TAKES_BIT_RATES {
+            return None;
+        }
         match self.switch {
             Switch::Staged { t, .. } => {
                 let left = shared
@@ -820,7 +894,7 @@ impl<'a> NodeDiscovery<'a> {
         };
         let fixed = self.fixed();
         let keeps = match self.id {
-            Id::Listening(node) if node == from => !other.fixed,
+            Id::Listening(node) if K::CAN_BE_FIXED && node == from => !other.fixed,
             Id::Used(node) if node == from => match (fixed, other.fixed) {
                 (true, false) => true,
                 (false, true) => false,
@@ -951,13 +1025,15 @@ impl<'a> NodeDiscovery<'a> {
                     return None;
                 }
                 // a lock that closed since the trial began doesn't end it: its start was permitted
-                let is_permitted = item == bus_node::KEEP_BIT_RATE
+                let is_permitted = K::TAKES_BIT_RATES
+                    && item == bus_node::KEEP_BIT_RATE
                     && self.took_alone(args.rates)
                     && Self::can_be_told(source, seq);
                 if !is_permitted && !self.may_change(now, source, seq) {
                     return None;
                 }
                 let (answer, event) = match item {
+                    _ if !K::TAKES_BIT_RATES => self.try_alone(now, args.rates),
                     bus_node::SET_BIT_RATE => self.try_alone(now, args.rates),
                     _ => self.keep_alone(now, args.rates),
                 };
@@ -1014,7 +1090,8 @@ impl<'a> NodeDiscovery<'a> {
         now: DeviceMicros<u64>,
         buf: &'b mut [u8],
     ) -> Option<Transmit<'b>> {
-        if let Id::Listening(node) = self.id
+        if K::CAN_BE_FIXED
+            && let Id::Listening(node) = self.id
             && self.next_at.is_some_and(|until| until <= now.raw())
         {
             self.id = Id::Used(node);
@@ -1071,14 +1148,14 @@ impl<'a> NodeDiscovery<'a> {
                 };
                 self.ask_allocator(now_raw, allocator_items::ALLOCATE, &args, buf)
             }
-            Id::Conflict(node) => {
+            Id::Conflict(node) if K::CAN_BE_FIXED => {
                 let args = IdConflictArgs {
                     unique_id: self.config.unique_id,
                     node,
                 };
                 self.ask_allocator(now_raw, allocator_items::ID_CONFLICT, &args, buf)
             }
-            Id::Listening(_) => None,
+            Id::Conflict(_) | Id::Listening(_) => None,
         }
     }
 
@@ -1122,6 +1199,9 @@ impl<'a> NodeDiscovery<'a> {
                 failed(buf, err_seq::method::ARGS, kind)
             }
             ReplyKind::NodeIdOutOfRange => failed(buf, err_seq::USER_ERROR, NODE_ID_OUT_OF_RANGE),
+            // never left by such a node: its flash has no text for them
+            ReplyKind::NodeIdFixed if !K::CAN_BE_FIXED => return None,
+            ReplyKind::SwitchRuns if !K::TAKES_BIT_RATES => return None,
             ReplyKind::NodeIdFixed => failed(buf, err_seq::USER_ERROR, NODE_ID_FIXED),
             ReplyKind::BitRateNotSupported => {
                 failed(buf, err_seq::USER_ERROR, BIT_RATE_NOT_SUPPORTED)

@@ -839,6 +839,27 @@ fn trait_signature(
     }
 }
 
+/// The generic definition `ty` is an instance of and its arguments: written as one, or a definition of `bundle` that
+/// was instantiated from it.
+fn instance<'t>(
+    bundle: &'t ApiBundleOwned,
+    ty: &'t TypeOwned,
+) -> Option<(u32, &'t [GenericArgOwned])> {
+    let made_from = match ty {
+        TypeOwned::Instance { type_idx, args } => return Some((type_idx.0, args)),
+        TypeOwned::OutOfLine { type_idx } => match bundle.types.get(type_idx.0 as usize)? {
+            TypeLocationOwned::InLine { ty, .. } => match ty {
+                TypeOwned::Struct(s) => s.instance_of.as_ref(),
+                TypeOwned::Enum(e) => e.instance_of.as_ref(),
+                _ => None,
+            },
+            TypeLocationOwned::SkippedFullVersion { .. } => None,
+        },
+        _ => None,
+    }?;
+    Some((made_from.type_idx.0, &made_from.args))
+}
+
 /// Signature of a type as two sides compare it, see [trait_signature].
 fn type_signature(resolver: &Resolver, bundle: &ApiBundleOwned, type_idx: u32) -> Option<Vec<u8>> {
     match bundle.types.get(type_idx as usize)? {
@@ -1318,6 +1339,17 @@ impl<'a> TypeCheck<'a> {
         if let Some(missing) = self.missing_definition(w, r) {
             self.missing.push(missing.clone());
             return Err(missing);
+        }
+        // one definition from a snapshot, which leaves its generics open, the other from a source that has them
+        // instantiated: the same generic is compared as two instances of it, before a wrapper is taken off one side
+        if matches!(w, TypeOwned::Instance { .. }) != matches!(r, TypeOwned::Instance { .. })
+            && let (Some(wi), Some(ri)) = (instance(self.writer, w), instance(self.reader, r))
+            && let (Some((wc, wn)), Some((rc, rn))) =
+                (def_name(self.writer, wi.0), def_name(self.reader, ri.0))
+            && wc == rc
+            && wn == rn
+        {
+            return self.check_instances(wi, ri);
         }
         if let Some(result) = self.check_wrappers(w, r) {
             return result;
@@ -2797,12 +2829,24 @@ fn wrapper<'b, 'c: 'b>(
                 };
                 (field_of(&s)?, s.ident)
             }
-            // from a snapshot: only a field that is one of the parameters is known here
+            // from a snapshot: a field that is one of the parameters, or a type of that snapshot's own
             _ => match field_of(def_struct)? {
                 TypeOwned::Param(p) => match args.get(p.0 as usize) {
                     Some(GenericArgOwned::Type(field)) => (field.clone(), type_name(bundle, ty)),
                     _ => return Ok(None),
                 },
+                field @ TypeOwned::OutOfLine { .. } => {
+                    let Some((snapshot, _)) = skipped_def(resolver, bundle, type_idx.0) else {
+                        return Ok(None);
+                    };
+                    return Ok(Some(Wrapper {
+                        name: type_name(bundle, ty),
+                        def: def_name(bundle, type_idx.0).map(|(c, n)| (c, n.into_owned())),
+                        field: Cow::Owned(field),
+                        bounds: bounds_of(bundle, def, args),
+                        bundle: snapshot,
+                    }));
+                }
                 _ => return Ok(None),
             },
         };

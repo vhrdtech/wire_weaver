@@ -241,3 +241,82 @@ fn generic_breaking_change_in_place_is_breaking_at_the_field() {
         report.breaking
     );
 }
+
+/// `wrap_dep` 0.1.0: a transparent wrapper whose field is a type of its own crate, its parameter in the type only
+/// (`exact_units::MagnitudeOf`).
+const TAGGED_DEP: &str = r#"
+    use ww_api::prelude::*;
+    use core::marker::PhantomData;
+
+    #[derive_shrink_wrap]
+    pub struct Magnitude {
+        pub exp: i8,
+    }
+
+    #[derive_shrink_wrap(transparent)]
+    pub struct Tagged<U> {
+        pub value: Magnitude,
+        _unit: PhantomData<U>,
+    }
+"#;
+
+/// `kept_dep` 0.1.0: a type that holds one, with `rate` as its type and the fields `more`.
+fn kept_dep(rate: &str, more: &str) -> String {
+    format!(
+        r#"
+        use ww_api::prelude::*;
+        use wrap_dep::{{Magnitude, Tagged}};
+
+        #[derive_shrink_wrap]
+        pub struct Kept {{
+            pub rate: {rate},
+            {more}
+        }}
+    "#
+    )
+}
+
+const KEPT_API: &str = r#"
+    use kept_dep::Kept;
+
+    #[ww_api_root(wire = "w1.0")]
+    #[effect(edit)]
+    pub trait Api {
+        fn read() -> Kept;
+    }
+"#;
+
+/// The API over `kept_dep` before and after a change of it: the old definition comes from its snapshot, which leaves
+/// `wrap_dep`'s generic out, the new one from the source, which has it instantiated.
+fn kept_changed(old: &str, new: &str) -> Report {
+    let (wrap_line, wrap) = dep_crate("wrap_dep", TAGGED_DEP);
+    add_known(wrap);
+    let (old_line, old_dep, _) = dep_crate_with("kept_dep", old, &wrap_line);
+    add_known(old_dep);
+    let (new_line, _, _) = dep_crate_with("kept_dep", new, &wrap_line);
+    let old = load_with("0.1.0", KEPT_API, &format!("{old_line}{wrap_line}"));
+    let (new, notes) = load_with_notes("0.1.0", KEPT_API, &format!("{new_line}{wrap_line}"));
+    compare_defined(&old, &new, &[&notes.definitions]).unwrap()
+}
+
+#[test]
+fn a_generic_of_a_third_crate_is_the_same_in_a_snapshot_and_a_source() {
+    let more = "#[default = 0] pub more: u8,";
+    let tagged = kept_dep("Tagged<u8>", "");
+    // `Magnitude`: the wrapper taken off, the same bytes
+    for rate in ["Tagged<u8>", "Magnitude"] {
+        let report = kept_changed(&tagged, &kept_dep(rate, more));
+        assert_eq!(report.change, Change::Compatible, "{rate}: {report:#?}");
+    }
+}
+
+#[test]
+fn another_argument_of_a_third_crates_generic_is_breaking() {
+    let report = kept_changed(&kept_dep("Tagged<u8>", ""), &kept_dep("Tagged<u16>", ""));
+    assert_eq!(report.change, Change::Breaking, "{report:#?}");
+    assert!(
+        (report.breaking.iter()).any(|f| f.contains("field `rate`") && f.contains("Tagged")),
+        "{:#?}",
+        report.breaking
+    );
+}

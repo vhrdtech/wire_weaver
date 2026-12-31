@@ -7,6 +7,7 @@
 
 ### Fixes
 
+- A transparent generic of a third crate no longer reads as a break when that crate gets a new version (EVO-67).
 - A removed type that only a removed variant used no longer asks for a new wire line, just a breaking crate version (EVO-120).
 - The value type of a `Niched` is compared by meaning: a unit's or scale's new path is no longer a break (EVO-17).
 

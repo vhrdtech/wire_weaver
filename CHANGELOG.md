@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww api check` compares a transparent generic of a third crate across its versions (EVO-67). See `wire_weaver_evolution`.
 - Streams, credit sinks and observers work by a global trait path, also as a connection's first request (CLT-23). See `wire_weaver_client`.
 - The dynamic client, `ww` and Python find a renamed resource by its oldest name too (CLT-137). See `wire_weaver_client`.
 

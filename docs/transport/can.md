@@ -227,7 +227,9 @@ In the hub, a bus has the key `can:<bus>`, and a node of it has the key `can:<bu
 when it gets another node id. `HubClient` lists the buses with their nodes in `buses().list()`.
 
 Some operations need the interface itself, so they fail through the hub: `CanBus::set_bit_rates`,
-`BusDiscovery::switch_bit_rate`, and `BusTime`. A connection to one node goes through the hub by its key, not through
+`BusDiscovery::switch_bit_rate`, `BusDiscovery::set_bit_rate`, `BusDiscovery::keep_bit_rate`, and `BusTime`. The bit
+rates of one node need an interface that follows the node, so the host returns an error before it sends anything. Open
+the bus directly for them, with `WW_HUB=off`. A connection to one node goes through the hub by its key, not through
 the shared bus. The allocator's table starts empty when the hub starts.
 
 ### Requests in flight per node
@@ -356,8 +358,13 @@ is one classic frame of 8 bytes, which is less than 0.02 % of a bus at 1 Mbit/s:
 --8<-- "crates/protocol/ww_chorus_api/src/heartbeat.rs:host_heartbeat"
 ```
 
-A host that starts says so, and listens for 1.5 to 1.8 s before it takes a role. A host that is there answers. The
-`host` number is random and decides between two hosts that are otherwise equal: the lower one goes first.
+A host that starts says so. A host that is there answers at once when both have the same node id. The new host
+therefore knows after about 100 ms whether the node id is its own, or has another one after about 200 ms. Until then it
+sends nothing else: connections, bus requests and the time wait. A node could otherwise take a connection of the new host
+for the one it already has with the other host, and end it. A program without `BusDiscovery` never waits.
+
+The new host listens for 1.5 to 1.8 s before it takes a role. The `host` number is random and decides between two hosts
+that are otherwise equal: the lower one goes first.
 
 | What | Who has it |
 |---|---|
@@ -392,13 +399,17 @@ order:
 1. the node id the table has for the board;
 2. the node id the board asks for;
 3. the highest node id that is not in the table and was never heard;
-4. the highest node id that is not in the table and whose node is offline.
+4. the highest node id that is not in the table and whose node is offline;
+5. a node id that another host had, because that host may come back.
 
-It never gives a node id on which it hears another board, nor its own or that of another host.
+It never gives a node id on which it hears another board, nor its own or that of another host. It also never gives 63,
+because every host starts on it.
 
 Any sender can ask for an id, in the name of any board. A board that is new to the table therefore waits in one of 8
 places (`UNCONFIRMED_MAX`). It gets into the table when its own heartbeat comes from the id it was given, and loses
-its place after 5 s without one (`UNCONFIRMED_FOR`). False requests thus take no ids for good. While they fill all 8
+its place after 5 s without one (`UNCONFIRMED_FOR`), or later on a bus with slow heartbeats, where a board with a fixed
+id listens longer (`unconfirmed_for`). A node id that a person gives gets into the table in the same way, so a board that
+refuses it keeps its place in the table. False requests thus take no ids for good. While they fill all 8
 places, a new board gets no answer and asks again, and a board of the table still gets its id at once.
 
 ### Fixed and movable node ids
@@ -551,6 +562,9 @@ ones are on trial, as in a switch of the whole bus (CBUS-25):
 3. The host sends `BusNode::keep_bit_rate` with the same unique id and bit rates. When it arrives, the new bit rates
    work, and the node stores them.
 
+The host waits for the answer to each of the two messages. `BusDiscovery` returns an error when the node refuses or when
+no answer comes. After a refused `keep_bit_rate` the node returns to its old bit rates.
+
 A node that gets no `keep_bit_rate` within 4 seconds of its own clock returns to the bit rates it stores. A node that
 restarts in the middle of the trial starts with the stored ones. A repeated `set_bit_rate` doesn't lengthen the trial.
 A node that is committed to a switch of the whole bus, or on trial with it, refuses `set_bit_rate`, and a node on a
@@ -624,6 +638,21 @@ another node id. It serves the allocator role if the configuration says so and n
 its unique id, `keep_bit_rate` confirms [the bit rates of one node](#the-bit-rate-of-one-node), and `switch_bit_rate`
 changes the bit rate of the whole bus and says how that ended (`SwitchOutcome`).
 
+The three requests to one node wait for its answer and return a `BoardError` when it did not do what it was asked for:
+
+| Error | Meaning |
+|---|---|
+| `Locked` | The [lock](../advanced/lock.md) of the node is closed. Press the button of the device |
+| `NodeIdFixed`, `NodeIdOutOfRange` | The node can't take this node id |
+| `BitRateNotSupported` | The controller of the node can't run at these bit rates |
+| `SwitchRuns` | The node takes part in another switch |
+| `NotKept` | The node refused `keep_bit_rate`, for example because its trial is over. It returns to its old bit rates |
+| `NoAnswer` | Nothing came back in time. The node may still have done it |
+| `ThroughHub` | The bus goes through the hub, which can't follow one node to other bit rates. Nothing was sent |
+
+`set_node_id` takes about 2 s, because the node listens on its new id first. The table of the allocator follows only when
+the node answered or sent its heartbeat from the new id.
+
 At the shared time, `switch_bit_rate` switches the host's interface with `CanBus::set_bit_rates`. Tokio's timer has a
 step of 1 ms, so the host switches up to 1 ms after the nodes. The call returns once the bus is on one bit rate: soon
 after the shared time, or about 5 seconds after it when a node may have missed the call-off. The shared time is the
@@ -654,7 +683,8 @@ still does what discovery needs:
 - It gives its id up in a conflict, and reports the conflict if the id is fixed.
 - It returns from a bit rate switch that failed.
 
-A silent board without a node id can't send the refusal of a new id. Open its lock before you give it one.
+A silent board without a node id can't send the refusal of a new id, so the host gets `NoAnswer`. Open its lock before
+you give it one.
 
 Give the sender of such a request a `seq` other than 0. The host's `BusDiscovery` does so.
 
@@ -688,7 +718,7 @@ open (CBUS-12):
 The following change nothing, whether they are an accident or an attack:
 
 - One heartbeat or one host announcement on a used node id
-- A burst of false allocation requests, which expire after 5 s
+- A burst of false allocation requests, which expire after 5 s, or later with slow heartbeats
 - An info answer that disagrees with the board's heartbeat
 - A second host with the same node id or the allocator's role, see
   [Several hosts on one bus](#several-hosts-on-one-bus)

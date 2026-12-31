@@ -215,7 +215,7 @@ pub enum DiscoveryEvent {
     HostHeard(OtherHost),
     /// Another host has other roles or another node id than before.
     HostChanged(OtherHost),
-    /// Another host was silent for 3 and a half periods.
+    /// Another host was silent for 3 and a half periods, or more hosts are there than are listed and it made room.
     HostLeft(OtherHost),
     /// This host hands out the node ids from now on, or not any more: another host does.
     Allocates(bool),

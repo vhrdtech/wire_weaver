@@ -2211,7 +2211,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   leader (`HostHeartbeat`); a second host takes neither the roles nor the node id, and the programs of a hub are one
   host. A node or a host gives up its id only to a second conflicting message, and counts frames from its own id
   (`CanStats::own_source`). The allocator keeps unconfirmed boards in 8 places for 5 s, and moves a board only when its
-  heartbeat agrees. `ww list --can` and `ww bus watch` tell of other hosts. `ww_chorus::discovery::host`,
+  heartbeat agrees. A starting host sends nothing but its announcement until its node id is settled, about 100 ms. A
+  request to one board returns its answer as a `BoardError`, and the allocator's table follows the board.
+  `ww list --can` and `ww bus watch` tell of other hosts. `ww_chorus::discovery::host`,
   `wire_weaver_client` `can::discovery`; tests `tests/chorus` (`hosts`, `hub`), `ww_chorus` (`presence`,
   `discovery_host`). Missing: a run with two PCs on a real bus. Left out: an announcement of a program without
   `BusDiscovery` and of a node with the allocator's role; forged messages that repeat.

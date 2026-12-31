@@ -82,7 +82,8 @@ scaffold --lock` prints all of this for your API. A server without the argument 
 
 A node of a [Chorus](../api/chorus.md) bus checks the same lock for requests on both data channels. `with_lock` gives
 it to the node's [discovery](../transport/can.md#who-may-re-address-a-node) too, which then protects the node id and
-the bit rate. [What stays open](../transport/can.md#what-stays-open) lists what the lock does not protect.
+the bit rate. `ww bus assign` then says `locked: press the button of the device`.
+[What stays open](../transport/can.md#what-stays-open) lists what the lock does not protect.
 
 ## Where to go next
 

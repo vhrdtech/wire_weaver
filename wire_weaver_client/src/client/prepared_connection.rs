@@ -1622,9 +1622,10 @@ fn other_line(before: &DeviceApiInfo, now: &DeviceApiInfo) -> bool {
 }
 
 /// What a reconnect learns of the device `info` describes, checked as a first connect's (CLT-81): nothing on the same
-/// API, unless the download of its introspection data failed before (the link went), which is asked for again; on another revision of it, its API again (introspection data unless the client has it, the global trait
-/// paths, the API match), for every clone of `commander`, and kept streams, sinks and observers whose resource doesn't
-/// hold on it end. Refuses another wire line ([crate::Error::ReconnectedOnAnotherLine], CLT-63) and a device whose
+/// API, unless the download of its introspection data failed before (the link went), which is asked for again; on
+/// another revision of it, its API again (introspection data unless the client has it, the global trait paths, the API
+/// match), for every clone of `commander`, and kept streams, sinks and observers whose resource doesn't hold on it end.
+/// Refuses another wire line ([crate::Error::ReconnectedOnAnotherLine], CLT-63) and a device whose
 /// introspection data names another wire version than its hello ([crate::Error::HelloWireMismatch]).
 pub(crate) async fn learn_again(
     commander: &Commander,

@@ -196,7 +196,7 @@ pub const REQUEST_DEADLINE: u32 = 64;
 /// running. Answered with [Cancelled](crate::ErrorKind::Cancelled).
 pub const REQUEST_CANCELLED: u32 = 65;
 /// A request a host server's policy or authorization hook refused before any handler saw it (SRV-46). Answered
-/// with [Denied](crate::ErrorKind::Denied).
+/// with [Denied](crate::ErrorKind::Denied), and so is a lasting change on a device whose lock is closed (CBUS-26).
 pub const REQUEST_DENIED: u32 = 66;
 /// A request a mount forwarder (SRV-78) sent on lost its answer: the backend's link went down, or never came up.
 /// Answered with [Unavailable](crate::ErrorKind::Unavailable).
@@ -342,7 +342,7 @@ impl Site {
             REQUEST_OVERLOADED => "refused by a host server for its load",
             REQUEST_DEADLINE => "dropped by a host server at its deadline",
             REQUEST_CANCELLED => "dropped by a host server for the client's cancel",
-            REQUEST_DENIED => "refused by a host server's policy",
+            REQUEST_DENIED => "refused by a host server's policy or a locked device",
             MOUNT_BACKEND_GONE => "mount: the backend's link went down",
             MOUNT_QUEUE_FULL => "mount: too many requests waiting or streams open",
             MOUNT_TOO_LONG => "mount: longer than the other side takes",

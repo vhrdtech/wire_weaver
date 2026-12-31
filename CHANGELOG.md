@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-31
+
 - `WW_HUB=off` now keeps `ww dfu` and rework commands away from the hub (SRV-32). See `ww_plugin`.
 - A server leaves `+observe` properties out with `not_observed` (SRV-132). See `wire_weaver_derive`, `wire_weaver_core`.
 - A property that gains `+observe` is a new wire revision, not a break (EVO-118). See `wire_weaver_evolution`, `wire_weaver_client`.

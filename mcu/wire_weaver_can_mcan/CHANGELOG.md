@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- Needs the canzone with the feature `tx-outcomes`: update canzone in the lock file of the firmware.
 - `McanCan::split_held` panics when the TX elements of the message RAM layout are shorter than its frames (TR-51).
 - Needs canzone 0.6.11: update canzone in the lock file of the firmware (TR-51).
 - Takes canzone 0.6.0; firmware that names canzone needs it too.
@@ -25,6 +26,7 @@
 
 ### Features
 
+- `McanCan::split_blocking` and `reconfigure_blocking`: the halves for a blocking server, without an executor (CBUS-3).
 - Feature `slot-timer` includes the start by timer and DMA, `McanCan::with_slot_dma`; `slot-interrupt` leaves it out (TR-55).
 - A firmware with `slot-timer` takes more flash, also without `with_slot_dma`: use `slot-interrupt` to avoid that (TR-55).
 - Starting slots by DMA changes no message: old and new nodes still share a bus (TR-55).

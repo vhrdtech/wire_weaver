@@ -35,8 +35,8 @@ use ww_link::{CONTROL_PRIORITY, OutOfBand};
 use crate::IntoMount;
 #[cfg(feature = "chorus")]
 use crate::chorus::{
-    Bulking, Chorus, ChorusTiming, Discovering, DiscoveryRx, DiscoveryTx, Member, NoDiscovery,
-    NodeKey, TimeTx,
+    Bulking, Chorus, ChorusTiming, Discovering, DiscoveryOnly, DiscoveryRx, DiscoveryTx, Member,
+    NoDiscovery, NodeKey, TimeTx,
 };
 use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus};
 use crate::fmt::{debug, error, warn};
@@ -380,6 +380,22 @@ impl<'a, P: PacketSink, M: Copy, Q, S: Senders<Host: NodeKey>, const N: usize>
         F: Fn() -> ww_client_server::held::SharedTime,
     {
         self.change(|medium, timed, _| (medium, timed, Chorus::new(node, shared)))
+    }
+}
+
+#[cfg(feature = "chorus")]
+impl<'a, P, M: Copy, Q, S, const N: usize> Server<'a, P, M, Q, NoChorus, S, N>
+where
+    P: PacketSink + DiscoveryTx<S::Host>,
+    S: Senders<Host: NodeKey> + DiscoveryRx,
+{
+    /// Takes part in discovery (CBUS-2) with `discovery`, a `static` of the firmware, but serves no request of the bus:
+    /// see [DiscoveryOnly]. Takes the place of `with_chorus` and `with_discovery`.
+    pub fn with_discovery_only<'c, K: ww_chorus::discovery::NodeKind>(
+        self,
+        discovery: &'a mut ww_chorus::discovery::NodeDiscovery<'c, K>,
+    ) -> Server<'a, P, M, Q, DiscoveryOnly<'a, 'c, K>, S, N> {
+        self.change(|medium, timed, _| (medium, timed, DiscoveryOnly::new(discovery)))
     }
 }
 

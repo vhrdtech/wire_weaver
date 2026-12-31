@@ -284,6 +284,12 @@ sleeps until the next frame, or until the earlier one of `poll_timeout` and `tim
 `with_discovery` and `with_time` work as on the async server. The blocking server holds a link session with one host at
 a time, so it has no `with_sessions`. Its sink waits in `BlockingCanTx::send` until the controller takes a frame.
 
+On an STM32, `McanCan::split_blocking` of `wire_weaver_can_mcan` gives the sink and the received frames.
+
+A bootloader has no role on the bus, but a host must find it and give it a node id. It calls `with_discovery_only` in
+place of `with_chorus` and `with_discovery`. It then gives no answer to requests for roles, in groups or alone. A node
+made with `NodeDiscovery::movable` also has no code for a fixed node id and for a change of the bit rate.
+
 ### What a node does with a request
 
 | Request                                          | Sent to this node alone   | Sent to a group or to all  |

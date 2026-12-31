@@ -7352,6 +7352,7 @@ version = "0.33.2"
 dependencies = [
  "defmt 1.1.1",
  "embassy-futures",
+ "embedded-storage",
  "embedded-storage-async",
  "shrink_wrap",
  "ww_crc",

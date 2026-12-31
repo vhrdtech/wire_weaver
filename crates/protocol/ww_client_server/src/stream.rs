@@ -300,11 +300,25 @@ pub fn ser_stream_item_event<'a>(
 
 /// Serialize an [EventKind::StreamData](crate::EventKind::StreamData) event of the plain stream at `path` into
 /// `scratch`, as [ser_stream_item_event] does for positioned streams: `item` writes the value's bytes, which keep
-/// their own sizes. Used by `poll_streams` for plain batched streams (API-41).
+/// their own sizes. Used by generated `stream_data_ser()` methods and by `poll_streams` for plain batched streams (API-41).
 pub fn ser_stream_data_event<'a>(
     scratch: &'a mut [u8],
     path: &[ResourceIndex],
     item: impl FnOnce(&mut [u8]) -> Result<usize, Error>,
+) -> Result<&'a [u8], Error> {
+    let mut item = Some(item);
+    let mut write = |buf: &mut [u8]| match item.take() {
+        Some(item) => item(buf),
+        None => Ok(0),
+    };
+    ser_stream_data_with(scratch, path, &mut write)
+}
+
+/// [ser_stream_data_event] once for all types of values: a firmware has one copy, however many streams it has.
+fn ser_stream_data_with<'a>(
+    scratch: &'a mut [u8],
+    path: &[ResourceIndex],
+    item: &mut dyn FnMut(&mut [u8]) -> Result<usize, Error>,
 ) -> Result<&'a [u8], Error> {
     use crate::EventKindDiscriminants;
     use crate::builder::{EventBuilder, EventKindBuilder};

@@ -8,8 +8,10 @@
 //! timeout; `just test-power-cut` runs every step in release.
 
 use embassy_futures::block_on;
-use ww_settings::fake_flash::{EraseOrder, FakeFlash};
-use ww_settings::{Debounce, Key, Settings, Store};
+use embedded_storage::nor_flash::{ErrorType, NorFlash, ReadNorFlash};
+use embedded_storage_async::nor_flash::ReadNorFlash as AsyncReadNorFlash;
+use ww_settings::fake_flash::{EraseOrder, FakeError, FakeFlash};
+use ww_settings::{Debounce, Key, Settings, Store, reader};
 
 #[derive(ww_settings::Settings, Clone, Debug, PartialEq)]
 pub struct User {
@@ -19,10 +21,49 @@ pub struct User {
     pub pad: [u8; 24],
 }
 
+/// One field of [User], for a program that needs no other: the same slot.
+#[derive(ww_settings::Settings, Clone, Debug, PartialEq)]
+pub struct UserPad {
+    #[setting(slot = 1, default = [0; 24])]
+    pub pad: [u8; 24],
+}
+
 #[derive(ww_settings::Settings, Clone, Debug, PartialEq)]
 pub struct Factory {
     #[setting(slot = 0, default = 0)]
     pub cal: i32,
+}
+
+/// The fake flash as a blocking driver, which [reader::read] takes.
+struct Blocking<const W: usize, const P: usize>(FakeFlash<W, P>);
+
+impl<const W: usize, const P: usize> ErrorType for Blocking<W, P> {
+    type Error = FakeError;
+}
+
+impl<const W: usize, const P: usize> ReadNorFlash for Blocking<W, P> {
+    const READ_SIZE: usize = 1;
+
+    fn read(&mut self, offset: u32, bytes: &mut [u8]) -> Result<(), FakeError> {
+        block_on(AsyncReadNorFlash::read(&mut self.0, offset, bytes))
+    }
+
+    fn capacity(&self) -> usize {
+        AsyncReadNorFlash::capacity(&self.0)
+    }
+}
+
+impl<const W: usize, const P: usize> NorFlash for Blocking<W, P> {
+    const WRITE_SIZE: usize = W;
+    const ERASE_SIZE: usize = P;
+
+    fn erase(&mut self, _from: u32, _to: u32) -> Result<(), FakeError> {
+        unreachable!("a reader erases nothing")
+    }
+
+    fn write(&mut self, _offset: u32, _bytes: &[u8]) -> Result<(), FakeError> {
+        unreachable!("a reader writes nothing")
+    }
 }
 
 /// Every step in release builds, a sample in debug ones.
@@ -112,11 +153,28 @@ impl<const W: usize, const P: usize> Rig<W, P> {
     }
 
     async fn state(&self, st: &mut St<W, P>, ctx: &str) -> State {
+        // `reader::read` sees the same, before the store repairs anything
+        let mut flash = Blocking(st.flash().clone());
+        let range = self.base..self.base + (self.pages * P) as u32;
+        let user = reader::read::<User, 64, _>(&mut flash, range.clone(), Key::USER);
+        let user = user.unwrap_or_else(|e| panic!("{ctx}: read user: {e:?}"));
+        let part = reader::read::<UserPad, 64, _>(&mut flash, range.clone(), Key::USER);
+        let part = part.unwrap_or_else(|e| panic!("{ctx}: read a part of user: {e:?}"));
+        let factory = reader::read::<Factory, 16, _>(&mut flash, range, Key::FACTORY);
+        let factory = factory.unwrap_or_else(|e| panic!("{ctx}: read factory: {e:?}"));
+        let read = State {
+            user: user.unwrap_or_default(),
+            factory: factory.unwrap_or_default(),
+        };
         let (user, factory) = self.boot(st).await.unwrap_or_else(|e| panic!("{ctx}: {e}"));
-        State {
+        let state = State {
             user: user.get().clone(),
             factory: factory.get().clone(),
-        }
+        };
+        assert_eq!(read, state, "{ctx}: the reader against the store");
+        let pad = part.unwrap_or_default().pad;
+        assert_eq!(pad, state.user.pad, "{ctx}: one field alone");
+        state
     }
 
     /// After a cut while going from `before` to `after`: each group is at one of the two.

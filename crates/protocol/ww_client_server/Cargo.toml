@@ -36,6 +36,9 @@ multi = []
 # counted and reliable streams and credit sinks: SinkWrite requests, StreamItem events, the Ack/Resend/Query
 # sideband; plain streams and their StreamOpen don't need it
 streams = []
+# for a small firmware whose server resolves no paths by crate names (`global_paths = "compact"` or `"none"`): it steps
+# over the names, and refuses such a path as before. Not with `std`, which reads them always
+brief-paths = []
 # requests that run at a shared time (RequestKind::At) and the device's queue of them, `timed::AtQueue`
 timed = []
 # the types and refusals of levels that programs arm through a trait (SRV-122)

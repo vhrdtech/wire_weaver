@@ -4,7 +4,7 @@
 //! event (RM0444 Rev 5, "Tx Event handling"), and stores none for a frame that was cancelled before it went out. A
 //! cancelled frame that got through all the same has a true stamp.
 
-use core::cell::RefCell;
+use core::cell::{Cell, RefCell};
 
 use canzone::{FdCanInstance, TxEventReader};
 use embassy_sync::blocking_mutex::Mutex;
@@ -25,7 +25,12 @@ const EVENTS_MAX: usize = 32;
 /// The stamps of one instance.
 pub(crate) struct Stamps {
     /// Where the events come from, and the clock to put them on. `None` without timestamps.
-    pub(crate) source: Option<(TxEventReader, Counter)>,
+    ///
+    /// The [Cell] makes `None` all zeros, so that the static takes no flash: without it `None` is a value that the
+    /// reader's instance never has.
+    pub(crate) source: Option<(Cell<TxEventReader>, Counter)>,
+    /// [take_events], from [start]: a firmware that never asks for timestamps links nothing of it.
+    read: Option<fn(FdCanInstance)>,
     queue: Queue<QUEUED>,
     /// Of the last frames of slots
     #[cfg(feature = "slot-servo")]
@@ -51,7 +56,8 @@ pub(crate) fn start(instance: FdCanInstance, mut reader: TxEventReader, counter:
     reader.take_lost();
     with(instance, |stamps| {
         *stamps = Stamps {
-            source: Some((reader, counter)),
+            source: Some((Cell::new(reader), counter)),
+            read: Some(take_events),
             #[cfg(feature = "tx-waits")]
             waits: stamps.waits.take(),
             ..Stamps::new()
@@ -68,8 +74,15 @@ pub(crate) fn is_running(instance: FdCanInstance) -> bool {
     with(instance, |stamps| stamps.source.is_some())
 }
 
-/// In the interrupt: takes every event out of the controller, each in a critical section of its own.
+/// In the interrupt: takes every event out of the controller. Nothing before [start].
 pub(crate) fn read_events(instance: FdCanInstance) {
+    if let Some(read) = with(instance, |stamps| stamps.read) {
+        read(instance);
+    }
+}
+
+/// Takes every event out of the controller, each in a critical section of its own.
+fn take_events(instance: FdCanInstance) {
     for _ in 0..EVENTS_MAX {
         let is_more = with(instance, |stamps| {
             let is_more = stamps.read_one();
@@ -88,6 +101,7 @@ impl Stamps {
     const fn new() -> Self {
         Stamps {
             source: None,
+            read: None,
             queue: Queue::new(),
             #[cfg(feature = "slot-servo")]
             slots: Queue::new(),
@@ -101,7 +115,7 @@ impl Stamps {
         let Some((reader, counter)) = &mut self.source else {
             return false;
         };
-        match reader.take() {
+        match reader.get_mut().take() {
             Ok(Some(event)) => {
                 let (now, counter) = counter();
                 let stamp = TxStamp {
@@ -147,7 +161,7 @@ impl Stamps {
         let Some((reader, _)) = &mut self.source else {
             return;
         };
-        let is_event_lost = reader.take_lost();
+        let is_event_lost = reader.get_mut().take_lost();
         // the waits know whether the lost event was one of a marked frame
         #[cfg(feature = "tx-waits")]
         let is_event_lost = match &mut self.waits {

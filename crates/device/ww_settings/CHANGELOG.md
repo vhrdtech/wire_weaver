@@ -13,6 +13,7 @@
 
 ### Features
 
+- `reader::read`: a program that only reads a group needs no store, such as a bootloader (STD-32).
 - First version (STD-32): a power-cut safe settings store for devices (`docs/api/settings.md`).
     - `#[derive(Settings)]` (from `ww_settings_derive`) on a plain struct, `#[setting(slot = N, default = <expr>)]`
       per field, `#[settings(retired(..))]` for removed fields: implements `Default` and `SettingsGroup` (slot table

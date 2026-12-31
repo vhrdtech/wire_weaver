@@ -818,11 +818,21 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     }
 
     /// Serialize a message with `ser` outside the lock: `priority` is a reply's, [Priority::NORMAL] for an event.
-    /// Only the call of `ser` is generic, so that a dispatcher's many serializers share the rest.
+    #[inline(always)]
     fn push<F>(&self, route: Route, mut ser: F) -> Result<(), SendError>
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
+        self.push_dyn(route, &mut ser)
+    }
+
+    /// [push](Self::push), one copy for all serializers of a firmware.
+    #[inline(never)]
+    fn push_dyn(
+        &self,
+        route: Route,
+        ser: &mut dyn FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    ) -> Result<(), SendError> {
         match self.reserve()? {
             Reserved::Buf { buf, start } => {
                 let (room, len) = match buf.get_mut(start..) {

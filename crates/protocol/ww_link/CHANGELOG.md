@@ -26,6 +26,7 @@
 
 ### Features
 
+- `payload::setup_brief`, `write_device_info` and `write_link_ready`: a device links less of the link setup (TR-28).
 - `CanFilters::of_node` and `CanFilter::to_group`: a CAN controller takes only the frames to the groups of its node (CBUS-24).
 - Filters change no message: old and new nodes still share a bus (CBUS-24).
 - Known limit of `CanFilters::of_node`: a new frame is dropped as a repeat more often than with `CanFilter::MULTICAST` (CBUS-24).

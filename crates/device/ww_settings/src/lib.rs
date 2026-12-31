@@ -7,6 +7,7 @@
 //!   [persist](Settings::persist) for a write that has to be done before answering.
 //! - [Store]: the records of all groups in a range of flash (an `embedded-storage-async` `NorFlash`), one [Key]
 //!   per group, a small log that survives a power cut at any point.
+//! - [reader::read]: one group for a program that never writes it, a bootloader say, without a [Store].
 //! - [record]: the stored format.
 //!
 //! See `docs/advanced/settings_store.md` and the chapters after it for how many pages to give it, what an erase
@@ -38,6 +39,7 @@ extern crate self as ww_settings;
 
 pub mod group;
 pub mod mapped;
+pub mod reader;
 pub mod record;
 mod settings;
 pub mod store;

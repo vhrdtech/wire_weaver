@@ -43,6 +43,8 @@
 
 ### Features
 
+- `with_discovery_only` on the blocking server: discovery without a Chorus node, for a bootloader (CBUS-2).
+- Feature `brief-link`: a small firmware leaves out who the host is and the loopback test (TR-28).
 - Feature `lock`: a server generated with `lock = true` can refuse lasting changes (CBUS-26).
 - Feature `time-limits`: a node takes the time of listed leaders only, and no step over a limit (CBUS-25).
 - `with_arming` serves an API without `ww_arming::Arming` too: its safe values are written at the start and before a restart (SRV-122).

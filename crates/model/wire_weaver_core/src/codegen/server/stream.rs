@@ -267,7 +267,7 @@ fn stream_ser_level(
         } else {
             // `'i` of the fn: a `Series<'i, T<'i>>` needs one lifetime in both places (it is invariant over it)
             let ty_def = ty_def(bundle, ty, !no_alloc, TyPos::Def).unwrap();
-            let to_ww_bytes = to_ww_bytes(no_alloc, quote! { &mut scratch[head_len..] });
+            let to_ww_bytes = to_ww_bytes(no_alloc, quote! { buf });
             // The host reads the value from the event's tail bytes, as `from_ww_bytes` would: so it is written on its
             // own with `to_ww_bytes`, byte aligned and with its own sizes, between the event's header and the event's
             // sizes (the path length). Written in place, a value ending mid-byte lost its last bits, and its sizes
@@ -275,32 +275,10 @@ fn stream_ser_level(
             (
                 quote! { #ty_def },
                 quote! {
-                    let mut header_buf = [0u8; 64];
-                    let mut wr = BufWriter::new(&mut header_buf);
-                    let event_builder = EventBuilder::new(0, &mut wr)?;
-                    let event_kind_builder = EventKindBuilder::new(&mut wr)?;
-
                     #let_index_chain
-                    let path = RefVec::Slice { slice: &index_chain };
-                    wr.write(&path)?;
-
-                    event_kind_builder.finish_with_kind(EventKindDiscriminants::StreamData, &mut wr);
-                    event_builder.finish(true, &mut wr);
-                    wr.align_byte();
-                    let head_len = wr.pos().0;
-                    let header = wr.finish_and_take()?;
-                    if head_len > scratch.len() {
-                        return Err(ShrinkWrapError::OutOfBoundsWriteRawSlice);
-                    }
-                    let value_len = #to_ww_bytes?.len();
-                    let sizes = &header[head_len..];
-                    let end = head_len + value_len + sizes.len();
-                    if end > scratch.len() {
-                        return Err(ShrinkWrapError::OutOfBoundsWriteRawSlice);
-                    }
-                    scratch[..head_len].copy_from_slice(&header[..head_len]);
-                    scratch[head_len + value_len..end].copy_from_slice(sizes);
-                    Ok(&scratch[..end])
+                    ww_client_server::stream::ser_stream_data_event(scratch, &index_chain, |buf: &mut [u8]| {
+                        #to_ww_bytes.map(|bytes| bytes.len())
+                    })
                 },
             )
         };

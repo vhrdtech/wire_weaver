@@ -240,7 +240,9 @@ mod sealed {
     #[cfg(feature = "chorus")]
     impl Sealed for super::NoDiscovery {}
     #[cfg(feature = "chorus")]
-    impl Sealed for super::Discovering<'_, '_> {}
+    impl<N> Sealed for super::Discovering<'_, '_, N> {}
+    #[cfg(feature = "chorus")]
+    impl<N> Sealed for super::DiscoveryOnly<'_, '_, N> {}
     #[cfg(feature = "chorus")]
     impl Sealed for super::NoTime {}
     #[cfg(feature = "chorus")]
@@ -315,8 +317,8 @@ impl<K> LaterReplies<K> for NoChorus {
 
 #[cfg(feature = "chorus")]
 pub use node::{
-    Chorus, ChorusTiming, Discovering, Discovery, DiscoveryMedium, DiscoveryRx, DiscoveryTx, Later,
-    NoDiscovery, NoTime, Time, TimeMedium, TimeTx, Timing,
+    Chorus, ChorusTiming, Discovering, Discovery, DiscoveryMedium, DiscoveryOnly, DiscoveryRx,
+    DiscoveryTx, Later, NoDiscovery, NoTime, Time, TimeMedium, TimeTx, Timing,
 };
 
 #[cfg(feature = "chorus")]
@@ -340,16 +342,18 @@ pub use slotted::{ChorusSlotted, SlotTx, Slotted};
 #[cfg(feature = "chorus")]
 mod node {
     use super::{
-        BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NodeKey, sealed,
+        BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus, NodeKey,
+        sealed,
     };
     use crate::can::TxStamp;
     use crate::time::Instant;
     use crate::timed::Unanswered;
     use crate::transport::{Addressed, Destination};
-    use core::time::Duration;
     use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::{ConnectionId, Priority};
-    use ww_chorus::discovery::{self, Event, KeptId, NodeDiscovery, PseudoId, Source, Taken};
+    use ww_chorus::discovery::{
+        self, AnyNode, Event, KeptId, NodeDiscovery, NodeKind, PseudoId, Source, Taken,
+    };
     use ww_chorus::time::{BusClock, Candidate, NodeTime, SYNC_PRIORITY};
     use ww_chorus::ww_chorus_api::{NodeId, UidHash};
     use ww_chorus::{Answer, Due, GroupId, Node, Received, requester, translate};
@@ -419,14 +423,7 @@ mod node {
                 shared: self.shared,
                 // the first `handle` puts the node's address on the medium and sends what is due
                 wake: Some(Instant::from_micros(0)),
-                discovery: Discovering {
-                    discovery,
-                    source: None,
-                    node: None,
-                    conflict: None,
-                    own_id_heard: None,
-                    bit_rate: None,
-                },
+                discovery: Discovering::new(discovery),
                 time: self.time,
             }
         }
@@ -550,14 +547,7 @@ mod node {
         /// the CAN controller, and in its settings only for [Event::SetBitRate]. [Event::OwnIdHeard] comes last and is
         /// for a counter or a log. Asked after each `handle`.
         pub fn take_event(&mut self) -> Option<Event> {
-            let discovery = &mut self.discovery;
-            discovery
-                .node
-                .take()
-                .map(Event::NodeId)
-                .or_else(|| discovery.conflict.take().map(Event::IdConflict))
-                .or_else(|| discovery.bit_rate.take())
-                .or_else(|| discovery.own_id_heard.take().map(Event::OwnIdHeard))
+            self.discovery.take_event()
         }
     }
 
@@ -620,8 +610,8 @@ mod node {
     }
 
     /// A node's [NodeDiscovery] in its server, with what it told the node and the firmware hasn't taken yet.
-    pub struct Discovering<'a, 'c> {
-        discovery: &'a mut NodeDiscovery<'c>,
+    pub struct Discovering<'a, 'c, N = AnyNode> {
+        discovery: &'a mut NodeDiscovery<'c, N>,
         /// Where the medium sends from, `None` before the first poll
         source: Option<Source>,
         node: Option<Option<KeptId>>,
@@ -630,7 +620,25 @@ mod node {
         bit_rate: Option<Event>,
     }
 
-    impl Discovering<'_, '_> {
+    impl<'a, 'c, N: NodeKind> Discovering<'a, 'c, N> {
+        fn new(discovery: &'a mut NodeDiscovery<'c, N>) -> Self {
+            Discovering {
+                discovery,
+                source: None,
+                node: None,
+                conflict: None,
+                own_id_heard: None,
+                bit_rate: None,
+            }
+        }
+
+        fn take_event(&mut self) -> Option<Event> {
+            (self.node.take().map(Event::NodeId))
+                .or_else(|| self.conflict.take().map(Event::IdConflict))
+                .or_else(|| self.bit_rate.take())
+                .or_else(|| self.own_id_heard.take().map(Event::OwnIdHeard))
+        }
+
         fn keep(&mut self, event: Event) {
             match event {
                 Event::NodeId(node) => {
@@ -648,7 +656,7 @@ mod node {
         }
     }
 
-    impl Discovery for Discovering<'_, '_> {
+    impl<N: NodeKind> Discovery for Discovering<'_, '_, N> {
         const SERVES: bool = true;
 
         fn receive(
@@ -680,9 +688,14 @@ mod node {
         fn wake(&self, now: Instant, shared: SharedTime) -> Option<Instant> {
             let send = Instant::from_micros(self.discovery.poll_at().raw());
             let switch = self.discovery.sleep(micros(now), shared);
-            let switch = switch.map(|sleep| now + Duration::from_micros(sleep.get()));
+            let switch = switch.map(|sleep| after(now, sleep.get()));
             Some(switch.map_or(send, |switch| switch.min(send)))
         }
+    }
+
+    /// `sleep` microseconds after `now`, without the 64-bit division that a `Duration` of them takes.
+    fn after(now: Instant, sleep: u64) -> Instant {
+        Instant::from_micros(now.as_micros().saturating_add(sleep))
     }
 
     pub(super) fn micros(now: Instant) -> DeviceMicros<u64> {
@@ -845,7 +858,9 @@ mod node {
     }
 
     /// Heartbeats, the allocator's call of a node without an id, and replies to discovery's requests.
-    impl<K, Tx: DiscoveryTx<K>, Rx: DiscoveryRx> DiscoveryMedium<K, Tx, Rx> for Discovering<'_, '_> {
+    impl<K, Tx: DiscoveryTx<K>, Rx: DiscoveryRx, N: NodeKind> DiscoveryMedium<K, Tx, Rx>
+        for Discovering<'_, '_, N>
+    {
         fn poll_transmit<'b>(
             &mut self,
             now: Instant,
@@ -969,11 +984,7 @@ mod node {
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, K>> {
             if D::SERVES || T::SERVES {
-                let id = u32::from(from.node().0);
-                let source = match from.is_node() {
-                    true => Source::Node(NodeId(UNib32(id))),
-                    false => Source::Anonymous(PseudoId(id)),
-                };
+                let source = source_of(from);
                 if self.time.receive(now, source, addressed.stamp, message) {
                     return None;
                 }
@@ -1041,7 +1052,7 @@ mod node {
             let mut wake = None;
             if AT != 0 {
                 let sleep = self.node.sleep((self.shared)());
-                wake = sleep.map(|sleep| now + Duration::from_micros(sleep.get()));
+                wake = sleep.map(|sleep| after(now, sleep.get()));
             }
             if D::SERVES
                 && let Some(other) = self.discovery.wake(now, (self.shared)())
@@ -1144,6 +1155,114 @@ mod node {
                 self.time.set_id(self.discovery.node());
             }
             sent
+        }
+    }
+
+    /// A part in discovery (CBUS-2) without a Chorus node, given with `with_discovery_only`: for a program that serves
+    /// no role, is in no group and has no sync point, such as a bootloader. It leaves out the code that runs requests of
+    /// the bus.
+    ///
+    /// Hosts find it by its unique id, give it a node id and open sessions, as with a [Chorus]. Every other request of
+    /// the bus gets no answer, where a [Chorus] says that it doesn't serve the role. There is no shared clock, so a
+    /// bit-rate switch at a shared time is refused.
+    pub struct DiscoveryOnly<'a, 'c, N = AnyNode> {
+        discovery: Discovering<'a, 'c, N>,
+        wake: Option<Instant>,
+    }
+
+    impl<'a, 'c, N: NodeKind> DiscoveryOnly<'a, 'c, N> {
+        /// `discovery` is a `static` of the firmware.
+        pub fn new(discovery: &'a mut NodeDiscovery<'c, N>) -> Self {
+            DiscoveryOnly {
+                discovery: Discovering::new(discovery),
+                // the first round puts the node's address on the medium and sends what is due
+                wake: Some(Instant::from_micros(0)),
+            }
+        }
+
+        /// The node's discovery, to set the health and mode its heartbeat tells.
+        pub fn discovery(&mut self) -> &mut NodeDiscovery<'c, N> {
+            self.discovery.discovery
+        }
+
+        /// What discovery told the node to do since the last call, see [Chorus::take_event].
+        pub fn take_event(&mut self) -> Option<Event> {
+            self.discovery.take_event()
+        }
+    }
+
+    impl<K: NodeKey, N: NodeKind> BusRequests<K> for DiscoveryOnly<'_, '_, N> {
+        const SERVES: bool = true;
+        type Later<'s> = NoChorus;
+
+        #[inline(always)]
+        fn split(scratch: &mut [u8], _answers: bool) -> (&mut [u8], NoChorus) {
+            (scratch, NoChorus)
+        }
+
+        #[inline(always)]
+        fn answers(&self) -> bool {
+            false
+        }
+
+        fn receive<'b>(
+            &mut self,
+            now: Instant,
+            from: K,
+            _addressed: Addressed,
+            message: &[u8],
+            _out: &'b mut [u8],
+        ) -> Option<BusReply<'b, K>> {
+            let shared = || SharedTime::Free;
+            (self.discovery).receive(now, source_of(from), message, shared);
+            None
+        }
+
+        #[inline(always)]
+        fn next<'q, 'b>(&'q mut self, _out: &'b mut [u8]) -> Option<BusNext<'q, 'b, K>> {
+            None
+        }
+
+        #[inline(always)]
+        fn answered<'b>(&mut self, _event: &[u8], _out: &'b mut [u8]) -> Option<BusReply<'b, K>> {
+            None
+        }
+
+        fn rearm(&mut self, now: Instant) {
+            self.wake = self.discovery.wake(now, SharedTime::Free);
+        }
+
+        fn wake(&self) -> Option<Instant> {
+            self.wake
+        }
+
+        fn clear(&mut self) {
+            self.wake = None;
+        }
+    }
+
+    impl<K, Tx: DiscoveryTx<K>, Rx: DiscoveryRx, N: NodeKind> BusMedium<K, Tx, Rx>
+        for DiscoveryOnly<'_, '_, N>
+    {
+        const SENDS: bool = true;
+
+        fn poll_transmit<'b>(
+            &mut self,
+            now: Instant,
+            tx: &mut Tx,
+            rx: &mut Rx,
+            out: &'b mut [u8],
+        ) -> Option<BusReply<'b, K>> {
+            (self.discovery).poll_transmit(now, || SharedTime::Free, tx, rx, out)
+        }
+    }
+
+    /// The sender `from` as discovery knows it.
+    fn source_of<K: NodeKey>(from: K) -> Source {
+        let id = u32::from(from.node().0);
+        match from.is_node() {
+            true => Source::Node(NodeId(UNib32(id))),
+            false => Source::Anonymous(PseudoId(id)),
         }
     }
 

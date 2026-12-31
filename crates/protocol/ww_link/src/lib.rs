@@ -686,6 +686,12 @@ impl<'i> Message<'i> {
             Message::Disconnect { from, reason } => {
                 return Ok((kind, payload::write_disconnect(*from, *reason, scratch)?));
             }
+            Message::DeviceInfo(info) => {
+                return Ok((kind, payload::write_device_info(info, scratch)?));
+            }
+            Message::LinkReady { token } => {
+                return Ok((kind, payload::write_link_ready(*token, scratch)?));
+            }
             _ => {}
         }
         let mut wr = BufWriter::new(scratch);
@@ -695,10 +701,11 @@ impl<'i> Message<'i> {
             Message::Stats(bytes) => return Ok((kind, bytes)),
             Message::Nop | Message::Ping | Message::DevicePing | Message::GetStats => {}
             // written above
-            Message::LinkSetup(_) | Message::Disconnect { .. } => {}
+            Message::LinkSetup(_)
+            | Message::Disconnect { .. }
+            | Message::DeviceInfo(_)
+            | Message::LinkReady { .. } => {}
             Message::Hello(hello) => wr.write_raw_slice(&hello.to_bytes()).map_err(too_small)?,
-            Message::LinkReady { token } => wr.write_u64(*token).map_err(too_small)?,
-            Message::DeviceInfo(info) => info.ser_shrink_wrap(&mut wr).map_err(too_small)?,
             Message::Loopback { repeat, seq, data }
             | Message::DeviceLoopback { repeat, seq, data } => {
                 wr.write_u32(*repeat).map_err(too_small)?;
@@ -727,6 +734,40 @@ mod tests {
             purpose: Some("dfu"),
             instance_id: 0x0102_0304_0506_0708,
         }
+    }
+
+    /// [payload::setup_brief] gives what [payload::link_setup] gives, also from a host that sends no newer fields.
+    #[test]
+    fn setup_brief_reads_what_link_setup_does() {
+        let version = FullVersion::new("test_api", ww_version::Version::new(1, 2, 3));
+        for client_meta in [None, Some(test_meta())] {
+            for host_user_wire in [None, Some(WireVersion::new(2, 3))] {
+                let setup = LinkSetup {
+                    host_user_version: version,
+                    host_max_message_len: 1000,
+                    token: 77,
+                    client_meta: client_meta.clone(),
+                    host_user_wire,
+                    host_model_wire: Some(WireVersion::new(3, 1)),
+                };
+                let mut scratch = [0u8; 256];
+                let bytes = payload::write_link_setup(&setup, &mut scratch).unwrap();
+                for len in 0..=bytes.len() {
+                    let cut = &bytes[..len];
+                    let (full, brief) = (payload::link_setup(cut), payload::setup_brief(cut));
+                    let Ok(full) = full else {
+                        continue;
+                    };
+                    let brief = brief.unwrap_or_else(|e| panic!("cut to {len}: {e:?}"));
+                    let name = full.host_user_version.crate_id.as_bytes();
+                    assert_eq!(brief.host_user_version.crate_id, name);
+                    assert_eq!(brief.host_max_message_len, full.host_max_message_len);
+                    assert_eq!(brief.token, full.token);
+                    assert_eq!(brief.host_user_wire, full.host_user_wire, "cut to {len}");
+                }
+            }
+        }
+        assert!(payload::setup_brief(&[]).is_err());
     }
 
     fn round_trip(msg: Message<'_>) {

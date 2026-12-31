@@ -25,6 +25,7 @@
 
 ### Features
 
+- `NodeDiscovery::movable`: a node with a movable id and one bit rate takes less flash (CBUS-2).
 - `keep_bit_rate` passes a lock that closed since its trial began (CBUS-25, CBUS-26).
 - `request::refusal` tells why a node refused a node id or a bit rate, as a `BoardRefusal` (CBUS-27).
 - `IdAllocator::expect` and `withdraw`: the table follows a board that a person gives an id (CBUS-27).

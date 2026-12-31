@@ -5,8 +5,8 @@ use wire_weaver::lifecycle::{Instant, ResetCause};
 use wire_weaver::lock::{AccessMode, BUTTON_WINDOW_DEFAULT, NodeLock};
 use wire_weaver::shrink_wrap::{UNib32, prelude::*, tail_bytes::TailBytes};
 use ww_chorus::discovery::{
-    ALLOCATOR_GID, BUS_NODE_GID, Destination, Event, IdPolicy, KeptId, NodeConfig, NodeDiscovery,
-    PseudoId, Source, Taken, request,
+    ALLOCATOR_GID, BUS_NODE_GID, Destination, Event, IdPolicy, KeptId, MovableNode, NodeConfig,
+    NodeDiscovery, NodeKind, PseudoId, Source, Taken, request,
 };
 use ww_chorus::ww_chorus_api::args::{
     AllocateArgs, IdConflictArgs, SetBitRateArgs, SetNodeIdArgs, SwitchBitRateArgs, allocator,
@@ -61,8 +61,8 @@ pub(crate) fn ms(ms: u64) -> DeviceMicros<u64> {
 }
 
 /// What the node sends at `now`, decoded: source, destination, message bytes.
-fn sent(
-    d: &mut NodeDiscovery<'_>,
+fn sent<K: NodeKind>(
+    d: &mut NodeDiscovery<'_, K>,
     now: DeviceMicros<u64>,
 ) -> Option<(Source, Destination, Vec<u8>)> {
     let mut buf = [0u8; 128];
@@ -70,8 +70,8 @@ fn sent(
         .map(|t| (t.source, t.destination, t.bytes.to_vec()))
 }
 
-fn all_sent(
-    d: &mut NodeDiscovery<'_>,
+fn all_sent<K: NodeKind>(
+    d: &mut NodeDiscovery<'_, K>,
     now: DeviceMicros<u64>,
 ) -> Vec<(Source, Destination, Vec<u8>)> {
     core::iter::from_fn(|| sent(d, now)).collect()
@@ -113,8 +113,8 @@ fn set_node_id(seq: u32, unique_id: UniqueId, kept: KeptId) -> Vec<u8> {
 }
 
 /// What discovery makes of `bytes`, which are its own.
-fn handle(
-    d: &mut NodeDiscovery<'_>,
+fn handle<K: NodeKind>(
+    d: &mut NodeDiscovery<'_, K>,
     now: DeviceMicros<u64>,
     source: Source,
     bytes: &[u8],
@@ -503,8 +503,8 @@ fn refuses_bit_rates_its_controller_cannot_run_at() {
 }
 
 /// The node's answer to a step of the switch at `t`, and what it tells the firmware.
-fn switch_step(
-    d: &mut NodeDiscovery<'_>,
+fn switch_step<K: NodeKind>(
+    d: &mut NodeDiscovery<'_, K>,
     now: DeviceMicros<u64>,
     t: UnixMicros<u64>,
     step: SwitchStep,
@@ -1278,4 +1278,100 @@ fn a_locked_node_gives_way_in_an_id_conflict() {
     };
     assert!(matches!(source, Source::Anonymous(_)), "{source:?}");
     assert_eq!(*destination, Destination::Allocator);
+}
+
+/// A node of the movable kind, whatever its policy and whoever gave its id: it uses the id at once, takes another one
+/// from a host, and asks for a new one when another node has the same.
+#[test]
+fn a_movable_node_keeps_no_id_against_others() {
+    let uid = unique_id(40);
+    let host = Source::Node(HOST);
+    let fixed = NodeConfig {
+        id_policy: IdPolicy::Fixed,
+        ..config(uid)
+    };
+    let mut d = NodeDiscovery::movable(fixed, Some(KeptId::set(node(5))), None, 7);
+    let (source, _, bytes) = sent(&mut d, ms(0)).expect("no listening first");
+    assert_eq!(source, Source::Node(node(5)));
+    assert!(!heartbeat_of(&bytes).fixed);
+
+    let kept = KeptId::set(node(12));
+    let event = handle(&mut d, ms(1), host, &set_node_id(3, uid, kept));
+    assert_eq!(event, Some(Event::NodeId(Some(kept))));
+    let replies = all_sent(&mut d, ms(1));
+    assert!(replies.iter().any(|(_, _, bytes)| {
+        matches!(ChorusMessage::from_ww_bytes(bytes), Ok(ChorusMessage::Value { seq, .. }) if seq == UNib32(3))
+    }));
+    assert_eq!(d.node(), Some(node(12)));
+
+    // a node with a fixed id has the same one: its first heartbeat may be a stray, the next one decides
+    let other = UidHash(!uid.hash().0);
+    let at_twelve = Source::Node(node(12));
+    let heard = handle(&mut d, ms(2), at_twelve, &heartbeat_from(other, true));
+    assert_eq!(heard, Some(Event::OwnIdHeard(node(12))));
+    all_sent(&mut d, ms(2));
+    let lost = handle(&mut d, ms(3), at_twelve, &next_heartbeat_from(other, true));
+    assert_eq!(lost, Some(Event::NodeId(None)));
+    let at = d.poll_at();
+    let (source, destination, _) = sent(&mut d, at).expect("asks for an id");
+    assert!(matches!(source, Source::Anonymous(_)), "{source:?}");
+    assert_eq!(destination, Destination::Allocator);
+}
+
+/// A node of the movable kind stays at its bit rate: it says yes to a request for the one it runs at, and nothing is
+/// ever on trial.
+#[test]
+fn a_movable_node_stays_at_its_bit_rate() {
+    let uid = unique_id(41);
+    let host = Source::Node(HOST);
+    let at_one_rate = NodeConfig {
+        can_run_at: |asked| asked == rates(),
+        ..config(uid)
+    };
+    let mut d = NodeDiscovery::movable(at_one_rate, Some(KeptId::allocated(node(5))), None, 7);
+    all_sent(&mut d, ms(0));
+    let answer = |d: &mut NodeDiscovery<'_, MovableNode>, seq: u32| {
+        let (_, _, bytes) = sent(d, ms(1)).expect("a reply");
+        let (of, answer) = reply_of(&bytes);
+        assert_eq!(of, UNib32(seq));
+        answer
+    };
+    let refusal = |why| {
+        let error = Error::new(err_seq::USER_ERROR, ErrorKind::UserStr(why));
+        Err(format!("{:?}", ChorusError::Request(error)))
+    };
+    let mut buf = [0u8; 96];
+
+    let other = BusBitRates {
+        nominal: BitRate::new(250_000),
+        data: None,
+    };
+    for (seq, asked, expected) in [
+        (3, rates(), Ok(vec![])),
+        (4, other, refusal("bit rate not supported")),
+    ] {
+        let set = request::set_bit_rate(UNib32(seq), uid, asked, &mut buf).unwrap();
+        assert_eq!(handle(&mut d, ms(1), host, set), None);
+        assert_eq!(answer(&mut d, seq), expected);
+        let keep = request::keep_bit_rate(UNib32(seq), uid, asked, &mut buf).unwrap();
+        assert_eq!(handle(&mut d, ms(1), host, keep), None);
+        assert_eq!(answer(&mut d, seq), expected);
+    }
+
+    // of the whole bus
+    let locked = SharedTime::Locked(UnixMicros::from_raw(9_000_000));
+    let t = UnixMicros::from_raw(10_000_000);
+    let at = request::switch_bit_rate_at(UNib32(5), t, other, &mut buf).unwrap();
+    assert_eq!(d.receive(ms(1), host, at, || locked), Taken::Mine(None));
+    assert_eq!(answer(&mut d, 5), refusal("bit rate not supported"));
+    let no_such = || refusal("no such bit-rate switch");
+    for (step, expected) in [
+        (SwitchStep::Commit, no_such()),
+        (SwitchStep::Keep, no_such()),
+        (SwitchStep::CallOff, Ok(vec![])),
+    ] {
+        assert_eq!(switch_step(&mut d, ms(1), t, step), (expected, None));
+    }
+    assert_eq!(d.due(ms(9_000), SharedTime::Locked(t)), None);
+    assert_eq!(d.sleep(ms(1), locked), None);
 }

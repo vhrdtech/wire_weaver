@@ -43,6 +43,7 @@
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
 
+mod blocking;
 mod bus_off;
 #[cfg(feature = "hold")]
 mod hold;
@@ -75,6 +76,7 @@ use embassy_time::{Duration, Timer, with_timeout};
 use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, TxStamp};
 use ww_device::{Instant, Priority};
 
+pub use blocking::{McanBlockingRx, McanBlockingTx};
 use bus_off::Step;
 pub use bus_off::{BusOffRecovery, GOOD_AFTER};
 #[cfg(feature = "hold")]
@@ -419,12 +421,10 @@ impl McanCan {
         let waker = &wakers(self.instance).idle;
         let sent = poll_fn(|cx| {
             waker.register(cx.waker());
-            let is_idle = self.lock(|can| can.is_idle());
-            #[cfg(feature = "hold")]
-            let is_idle = is_idle.map(|is_idle| is_idle && hold::is_empty(self.instance));
-            match is_idle {
-                Some(false) => Poll::Pending,
-                Some(true) | None => Poll::Ready(()),
+            if self.is_sending() {
+                Poll::Pending
+            } else {
+                Poll::Ready(())
             }
         });
         // nobody acknowledges them: they are dropped
@@ -534,20 +534,23 @@ impl McanCan {
     /// Brings the controller back from bus-off when its wait is over. Both halves call it with each poll, the bus-off
     /// interrupt wakes them. The task of `cx` is woken again when the wait ends.
     fn keep_on_bus(&self, cx: &mut Context<'_>) {
-        let Some(seen) = self.lock(|can| can.bus_off_state()) else {
-            return;
-        };
+        if let Some(at) = self.recover() {
+            // Only registers the waker with the timer queue: the next poll looks at the time itself.
+            let _ = pin!(Timer::at(at)).poll(cx);
+        }
+    }
+
+    /// Brings the controller back from bus-off when its wait is over. Returns when that ends while it lasts.
+    fn recover(&self) -> Option<embassy_time::Instant> {
+        let seen = self.lock(|can| can.bus_off_state())?;
         if self.bus_off.lock(|t| t.borrow().is_settled(seen)) {
             // mostly, and the time takes long to read on an STM32G0
-            return;
+            return None;
         }
         let now = embassy_time::Instant::now();
         match self.bus_off.lock(|t| t.borrow_mut().step(seen, now)) {
             Step::Nothing => {}
-            Step::WaitUntil(at) => {
-                // Only registers the waker with the timer queue: the next poll looks at the time itself.
-                let _ = pin!(Timer::at(at)).poll(cx);
-            }
+            Step::WaitUntil(at) => return Some(at),
             Step::Recover => {
                 // On an error it reads as stopped with the next look, and waits again.
                 let _ = self.lock(|can| {
@@ -559,6 +562,7 @@ impl McanCan {
                 self.tell_change();
             }
         }
+        None
     }
 
     /// How many stamps of marked frames were lost since the last call: the interrupt came too late for the TX event FIFO
@@ -611,12 +615,55 @@ impl McanCan {
         match with_timeout(self.send_timeout, queued).await {
             Ok(result) => result,
             Err(_) => {
-                self.lock(|can| can.cancel_pending());
-                #[cfg(feature = "tx-waits")]
-                waits::cancelled(self.instance);
+                self.drop_queued();
                 Err(Error::SendTimeout)
             }
         }
+    }
+
+    /// Queues a frame when the TX FIFO has room, and tells whether it did. A stopped controller takes none.
+    fn try_transmit(
+        &self,
+        header: TxFrameHeader,
+        data: &[u8],
+        #[cfg(feature = "tx-waits")] call: &mut waits::Call,
+    ) -> Result<bool, Error> {
+        let sent = self.lock(|can| -> Result<bool, Error> {
+            if can.tx_queue_is_full() {
+                return Ok(false);
+            }
+            #[cfg(not(feature = "tx-waits"))]
+            can.transmit(header, data)?;
+            #[cfg(feature = "tx-waits")]
+            call.transmit(can, header, data)?;
+            Ok(true)
+        });
+        sent.unwrap_or(Ok(false))
+    }
+
+    /// Drops the frames in the TX FIFO.
+    fn drop_queued(&self) {
+        self.lock(|can| can.cancel_pending());
+        #[cfg(feature = "tx-waits")]
+        waits::cancelled(self.instance);
+    }
+
+    /// Whether frames still wait to go out. Not when the controller is stopped.
+    fn is_sending(&self) -> bool {
+        let is_idle = self.lock(|can| can.is_idle());
+        #[cfg(feature = "hold")]
+        let is_idle = is_idle.map(|is_idle| is_idle && hold::is_empty(self.instance));
+        is_idle == Some(false)
+    }
+
+    /// See [McanRx::take_rx_overflows].
+    fn take_rx_overflows(&self) -> u32 {
+        let lost = Interrupts::rx_fifo_message_lost(RxFifo::Fifo0)
+            .union(Interrupts::rx_fifo_message_lost(RxFifo::Fifo1));
+        let is_fifo_lost = self
+            .lock(|can| !can.take_interrupt_flags(lost).is_empty())
+            .unwrap_or_default();
+        received::take_lost(self.instance).saturating_add(is_fifo_lost.into())
     }
 }
 
@@ -636,18 +683,12 @@ impl CanTx for McanTx<'_> {
         let mut call = waits::Call::new(self.can.instance, id, mark);
         self.can
             .send_with(|| {
-                let sent = self.can.lock(|can| -> Result<bool, Error> {
-                    if can.tx_queue_is_full() {
-                        return Ok(false);
-                    }
-                    #[cfg(not(feature = "tx-waits"))]
-                    can.transmit(header, data)?;
+                self.can.try_transmit(
+                    header,
+                    data,
                     #[cfg(feature = "tx-waits")]
-                    call.transmit(can, header, data)?;
-                    Ok(true)
-                });
-                // a stopped controller takes no frame
-                sent.unwrap_or(Ok(false))
+                    &mut call,
+                )
             })
             .await
     }
@@ -712,12 +753,6 @@ impl CanRx for McanRx<'_> {
     /// The frames lost since the last call, with a full queue ([McanCan::rx_lost] tells which). A full RX FIFO counts as
     /// one, since the flags (IR.RF0L and IR.RF1L, which only stops can set) don't say how many it lost.
     fn take_rx_overflows(&mut self) -> u32 {
-        let lost = Interrupts::rx_fifo_message_lost(RxFifo::Fifo0)
-            .union(Interrupts::rx_fifo_message_lost(RxFifo::Fifo1));
-        let is_fifo_lost = self
-            .can
-            .lock(|can| !can.take_interrupt_flags(lost).is_empty())
-            .unwrap_or_default();
-        received::take_lost(self.can.instance).saturating_add(is_fifo_lost.into())
+        self.can.take_rx_overflows()
     }
 }

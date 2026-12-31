@@ -195,8 +195,8 @@ dependencies = [
 
 [[package]]
 name = "canzone"
-version = "0.6.11"
-source = "git+https://github.com/romixlab/canzone#fa7b0b779e9b18ec7da3f8ec28255bad5be254dd"
+version = "0.6.12"
+source = "git+https://github.com/romixlab/canzone#38850669faa0452a3c7909584dfc845d523b0819"
 dependencies = [
  "bitfield-struct",
  "cortex-m",
@@ -2128,6 +2128,7 @@ name = "ww_settings"
 version = "0.33.2"
 dependencies = [
  "defmt 1.1.1",
+ "embedded-storage",
  "embedded-storage-async",
  "shrink_wrap",
  "ww_crc",

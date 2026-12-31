@@ -1,7 +1,7 @@
 //! Received frames: the interrupt moves them from the controller into a queue in RAM, [McanRx](crate::McanRx) takes
 //! them.
 
-use core::cell::RefCell;
+use core::cell::{Cell, RefCell};
 
 use canzone::{FdCanInstance, Id, RxFifoReceiver, RxFrameHeader};
 use embassy_sync::blocking_mutex::Mutex;
@@ -458,7 +458,8 @@ impl<const FRAMES: usize, const LEN: usize, const STOPS: usize, const URGENT: us
 
 /// The frames of one instance.
 struct Received {
-    fifo: RxFifoReceiver,
+    /// The [Cell] makes a missing [Received] all zeros, so that the static takes no flash.
+    fifo: Cell<RxFifoReceiver>,
     queue: &'static mut dyn Queue,
     /// The clock to put the controller's timestamps on. `None` without timestamps.
     counter: Option<Counter>,
@@ -483,7 +484,7 @@ fn with<R>(instance: FdCanInstance, f: impl FnOnce(&mut Received) -> R) -> Optio
 pub(crate) fn start(instance: FdCanInstance, fifo: RxFifoReceiver, queue: &'static mut dyn Queue) {
     queue.clear();
     let received = Received {
-        fifo,
+        fifo: Cell::new(fifo),
         queue,
         counter: None,
         lost: RxLost::NONE,
@@ -612,7 +613,7 @@ impl Received {
         let Some(data) = self.queue.next_data() else {
             return false;
         };
-        match self.fifo.try_receive(data) {
+        match self.fifo.get_mut().try_receive(data) {
             Ok(Some((header, len))) => {
                 // remote frames carry no data and are skipped
                 if !header.rtr {
@@ -633,7 +634,7 @@ impl Received {
     #[cold]
     fn drop_long(&mut self) -> bool {
         self.lost.add(Kind::Other);
-        let taken = self.fifo.try_receive(&mut [0; DATA_LEN_MAX]);
+        let taken = self.fifo.get_mut().try_receive(&mut [0; DATA_LEN_MAX]);
         matches!(taken, Ok(Some(_)))
     }
 

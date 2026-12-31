@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A hub that a program started logs to `hub.log`, held to 1 MiB (SRV-13). See `ww_hub`.
+- Less flash for a CAN bootloader: discovery alone, settings reader, blocking FDCAN (CBUS-2). See `ww_device`, `ww_settings`, `wire_weaver_can_mcan`.
 
 ## [0.33.2] - 2027-01-01
 

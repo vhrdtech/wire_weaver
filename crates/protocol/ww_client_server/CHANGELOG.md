@@ -28,6 +28,7 @@
 
 ### Features
 
+- Feature `brief-paths`: a small server steps over crate names in paths, and refuses such a path as before (SW-19).
 - Feature `lock`: a device without `std` can send `ErrorKind::Denied`, with `locked()` and `dispatch::write_denied` (CBUS-26).
 - `util::ser_written_event` writes the `Written` answer without linking every event kind (SRV-81).
 - `err_seq::MOUNT_REQUEST_TOO_LONG`: a request by a global path didn't fit with its path into a slot, nothing ran (SRV-129).

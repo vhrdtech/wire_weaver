@@ -189,4 +189,4 @@ It runs on tokio's paused clock and checks these cases:
 `tests/reconnect_revision` reconnects onto other revisions of the device's API on the same line (CLT-81). It does so
 through a keep-trying connection, `Commander::reconnect` and `Commander::reconnect_as`. A [[method]] added resumes
 everything. A [[stream]] whose item type changed ends alone, and the client refuses its calls. On `w0`, where ids move,
-a call made during the reconnect waits until the new API is known, and never reaches the [[device]] with an old id.
+a call made during the reconnect waits until the new API is known, and never reaches the device with an old id.

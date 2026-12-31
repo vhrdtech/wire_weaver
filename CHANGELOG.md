@@ -20,6 +20,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A client of a mounted module hears that its stream ended, also after another client closed the same stream (SRV-81). See `ww_device`.
 - One client's failed link to a forwarded slot no longer loses the other clients' staged values (SRV-129). See `wire_weaver_server`.
 - A mounted module's stream goes on until its last client closes it or is gone (SRV-81). See `ww_device`.
+- Tests of clients on tokio's paused clock no longer fail now and then on a loaded PC (CLT-50). See `wire_weaver_client`.
 
 ## [0.29.0] - 2026-12-31
 

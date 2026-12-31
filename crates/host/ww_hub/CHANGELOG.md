@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- The table of node ids follows a program's `set_node_id` only once the board is heard there (CBUS-27).
 - A board whose CAN bus the hub has open stays free for other programs: both share the hub's connection (CBUS-22).
 - A CAN bus whose adapter is a node of another bus is refused; the hub waited for itself (CBUS-22).
 - A program that observes a replaced module again gets no values of the new one before it is refused (SRV-129).

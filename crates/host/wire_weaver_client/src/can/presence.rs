@@ -2,6 +2,9 @@
 //! it, so that a program is one host. A task of the first [BusDiscovery](super::discovery::BusDiscovery) runs it until
 //! the last one is dropped, around `ww_chorus::discovery::host`'s sans-IO part.
 //!
+//! While the host starts, nothing else goes out until its node id is its own ([Presence::may_send]): to a node, a
+//! connection of another host on that id is the same connection.
+//!
 //! On a bus the ww hub shares, the hub is the host for all its programs: a program only follows the other hosts there.
 
 use std::collections::BTreeMap;
@@ -9,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 use tokio::task::AbortHandle;
 use tokio::time::Instant;
 use tracing::{debug, warn};
@@ -22,10 +25,13 @@ use ww_si::Millis;
 use ww_si::origins::DeviceMicros;
 
 use super::discovery::{self, DiscoveryEvent, NODES, PRIORITY, Role, node_id, source_of};
-use super::{ALL, CanBus, CanNodeId, ChorusPort, ChorusRecvError, random_below};
+use super::{ALL, CanBus, CanNodeId, ChorusPort, ChorusRecvError, SourceId, random_below};
 
 /// Room for an announcement.
 const ANNOUNCEMENT_MAX: usize = 8;
+
+/// Room for a roll call.
+const ROLL_CALL_MAX: usize = 32;
 
 /// The longest the task sleeps: it wakes for a message anyway.
 const SLEEP_MAX: Duration = Duration::from_secs(3600);
@@ -38,6 +44,8 @@ pub(super) struct Presence {
     wake: Notify,
     /// The host sends the bus's time, as [BusTime](super::time::BusTime) says
     leads_time: AtomicBool,
+    /// Nothing but the host's announcement goes out: its node id may be another's
+    held: watch::Sender<bool>,
     /// Where its times count from
     start: Instant,
 }
@@ -58,10 +66,14 @@ struct Running {
     told_allocates: bool,
     /// They were told that no other node id is free
     told_shared: bool,
+    /// The node ids something came from, by id: a board's before its first heartbeat too
+    heard: [bool; NODES],
 }
 
 struct Member {
     role: Role,
+    /// It was told what was known when it joined, so it is told what changes
+    is_introduced: bool,
     discovery: Weak<discovery::Shared>,
 }
 
@@ -107,6 +119,7 @@ impl Drop for Membership {
                 && let Some(running) = state.running.take()
             {
                 running.task.abort();
+                presence.held.send_replace(false);
             }
         }
         presence.wake.notify_one();
@@ -114,7 +127,8 @@ impl Drop for Membership {
 }
 
 impl Membership {
-    /// `discovery` takes part in the host of `bus` in `role`, and is told what is known of the other hosts.
+    /// `discovery` takes part in the host of `bus` in `role`. The host's task tells it what is known of the other hosts,
+    /// as everything else: one after the other.
     pub(super) fn join(
         bus: &CanBus,
         role: Role,
@@ -124,26 +138,21 @@ impl Membership {
         let presence = &bus.shared.presence;
         let member = Member {
             role,
+            is_introduced: false,
             discovery: Arc::downgrade(discovery),
         };
-        let (id, known) = {
+        let id = {
             let mut state = presence.locked();
             let id = state.next_member;
             state.next_member += 1;
             state.members.insert(id, member);
-            let running = state
+            state
                 .running
                 .get_or_insert_with(|| Running::start(bus, period));
-            let hosts = running.host.hosts().copied().map(DiscoveryEvent::HostHeard);
-            let mut known: Vec<_> = hosts.collect();
-            if running.told_allocates {
-                known.push(DiscoveryEvent::Allocates(true));
-            }
-            (id, known)
+            // before the caller sends anything
+            presence.apply_roles(&mut state, presence.now(), bus);
+            id
         };
-        for event in known {
-            discovery.take_host(event);
-        }
         presence.wake.notify_one();
         Membership {
             bus: bus.clone(),
@@ -170,6 +179,7 @@ impl Running {
             task: task.abort_handle(),
             told_allocates: false,
             told_shared: false,
+            heard: [false; NODES],
         }
     }
 }
@@ -182,6 +192,7 @@ impl Presence {
             state: Mutex::default(),
             wake: Notify::new(),
             leads_time: AtomicBool::new(false),
+            held: watch::Sender::new(false),
             start: Instant::now(),
         }
     }
@@ -191,11 +202,20 @@ impl Presence {
         DeviceMicros::from_raw(micros)
     }
 
-    /// Whether the host's node id is another's, so that nothing goes out until the host has another one.
-    pub(super) fn is_contested(&self) -> bool {
-        let state = self.locked();
-        let running = state.running.as_ref();
-        running.is_some_and(|running| running.host.is_contested())
+    /// Whether the host's node id may be another's, so that nothing goes out until that is settled.
+    pub(super) fn is_held(&self) -> bool {
+        *self.held.borrow()
+    }
+
+    /// Waits until the host's node id is its own: about 100 ms after the host started, twice that when it has to take
+    /// another one. Without a discovery, or with one that only listens and heard nobody on the id, it returns at once.
+    pub(super) async fn may_send(&self) {
+        if !self.is_held() {
+            return;
+        }
+        let mut held = self.held.subscribe();
+        // it fails without its sender only, which `self` has
+        _ = held.wait_for(|held| !held).await;
     }
 
     /// The other hosts heard, by their node ids.
@@ -215,18 +235,70 @@ impl Presence {
     }
 
     fn discoveries(&self) -> Vec<Arc<discovery::Shared>> {
+        self.discoveries_that(|_| true)
+    }
+
+    fn discoveries_that(&self, is_asked: fn(&Member) -> bool) -> Vec<Arc<discovery::Shared>> {
         let state = self.locked();
-        let discoveries = state.members.values();
+        let discoveries = state.members.values().filter(|member| is_asked(member));
         discoveries
             .filter_map(|member| member.discovery.upgrade())
             .collect()
+    }
+
+    /// Tells the discoveries that joined what is known so far. Only the task tells, and only here a discovery's first
+    /// events: what happened before is in them, and what comes later is told later.
+    fn introduce(&self) {
+        let (joined, known) = {
+            let mut state = self.locked();
+            let State {
+                running, members, ..
+            } = &mut *state;
+            let Some(running) = running else {
+                return;
+            };
+            let mut joined = Vec::new();
+            for member in members.values_mut().filter(|member| !member.is_introduced) {
+                member.is_introduced = true;
+                joined.extend(member.discovery.upgrade());
+            }
+            let hosts = running.host.hosts().copied().map(DiscoveryEvent::HostHeard);
+            let role = running
+                .told_allocates
+                .then_some(DiscoveryEvent::Allocates(true));
+            (joined, hosts.chain(role).collect::<Vec<_>>())
+        };
+        for discovery in joined {
+            for event in &known {
+                discovery.take_host(event.clone());
+            }
+        }
+    }
+
+    /// Has the host do what its discoveries ask for, and holds back what others send while its node id may be another's.
+    /// `true` when that is over.
+    fn apply_roles(&self, state: &mut State, now: DeviceMicros<u64>, bus: &CanBus) -> bool {
+        let State {
+            running, members, ..
+        } = state;
+        let Some(running) = running else {
+            return false;
+        };
+        // through the hub, the hub is the host
+        let speaks = bus.shared.has_interface();
+        let wants = |role: fn(Role) -> bool| speaks && members.values().any(|m| role(m.role));
+        let host = &mut running.host;
+        host.set_announces(wants(|role| role != Role::Listener));
+        host.set_wants_allocator(now, wants(|role| role == Role::Allocator));
+        let holds = speaks && !host.may_send();
+        self.held.send_replace(holds) && !holds
     }
 
     fn tell(&self, events: Vec<DiscoveryEvent>) {
         if events.is_empty() {
             return;
         }
-        for discovery in self.discoveries() {
+        for discovery in self.discoveries_that(|member| member.is_introduced) {
             for event in &events {
                 discovery.take_host(event.clone());
             }
@@ -236,29 +308,31 @@ impl Presence {
     /// What changed by `now`, the announcement to send, and when to ask again.
     fn poll(&self, now: DeviceMicros<u64>, bus: &CanBus) -> Step {
         let mut state = self.locked();
-        let State {
-            running, members, ..
-        } = &mut *state;
-        let Some(running) = running else {
+        let Some(running) = &mut state.running else {
+            return Step::default();
+        };
+        let mut events = Vec::new();
+        // the bus came back through the hub, which has another node id
+        let (from, to) = (running.host.own(), node_id(bus.own().get()));
+        if from != to {
+            running.host.set_own(now, to);
+            events.push(DiscoveryEvent::OwnNodeMoved { from, to });
+        }
+        let leads_time = self.leads_time.load(Ordering::Relaxed);
+        running.host.set_time_leader(now, leads_time);
+        let mut is_released = self.apply_roles(&mut state, now, bus);
+        let Some(running) = &mut state.running else {
+            return Step::default();
+        };
+        while let Some(event) = running.host.poll(now) {
+            events.extend(host_event(event));
+        }
+        // its node id may be settled by now
+        is_released |= self.apply_roles(&mut state, now, bus);
+        let Some(running) = &mut state.running else {
             return Step::default();
         };
         let host = &mut running.host;
-        let mut events = Vec::new();
-        // the bus came back through the hub, which has another node id
-        let (from, to) = (host.own(), node_id(bus.own().get()));
-        if from != to {
-            host.set_own(now, to);
-            events.push(DiscoveryEvent::OwnNodeMoved { from, to });
-        }
-        // through the hub, the hub is the host
-        let speaks = bus.shared.has_interface();
-        let wants = |role: fn(Role) -> bool| speaks && members.values().any(|m| role(m.role));
-        host.set_announces(wants(|role| role != Role::Listener));
-        host.set_wants_allocator(now, wants(|role| role == Role::Allocator));
-        host.set_time_leader(now, self.leads_time.load(Ordering::Relaxed));
-        while let Some(event) = host.poll(now) {
-            events.extend(host_event(event));
-        }
         let allocates = host.allocates();
         if running.told_allocates != allocates {
             running.told_allocates = allocates;
@@ -270,6 +344,8 @@ impl Presence {
             .map(|transmit| transmit.bytes.to_vec());
         Step {
             events,
+            is_released,
+            roll_call: host.roll_call_due(),
             announcement,
             poll_at: Some(host.poll_at()),
         }
@@ -297,7 +373,9 @@ impl Presence {
             let Some(running) = &state.running else {
                 return;
             };
-            let free = running.host.free_id(roster, |node| given.contains(&node));
+            let is_heard = |node: NodeId| running.heard.get(node.0.0 as usize) == Some(&true);
+            let is_taken = |node| given.contains(&node) || is_heard(node);
+            let free = running.host.free_id(roster, is_taken);
             free.and_then(can_node).filter(|_| has_interface)
         };
         if let Some(to) = free {
@@ -347,6 +425,11 @@ impl Presence {
             let Some(running) = &mut state.running else {
                 return;
             };
+            if let SourceId::Node(node) = message.source
+                && let Some(heard) = running.heard.get_mut(usize::from(node.get()))
+            {
+                *heard = true;
+            }
             running.host.handle(now, source_of(message.source), chorus)
         };
         self.tell(event.and_then(host_event).into_iter().collect());
@@ -356,6 +439,10 @@ impl Presence {
 #[derive(Default)]
 struct Step {
     events: Vec<DiscoveryEvent>,
+    /// What others send isn't held back any more
+    is_released: bool,
+    /// Every node is asked who it is
+    roll_call: bool,
     announcement: Option<Vec<u8>>,
     poll_at: Option<DeviceMicros<u64>>,
 }
@@ -379,7 +466,9 @@ async fn run(mut port: ChorusPort, own: NodeId, period: Millis<u16>) {
     let bus = port.bus().clone();
     let presence = &bus.shared.presence;
     // who was heard on which id: it sends nothing
-    let mut roster = Roster::<NODES>::new(own, period).listen_only();
+    let mut roster = Roster::<NODES>::new(own, period)
+        .listen_only()
+        .first_seq(random_below(u32::MAX));
     loop {
         let now = presence.now();
         presence.move_away(now, &bus, &roster);
@@ -389,12 +478,26 @@ async fn run(mut port: ChorusPort, own: NodeId, period: Millis<u16>) {
         }
         let step = presence.poll(now, &bus);
         presence.tell(step.events);
-        if let Some(bytes) = step.announcement
-            && let Err(e) = port.send(ALL, PRIORITY, &bytes).await
-            && bus.closed().is_some()
-        {
-            debug!("CAN bus {}: no host any more: {e}", bus.name());
-            return;
+        presence.introduce();
+        if step.is_released {
+            for discovery in presence.discoveries() {
+                discovery.wake();
+            }
+        }
+        if step.roll_call {
+            roster.roll_call();
+        }
+        let mut buf = [0; ROLL_CALL_MAX];
+        let roll_call = roster.poll_transmit(now, &mut buf);
+        let roll_call = roll_call.map(|transmit| transmit.bytes.to_vec());
+        for bytes in step.announcement.into_iter().chain(roll_call) {
+            if let Err(e) = port.send_at_once(ALL, PRIORITY, &bytes).await
+                && bus.closed().is_some()
+            {
+                debug!("CAN bus {}: no host any more: {e}", bus.name());
+                presence.held.send_replace(false);
+                return;
+            }
         }
         let sleep_max = presence.start.elapsed() + SLEEP_MAX;
         let wake_at = step.poll_at.map_or(sleep_max, |at| {
@@ -419,6 +522,8 @@ async fn run(mut port: ChorusPort, own: NodeId, period: Millis<u16>) {
             }
             Err(ChorusRecvError::Closed(reason)) => {
                 debug!("CAN bus {}: no host any more: {reason}", bus.name());
+                // what waits learns that the bus is closed
+                presence.held.send_replace(false);
                 return;
             }
         }

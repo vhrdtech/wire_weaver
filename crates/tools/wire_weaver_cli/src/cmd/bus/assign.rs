@@ -10,7 +10,7 @@ use shrink_wrap::UNib32;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::{Instant, MissedTickBehavior, interval, sleep_until};
 use wire_weaver_client::can::discovery::{
-    BusDiscovery, DiscoveryConfig, DiscoveryEvent, NodeId, UniqueId,
+    BoardError, BusDiscovery, DiscoveryConfig, DiscoveryEvent, NodeId, UniqueId,
 };
 use wire_weaver_client::can::{FIRST_NODE, LAST_NODE};
 
@@ -26,7 +26,7 @@ const UNIQUE_ID_DIGITS: usize = 32;
 /// Fewest digits a shortened unique id has.
 const UNIQUE_ID_DIGITS_MIN: usize = 4;
 
-/// How long the board has to be heard on its new id: it listens there for a heartbeat period and a half first, and is
+/// How long the board has to be heard on its new id, from the request on: it listens there for a heartbeat period and a half first, and is
 /// asked for its node info after.
 const CONFIRM_MAX: Duration = Duration::from_secs(5);
 
@@ -107,8 +107,11 @@ pub(super) async fn assign(args: AssignArgs, selection: &Selection) -> Result<Ra
     }
 
     let mut events = discovery.events();
-    let sent = discovery.set_node_id(unique_id, node).await;
-    sent.map_err(|e| anyhow!("sending the node id: {e}"))?;
+    let deadline = Instant::now() + CONFIRM_MAX;
+    let answer = discovery.set_node_id(unique_id, node).await;
+    if let Some(e) = answer.err().and_then(|e| refused(&name, e)) {
+        return Err(e);
+    }
     let confirm = async {
         let mut poll = interval(POLL_PERIOD);
         poll.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -132,7 +135,7 @@ pub(super) async fn assign(args: AssignArgs, selection: &Selection) -> Result<Ra
     };
     let outcome = tokio::select! {
         outcome = confirm => outcome?,
-        () = sleep_until(Instant::now() + CONFIRM_MAX) => Outcome::Unconfirmed,
+        () = sleep_until(deadline) => Outcome::Unconfirmed,
     };
     let passed = match outcome {
         Outcome::Taken => {
@@ -158,6 +161,16 @@ pub(super) async fn assign(args: AssignArgs, selection: &Selection) -> Result<Ra
         passed,
         ..Ran::DONE
     })
+}
+
+/// Why the board gets no new id, for the person. `None` without an answer: a silent board can't tell why, so its
+/// heartbeat or its report has to.
+fn refused(name: &str, error: BoardError) -> Option<anyhow::Error> {
+    match error {
+        BoardError::NoAnswer => None,
+        BoardError::Bus(e) => Some(anyhow!("sending the node id: {e}")),
+        refusal => Some(anyhow!("board {name} keeps its node id: {refusal}")),
+    }
 }
 
 /// What became of the board after it was sent its id.
@@ -256,6 +269,18 @@ mod tests {
         let none = resolve("ff00", &heard).expect_err("no board").to_string();
         assert!(none.contains(&hex::encode(a.0)), "{none}");
         assert!(resolve("1e00", &BTreeSet::new()).is_err());
+    }
+
+    #[test]
+    fn a_locked_board_is_told_with_what_to_do() {
+        let told = |error| refused("1e0038", error).map(|e| e.to_string());
+        assert_eq!(
+            told(BoardError::Locked).as_deref(),
+            Some("board 1e0038 keeps its node id: locked: press the button of the device")
+        );
+        assert_eq!(told(BoardError::NoAnswer), None, "its heartbeat tells");
+        let closed = told(BoardError::Bus("closed".to_owned())).expect("an error");
+        assert!(closed.starts_with("sending"), "{closed}");
     }
 
     #[test]

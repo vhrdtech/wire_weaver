@@ -12,8 +12,12 @@
 //!
 //! A host with another role than [Role::Listener] announces itself once a second (CBUS-27). It listens to who is there
 //! for 1.5 to 1.8 s first, and takes neither the role of the allocator from another host that has it nor its node id:
-//! [BusDiscovery::hosts], [DiscoveryEvent::Allocates], [DiscoveryEvent::OwnNodeMoved]. All discoveries on one [CanBus]
-//! are one host.
+//! [BusDiscovery::hosts], [DiscoveryEvent::Allocates], [DiscoveryEvent::OwnNodeMoved]. Everything the program sends on
+//! the bus, connections included, waits until the node id is settled: about 100 ms. All discoveries on one [CanBus] are
+//! one host.
+//!
+//! A request to one board returns its answer: [BusDiscovery::set_node_id], [BusDiscovery::set_bit_rate],
+//! [BusDiscovery::keep_bit_rate], [BoardError].
 //!
 //! On a bus the ww hub shares ([CanBus::open_shared]) the hub reads the infos and serves the allocator, once for all
 //! programs that ask for it by their [Role]; each program's discovery follows the heartbeats itself.
@@ -38,7 +42,7 @@ pub use ww_chorus::discovery::bit_rate::{CallOff, SwitchOutcome};
 pub use ww_chorus::discovery::host::OtherHost;
 pub use ww_chorus::discovery::roster::{LongUptime, Member, SilentBoard};
 use ww_chorus::discovery::roster::{Roster, RosterEvent};
-use ww_chorus::discovery::{Destination, PseudoId, Source, Transmit, request};
+use ww_chorus::discovery::{Destination, PseudoId, Source, Transmit};
 pub use ww_chorus::ww_chorus_api::{
     BusBitRates, HostId, IdOrigin, NodeId, NodeInfoOwned, UniqueId,
 };
@@ -48,6 +52,7 @@ use ww_version::GlobalTypeId;
 
 use liveliness::Liveliness;
 pub use liveliness::{PublishMiss, RoleLiveliness};
+pub use to_board::{ANSWER_WAIT, BoardError, KEEP_COPIES, KEEP_EVERY};
 
 use super::presence::Membership;
 use super::{ALL, ALLOCATOR, CanBus, ChorusPort, ChorusRecvError, SourceId, random_below};
@@ -55,6 +60,7 @@ use super::{ALL, ALLOCATOR, CanBus, ChorusPort, ChorusRecvError, SourceId, rando
 #[cfg(feature = "hub")]
 mod follow;
 mod liveliness;
+mod to_board;
 
 /// One past the highest node id of CAN, the size of the roster and the allocator's table.
 pub(super) const NODES: usize = ww_link::can::LAST_NODE as usize + 1;
@@ -70,12 +76,6 @@ const ROLL_CALL_ANSWERS_WAIT: Duration = Duration::from_millis(1500);
 
 /// The priority of discovery's messages.
 pub(super) const PRIORITY: Priority = Priority::NORMAL;
-
-/// How often [BusDiscovery::keep_bit_rate] sends its message: a lost copy costs nothing.
-pub const KEEP_COPIES: u32 = 3;
-
-/// The time between two copies of [BusDiscovery::keep_bit_rate].
-pub const KEEP_EVERY: Duration = Duration::from_millis(100);
 
 /// How [BusDiscovery] takes part in discovery.
 #[derive(Copy, Clone, Debug)]
@@ -197,7 +197,8 @@ pub enum DiscoveryEvent {
     /// A board stays silent, because another one uses its fixed node id. [BusDiscovery::set_node_id] gives either
     /// board another id.
     Silent(SilentBoard),
-    /// The allocator gave `node` to the board `unique_id`.
+    /// The allocator gave `node` to the board `unique_id`. On a bus the ww hub shares also when a program did
+    /// ([BusDiscovery::set_node_id]), once the board is heard on it.
     Allocated { unique_id: UniqueId, node: NodeId },
     /// An online node did not publish a role within its period ([BusDiscovery::watch_liveliness]). It comes once.
     /// [Self::PublishResumed] ends it, and so does the node's [Self::Joined], [Self::Rebooted] or [Self::Offline].
@@ -353,6 +354,8 @@ struct State {
     allocates: bool,
     /// Requests for node ids heard before the host knew whether another one answers them, one per board
     waiting: Vec<(UniqueId, Vec<u8>)>,
+    /// Boards that a program of the ww hub gave an id, told as [DiscoveryEvent::Allocated] once they are heard on it
+    told_later: Vec<UniqueId>,
     /// The other hosts, by their programs
     hosts: BTreeMap<HostId, OtherHost>,
     switch: Option<BitRateSwitch<NODES>>,
@@ -429,6 +432,19 @@ impl State {
             .filter(|_| self.role == Role::Allocator)
     }
 
+    /// A person gives `node` to the board `unique_id`: the allocator's table follows when the board is heard on it.
+    /// `false` without the role, or when the allocator can't wait for it.
+    fn expect(&mut self, now: DeviceMicros<u64>, unique_id: UniqueId, node: NodeId) -> bool {
+        let State {
+            roster,
+            role,
+            allocator,
+            ..
+        } = self;
+        let allocator = allocator.as_mut().filter(|_| *role == Role::Allocator);
+        allocator.is_some_and(|allocator| allocator.expect(now, unique_id, node, roster))
+    }
+
     fn serving_mut(&mut self) -> Option<&mut IdAllocator<NODES>> {
         self.allocator
             .as_mut()
@@ -499,6 +515,7 @@ impl BusDiscovery {
             allocator: None,
             allocates: false,
             waiting: Vec::new(),
+            told_later: Vec::new(),
             hosts: BTreeMap::new(),
             switch: None,
             infos: BTreeMap::new(),
@@ -694,82 +711,23 @@ impl BusDiscovery {
             .is_some_and(|allocator| allocator.insert(unique_id, node))
     }
 
-    /// Tells the board `unique_id` to take the node id `node` ([BusNode::set_node_id](ww_chorus::ww_chorus_api::BusNode)
-    /// to All), and puts it into the allocator's table. The id is fixed from then on, as a person set it: the board
-    /// leaves it only by another `set_node_id`. It listens for a heartbeat period and a half first, then is heard on
-    /// the new id; when another board has that id, [DiscoveryEvent::Silent] comes instead.
-    ///
-    /// # Errors
-    ///
-    /// The bus is closed, or the ww hub that shares it is away or refuses.
-    pub async fn set_node_id(&self, unique_id: UniqueId, node: NodeId) -> Result<(), String> {
-        let mut buf = [0u8; MESSAGE_MAX];
-        let bytes = {
-            let mut state = self.shared.state.lock().expect("not poisoned");
-            if let Some(allocator) = state.serving_mut() {
-                allocator.insert(unique_id, node);
+    /// Another program gives `node` to the board `unique_id`, in a `set_node_id` sent through this host: the id goes to
+    /// no other board, and the allocator's table has it once the board is heard on it, told as
+    /// [DiscoveryEvent::Allocated]. For the ww hub. `false` without the allocator role, for a node id it never gives,
+    /// and with [UNCONFIRMED_MAX] boards waited for.
+    pub fn expect_allocation(&self, unique_id: UniqueId, node: NodeId) -> bool {
+        let now = self.shared.now();
+        let mut state = self.shared.state.lock().expect("not poisoned");
+        let is_expected = state.expect(now, unique_id, node);
+        if is_expected {
+            state.told_later.retain(|board| *board != unique_id);
+            if state.told_later.len() >= UNCONFIRMED_MAX {
+                // the allocator waits for no more, so the oldest is over
+                state.told_later.remove(0);
             }
-            let seq = state.roster.next_seq();
-            request::set_node_id(seq, unique_id, node, IdOrigin::Set, &mut buf)
-                .expect("room for set_node_id")
-                .to_vec()
-        };
-        self.bus.chorus().send(ALL, PRIORITY, &bytes).await
-    }
-
-    /// Tells the board `unique_id` to take the bit rates `rates` ([BusNode::set_bit_rate](ww_chorus::ww_chorus_api::BusNode)
-    /// to All), from the end of this message on: a board alone with the host on a bench, or one left behind by a
-    /// switch of the bus. It takes them on trial: switch the host's interface too
-    /// ([CanBus::set_bit_rates]), and confirm them with [BusDiscovery::keep_bit_rate] within
-    /// [SWITCH_TRIAL](ww_chorus::ww_chorus_api::SWITCH_TRIAL), 4 s. Else the board returns to its old bit rates.
-    ///
-    /// # Errors
-    ///
-    /// The bus is closed.
-    pub async fn set_bit_rate(
-        &self,
-        unique_id: UniqueId,
-        rates: BusBitRates,
-    ) -> Result<(), String> {
-        let mut buf = [0u8; MESSAGE_MAX];
-        let bytes = {
-            let mut state = self.shared.state.lock().expect("not poisoned");
-            let seq = state.roster.next_seq();
-            request::set_bit_rate(seq, unique_id, rates, &mut buf)
-                .expect("room for set_bit_rate")
-                .to_vec()
-        };
-        self.bus.chorus().send(ALL, PRIORITY, &bytes).await
-    }
-
-    /// Tells the board `unique_id` to keep the bit rates `rates` over reboots, which it tries since
-    /// [BusDiscovery::set_bit_rate]. Call it once the host's interface is at them too. It is sent [KEEP_COPIES] times,
-    /// [KEEP_EVERY] apart: a board that gets one copy keeps them, and one that gets none returns to its old bit rates,
-    /// so the roster has it offline.
-    ///
-    /// # Errors
-    ///
-    /// The bus is closed.
-    pub async fn keep_bit_rate(
-        &self,
-        unique_id: UniqueId,
-        rates: BusBitRates,
-    ) -> Result<(), String> {
-        for copy in 0..KEEP_COPIES {
-            if copy > 0 {
-                tokio::time::sleep(KEEP_EVERY).await;
-            }
-            let mut buf = [0u8; MESSAGE_MAX];
-            let bytes = {
-                let mut state = self.shared.state.lock().expect("not poisoned");
-                let seq = state.roster.next_seq();
-                request::keep_bit_rate(seq, unique_id, rates, &mut buf)
-                    .expect("room for keep_bit_rate")
-                    .to_vec()
-            };
-            self.bus.chorus().send(ALL, PRIORITY, &bytes).await?;
+            state.told_later.push(unique_id);
         }
-        Ok(())
+        is_expected
     }
 
     /// Switches the whole bus to `rates` at its shared time `t` ([DiscoveryConfig::clock]), a second ahead or more:
@@ -1038,9 +996,8 @@ async fn run(mut port: ChorusPort, shared: Arc<Shared>, events: broadcast::Sende
     loop {
         let now = shared.now();
         let own = node_id(port.bus().own().get());
-        // another host has the node id: what is due waits for a free one
-        let is_held =
-            port.bus().shared.has_interface() && port.bus().shared.presence.is_contested();
+        // another host may have the node id: what is due waits until that is settled
+        let is_held = port.bus().shared.presence.is_held();
         let (outgoing, wake_at) = {
             let mut state = shared.state.lock().expect("not poisoned");
             state.set_own(own);
@@ -1137,6 +1094,7 @@ fn take(
         switch,
         infos,
         liveliness,
+        told_later,
         ..
     } = &mut *state;
     let mut allocator = allocator
@@ -1144,8 +1102,11 @@ fn take(
         .filter(|_| *role == Role::Allocator && *allocates);
     if let (Source::Node(node), ChorusMessage::Heartbeat(heartbeat)) = (source, chorus)
         && let Some(allocator) = allocator.as_mut()
+        && let Some(unique_id) = allocator.heard(now, node, heartbeat)
+        && let Some(index) = told_later.iter().position(|board| *board == unique_id)
     {
-        allocator.heard(now, node, heartbeat);
+        told_later.remove(index);
+        emit(events, DiscoveryEvent::Allocated { unique_id, node });
     }
     if let Some(switch) = switch
         && switch.handle(source, chorus)

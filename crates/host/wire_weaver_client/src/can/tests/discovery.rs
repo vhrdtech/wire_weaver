@@ -20,8 +20,8 @@ use ww_version::{GlobalTypeId, Version, WireVersion};
 
 use super::*;
 use crate::can::discovery::{
-    BusDiscovery, CallOff, DiscoveryConfig, DiscoveryEvent, PublishMiss, RoleLiveliness,
-    SharedClock, SilentBoard, SwitchOutcome, listen, node_info,
+    BoardError, BusDiscovery, CallOff, DiscoveryConfig, DiscoveryEvent, PublishMiss,
+    RoleLiveliness, SharedClock, SilentBoard, SwitchOutcome, listen, node_info,
 };
 
 const API_HASH: [u8; 2] = [0x34, 0x12];
@@ -261,11 +261,15 @@ async fn hosts_do_not_start_at_the_same_request_id() {
     for id in 41..=48 {
         let discovery = BusDiscovery::start(&host(id), DiscoveryConfig::new());
         discovery.roll_call();
-        let message = port.recv().await.unwrap();
-        assert_eq!(message.source, SourceId::Node(CanNodeId::new(id).unwrap()));
-        match ChorusMessage::from_ww_bytes(&message.bytes).unwrap() {
-            ChorusMessage::Read { seq, .. } => seqs.push(seq),
-            other => panic!("not a roll call: {other:?}"),
+        loop {
+            let message = port.recv().await.unwrap();
+            assert_eq!(message.source, SourceId::Node(CanNodeId::new(id).unwrap()));
+            match ChorusMessage::from_ww_bytes(&message.bytes).unwrap() {
+                // it announces itself before it asks
+                ChorusMessage::Host(_) => {}
+                ChorusMessage::Read { seq, .. } => break seqs.push(seq),
+                other => panic!("not a roll call: {other:?}"),
+            }
         }
     }
     // all eight alike by chance: once in 2^98
@@ -702,6 +706,55 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
             assert_eq!(boards[0].node(), Some(id(40)));
             assert_eq!(online(&discovery), [id(2), id(40)]);
             assert_eq!(discovery.allocations(), [(id(40), uid(1))]);
+        })
+        .await
+}
+
+/// What a board refuses changes neither the board nor the allocator's table.
+#[tokio::test(start_paused = true)]
+async fn a_request_to_one_board_returns_what_became_of_it() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (_host, discovery) = host_discovery("discovery answers", &bus);
+            let rates = |nominal| BusBitRates {
+                nominal: BitRate::new(nominal),
+                data: None,
+            };
+            let about = NodeConfig {
+                can_run_at: |rates| rates.nominal.get() != 123_000,
+                ..config(uid(1))
+            };
+            let board = Board::plug_publishing(&bus, about, None, 1, None);
+            sleep(Duration::from_secs(5)).await;
+            let table = discovery.allocations();
+            assert_eq!(table, [(board.node().expect("allocated"), uid(1))]);
+            let told = board.events().len();
+
+            let refused = discovery.set_node_id(uid(1), id(64)).await;
+            assert_eq!(refused, Err(BoardError::NodeIdOutOfRange));
+            let refused = discovery.set_bit_rate(uid(1), rates(123_000)).await;
+            assert_eq!(refused, Err(BoardError::BitRateNotSupported));
+            let refused = discovery.keep_bit_rate(uid(1), rates(500_000)).await;
+            let why = Box::new(BoardError::NoSuchSwitch);
+            assert_eq!(refused, Err(BoardError::NotKept { why }));
+
+            // nobody there: each ends by itself
+            let start = Instant::now();
+            let absent = discovery.set_node_id(uid(9), id(20)).await;
+            assert_eq!(absent, Err(BoardError::NoAnswer));
+            let absent = discovery.set_bit_rate(uid(9), rates(500_000)).await;
+            assert_eq!(absent, Err(BoardError::NoAnswer));
+            let absent = discovery.keep_bit_rate(uid(9), rates(500_000)).await;
+            assert_eq!(absent, Err(BoardError::NoAnswer));
+            assert!(start.elapsed() < Duration::from_secs(4));
+
+            assert_eq!(discovery.allocations(), table);
+            assert_eq!(board.events().len(), told);
+            assert_eq!(discovery.set_node_id(uid(1), id(20)).await, Ok(()));
+            assert_eq!(discovery.allocations(), [(id(20), uid(1))]);
+            sleep(Duration::from_millis(10)).await;
+            assert_eq!(board.node(), Some(id(20)));
         })
         .await
 }

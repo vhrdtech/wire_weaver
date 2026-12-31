@@ -396,6 +396,11 @@ impl Attachment {
             message: &chorus,
         };
         access::check(self.asker, &self.bus.name, act)?;
+        // the hub's allocator, when it serves, must not give the id to another board. Its table, and with it the
+        // programs, follow once the board is heard there: it may refuse
+        if let Some((unique_id, node)) = outgoing::given_id(&chorus) {
+            self.bus.discovery.expect_allocation(unique_id, node);
+        }
         let sent = match outgoing::sync_point(&chorus) {
             None => self.port.send(destination.0, priority, message).await,
             Some(point) => {
@@ -416,13 +421,6 @@ impl Attachment {
             Some(why) => BusErrorOwned::Closed { why },
             None => bad(why),
         })?;
-        // the hub's allocator, when it serves, must not give the id to another board
-        if let Some((unique_id, node)) = outgoing::given_id(&chorus)
-            && self.bus.discovery.insert_allocation(unique_id, node)
-        {
-            self.bus
-                .give_all(&BusItemOwned::Allocated { unique_id, node });
-        }
         Ok(())
     }
 }

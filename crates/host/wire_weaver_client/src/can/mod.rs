@@ -953,7 +953,7 @@ impl CanBus {
         }
     }
 
-    /// Hands the frames of `message` (of kind `kind`) to the bus, for `destination`.
+    /// Hands the frames of `message` (of kind `kind`) to the bus, for `destination`, once the host's node id is its own.
     async fn send(
         &self,
         framer: &mut TxFramer,
@@ -979,6 +979,21 @@ impl CanBus {
             watch.sent();
             return Ok(());
         }
+        self.shared.presence.may_send().await;
+        self.send_at_once(framer, destination, kind, priority, message, watch)
+            .await
+    }
+
+    /// [Self::send] on the bus's own interface without the wait: for what settles the node id.
+    async fn send_at_once(
+        &self,
+        framer: &mut TxFramer,
+        destination: u8,
+        kind: u8,
+        priority: Priority,
+        message: &[u8],
+        watch: Watch,
+    ) -> Result<(), String> {
         let frames = framer.frames(kind, message)?;
         let message = TxMessage {
             destination,
@@ -1537,6 +1552,8 @@ impl Transport for CanTransport {
         let to = handle
             .downcast::<NodeHandle>()
             .map_err(|_| "expected a CAN node".to_string())?;
+        // the node would take it for the connection of another host with the same node id
+        to.bus.shared.presence.may_send().await;
         let (tx, rx) = to.bus.open(to.node, max_message_len, tap)?;
         Ok(Opened { tx, rx })
     }
@@ -1842,6 +1859,9 @@ impl ChorusPort {
     /// Sends `message` as Data1 from the host's node id to `destination` (7 bits: a node id, a group, [ALLOCATOR] or
     /// [ALL]).
     ///
+    /// While a [BusDiscovery](discovery::BusDiscovery) that announces the host starts, a message waits until no other
+    /// host has the node id: about 100 ms.
+    ///
     /// # Errors
     ///
     /// The message is too long for the framer, or the bus is closed.
@@ -1855,6 +1875,28 @@ impl ChorusPort {
         let watch = Watch::default();
         self.bus
             .send(
+                &mut self.framer,
+                destination,
+                kind,
+                priority,
+                message,
+                watch,
+            )
+            .await
+    }
+
+    /// [Self::send], also while the host's node id may be another's: for what settles that. Only on a bus with an
+    /// interface of its own.
+    async fn send_at_once(
+        &mut self,
+        destination: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
+        let kind = Kind::Data1 as u8;
+        let watch = Watch::default();
+        self.bus
+            .send_at_once(
                 &mut self.framer,
                 destination,
                 kind,

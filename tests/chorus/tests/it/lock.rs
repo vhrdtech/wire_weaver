@@ -69,6 +69,34 @@ fn lock(mode: AccessMode, cause: ResetCause) -> &'static NodeLock {
     lock
 }
 
+// --8<-- [start:firmware]
+static LOCK: NodeLock = NodeLock::new(now);
+
+/// Once, before a host can reach the device: `kept` is the mode from the settings.
+fn on_start(kept: AccessMode, cause: ResetCause) {
+    LOCK.start(kept, cause);
+}
+
+fn on_button() {
+    LOCK.open_for(BUTTON_WINDOW_DEFAULT);
+}
+
+/// A person chose another mode. The settings take it only when this returns `Ok`.
+fn on_mode(mode: AccessMode) -> Result<(), LockClosed> {
+    LOCK.set_mode(mode)
+}
+// --8<-- [end:firmware]
+
+#[test]
+fn a_firmware_opens_its_lock_with_a_button() {
+    on_start(AccessMode::Locked, ResetCause::Software);
+    assert_eq!(on_mode(AccessMode::Open), Err(LockClosed));
+    assert!(!LOCK.permits_lasting_change());
+    on_button();
+    assert_eq!(on_mode(AccessMode::Open), Ok(()));
+    assert_eq!(LOCK.mode(), AccessMode::Open);
+}
+
 impl Board for LockedBoard {
     const TABLE: &'static ww_chorus::Table = &TABLE;
 

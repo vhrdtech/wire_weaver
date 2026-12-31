@@ -55,9 +55,11 @@ macro_rules! locked_board {
                 self.ran.borrow_mut().push(what);
             }
 
+            // --8<-- [start:node_lock]
             fn node_lock(&self) -> &NodeLock {
                 self.lock
             }
+            // --8<-- [end:node_lock]
 
             fn get_valve_setpoint(
                 &mut self,
@@ -145,6 +147,7 @@ locked_board!(
     BlockingEventOut
 );
 
+// --8<-- [start:codegen]
 /// The generated async server.
 pub mod api_impl {
     wire_weaver::ww_codegen!(
@@ -157,6 +160,7 @@ pub mod api_impl {
         introspect = "no_docs",
     );
 }
+// --8<-- [end:codegen]
 
 /// The generated blocking server.
 pub mod blocking_api_impl {

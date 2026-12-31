@@ -39,6 +39,7 @@
 
 ### Features
 
+- `lock::NodeLock`: a locked device refuses lasting changes until a person at it opens its lock (CBUS-26).
 - `Resource::mounts` tells a hook each mount slot a request passes, with its API, tag and load (SRV-130).
 - `EventOut::is_gone`, also of sinks: whether the client on a connection is known to be gone (SRV-81).
 - `SlotView::route` passes a request on into a slot for a hand-written `ByPath`, and keeps the slot's refusal (SRV-129).

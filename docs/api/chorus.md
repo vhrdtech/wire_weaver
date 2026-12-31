@@ -219,7 +219,8 @@ This generates `JointBoard::CHORUS`, a table kept in flash:
 
 * where each role of the bus is in the node's API, found by its `ww_global` id;
 * the role and the number of members of every group;
-* the staged properties that each sync point commits, by their paths in the node's API.
+* the staged properties that each sync point commits, by their paths in the node's API;
+* the items of each role that leave a lasting change.
 
 Each `group!` also becomes a const: `JointBoard::CHORUS_LEG.at(1)` is the second leg. The roles have to come from the
 same version of their crate in both APIs. A role inside an array is not found, since the bus has no index for it.
@@ -290,6 +291,12 @@ a time, so it has no `with_sessions`. Its sink waits in `BlockingCanTx::send` un
 | For a role that the node lacks                   | refused, `TraitNotHere`   | ignored                    |
 | To a group that the node is not in               |                           | ignored                    |
 | With `seq` 0                                     | runs, no reply            | runs, no reply             |
+| A lasting change with `seq` 0, or from an anonymous address | ignored        | runs, no reply             |
+
+A lasting change is a call or a write of an item with the effect `persist`, `destructive`, `permanent`, or `reset`, or of a
+firmware update trait. Sent to one node, it needs a sender with a node id that waits for the reply, because the sender
+would otherwise never learn what became of it. A node with a [lock](../advanced/lock.md) that is closed refuses such a
+request with `Denied`, also when it was sent to a group or to all.
 
 A `Sync` runs the [commit](../advanced/staged.md) of each staged property of the sync point that the node has. A
 property without a staged write keeps its value. The node counts the syncs it missed from the gaps in the sync
@@ -446,7 +453,8 @@ or one node serves `Allocator` (id 57). A node serves them itself, without gener
 
 A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above.
 [Discovery on CAN](../transport/can.md#discovery) shows the addresses, node ids by plug-and-play, the roster of a
-host, two boards on one node id, the bit-rate change of a whole bus, and what a security review of it looks at.
+host, two boards on one node id, the bit-rate change of a whole bus, and
+[what stays open](../transport/can.md#what-stays-open) to every sender.
 
 ## Bus load
 

@@ -2,6 +2,7 @@
 
 ### Features
 
+- `ww api scaffold --lock` prints a server with the lock of the device (CBUS-26).
 - `ww api scaffold --not-observed` prints a server that leaves `+observe` properties out (SRV-132).
 
 ### Fixes

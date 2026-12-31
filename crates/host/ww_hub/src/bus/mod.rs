@@ -347,7 +347,7 @@ impl Attachment {
         let (can, exit) = (self.bus.can.clone(), self.hub.shutdown.subscribe());
         let own = self.own;
         let state = Some((items, can, exit));
-        Some(futures_util::stream::unfold(state, |state| async move {
+        Some(futures_util::stream::unfold(state, move |state| async move {
             let (mut items, can, exit) = state?;
             Some(match items.recv().await {
                 Some(item) => (item, Some((items, can, exit))),

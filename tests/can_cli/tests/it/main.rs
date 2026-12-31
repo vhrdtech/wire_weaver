@@ -15,15 +15,28 @@ fn node() -> String {
     format!("loop@1M:{BOARD_NODE}")
 }
 
-/// An empty directory of its own for the test `name`: its marks file and the WireWeaver home of its `ww` runs, so
-/// what one test's `ww` learned of the board is not known in another.
+/// An empty directory of its own for the test `name`: its marks file and the WireWeaver home of its `ww` runs. The API
+/// snapshots in that home are those of the whole test run, a second of computing for each program that finds none.
 fn scratch(name: &str) -> PathBuf {
+    let dir = scratch_without_snapshots(name);
+    #[cfg(unix)]
+    if let Some(run) = std::env::var_os("WIRE_WEAVER_HOME") {
+        let shared = Path::new(&run).join("snapshots");
+        std::fs::create_dir_all(&shared).expect("the run's snapshots");
+        std::os::unix::fs::symlink(&shared, dir.join("home").join("snapshots"))
+            .expect("a link to them");
+    }
+    dir
+}
+
+/// [scratch] for a test of an API nobody knows yet: a snapshot another test's `ww` learned of the board is not there.
+fn scratch_without_snapshots(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("can_cli_{name}"));
     match std::fs::remove_dir_all(&dir) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => panic!("{}: {e}", dir.display()),
         _ => {}
     }
-    std::fs::create_dir_all(&dir).expect("a scratch directory");
+    std::fs::create_dir_all(dir.join("home")).expect("a scratch directory");
     dir
 }
 
@@ -92,7 +105,7 @@ fn introspect_shows_the_tree_and_closes_the_bus() {
 /// until the API is known, here from the board's own introspection data.
 #[test]
 fn list_names_the_node_by_roll_call() {
-    let scratch = scratch("list");
+    let scratch = scratch_without_snapshots("list");
     let list = ["list", "--can", "loop@1M", "--roll-call", "--plain"];
     let hash = chorus::joint_board::api_impl::api_hash();
     let hash = hex(hash.no_docs.hash.as_slice());

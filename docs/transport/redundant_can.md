@@ -46,6 +46,51 @@ The sender takes a waiting frame back once another bus sent it one window ago. T
 windows. The difference leaves room for a frame that was on the wire when the sender took it back. Every node on the
 buses uses the same window.
 
+### Copies that a schedule holds back
+
+A [schedule](time_triggered.md) holds ordinary frames back during a block, on each bus by itself. The copy on the second
+bus can then come one copy window and one block after the first copy. A node with the schedule and the bus's time does not
+count the time of a block. Any other receiver, such as a PC, learns the length of the blocks from the bus. Nothing is added
+to a frame for that.
+
+Two frames of priority 6 within one copy window on a bus are slots. The time between the ordinary frames before and after
+them is at least as long as the block. For two such times more than two copy windows, the receiver still knows an ordinary
+frame. It drops a later one as the copy only when all of these are true:
+
+- The source, the priority, and the count are the same.
+- An 8-bit checksum of the content is the same.
+- The bus did not bring the frame yet, and no later frame of the same source and priority.
+
+The receiver does not use a longer window for every frame, because that would drop new frames. A count comes back after 64
+frames, and the shortest 64 frames take 2.06 copy windows. A receiver whose filters drop the 63 frames between sees a new
+frame with the same count after that time, and its content can be the same too.
+
+With the rules above, such a new frame is lost only when no bus brings it that brought the earlier one. The first bus
+broke in between, for example, and the second one had missed the earlier frame. The sender must also have started again, or
+have sent 64 frames of one priority within the time that a frame is known:
+
+| Bus | Known at most | Frames per second of one node and priority |
+|---|---|---|
+| Classic CAN, 1 Mbit/s | 37 ms | More than 1710 |
+| Classic CAN, 500 kbit/s | 75 ms | More than 855 |
+| CAN FD, 500 kbit/s and 2 Mbit/s | 64 ms | More than 1005 |
+
+These are the longest times. With a block of 4.5 ms on the CAN FD bus and ordinary frames in every cycle, a frame is known
+for 16 ms, and it takes more than 3970 frames per second. Without a schedule nothing changes: a frame is known for two copy
+windows.
+
+The receiver has these limits:
+
+- A block counts for at most 8 copy windows, which is 28 ms on the CAN FD bus above.
+- The free time between two blocks has to be at least half a copy window.
+- At least two slots of a block have to carry a frame, and the filters of the receiver have to let them pass.
+- A node without the schedule that sends in a block makes the block look shorter. The receiver goes on with the length of the
+  blocks before, which it forgets by an eighth with each block.
+- The number of remembered frames must have room for the slots of a block too.
+- It reports a missing copy later, up to the longest time in the table.
+- A receiver that [votes](#voting-with-three-buses) doesn't learn the blocks. It takes no frame twice. With one of three
+  buses broken, it loses a frame whose second copy waited for longer than two copy windows.
+
 ## Wiring the buses
 
 Each bus is a complete CAN bus of its own:

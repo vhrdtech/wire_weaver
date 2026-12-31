@@ -36,9 +36,9 @@
 //! A node that knows the bus's time leaves the blocks out also when it doesn't use its slots: without a node id, or while
 //! its clock may be too far off.
 //!
-//! **All receivers of the bus need the schedule and the bus's time for that.** One without them may get a copy a window and
-//! a block after the first one. That is later than the two windows it knows a frame for when the block is longer than the
-//! window, and then it takes the copy for a new frame.
+//! A receiver without the schedule or the bus's time gets such a copy a window and a block after the first one. It learns from
+//! the frames of the bus how long the blocks are, see [ww_link::can::redundant]. With a [Majority](super::Majority) it
+//! doesn't, and the frame can be lost when a third bus is broken.
 //!
 //! # After a restart of a sender
 //!

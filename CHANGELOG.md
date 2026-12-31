@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Receivers without the schedule drop copies that a block held back on redundant CAN (CBUS-23). See `ww_link`, `ww_device`.
+
 ## [0.31.1] - 2026-12-31
 
 - The crates moved from the root into `crates/model`, `protocol`, `device`, `host` and `tools`; names and versions stay.

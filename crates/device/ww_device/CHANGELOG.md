@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- `RedundantCan` without the schedule takes no copy that a long block held back for a new frame (CBUS-23).
 - A slot forgot a stream that a second client still had open when the first one closed it (SRV-81).
 - One client's `Close` ended a mounted module's stream for every client; the module now hears only the last one (SRV-81).
 - A slot closes what a crashed client had open; own `EventOut`s pass `is_gone` on or call `ModuleSlot::connection_lost` (SRV-81).

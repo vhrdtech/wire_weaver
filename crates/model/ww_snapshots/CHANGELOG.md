@@ -18,6 +18,7 @@
 
 ### Fixes
 
+- `Resolver` lists a `superseded/` directory once until it changes: checking a crate with hundreds of definitions is several times faster (EVO-108).
 - `Resolver::superseded` looks for a missed definition again, so one saved later is found (EVO-108).
 
 ### Breaking

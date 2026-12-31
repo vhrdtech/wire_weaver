@@ -46,6 +46,7 @@ mod locked;
 mod resolver;
 pub mod rustc;
 mod set;
+mod superseded_names;
 
 pub use dir::{Dir, SNAPSHOTS_DIR, SUPERSEDED_DIR};
 pub use file::Snapshot;

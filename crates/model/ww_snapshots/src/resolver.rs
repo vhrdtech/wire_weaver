@@ -8,6 +8,7 @@ use crate::dir::Dir;
 use crate::file;
 use crate::locked::{Locked, RwLocked};
 use crate::set::Set;
+use crate::superseded_names::SupersededNames;
 use anyhow::Result;
 use elsa::sync::FrozenMap;
 use sha2::{Digest, Sha256};
@@ -177,6 +178,7 @@ pub struct Resolver {
     memo: FrozenMap<FullVersionOwned, Box<ApiBundleOwned>>,
     /// Superseded definitions found by [Self::superseded]; a miss is looked for again.
     superseded: FrozenMap<DefinitionKey, Box<ApiBundleOwned>>,
+    superseded_names: SupersededNames,
     /// Definitions found by [Self::by_signature], so a device that connects again reads no snapshot for them; a miss
     /// is looked for again in the next run ([Misses]).
     by_signature: Mutex<HashMap<DefinitionKey, ApiBundleOwned>>,
@@ -225,6 +227,7 @@ impl Resolver {
             definitions: None,
             memo: FrozenMap::new(),
             superseded: FrozenMap::new(),
+            superseded_names: SupersededNames::default(),
             by_signature: Mutex::new(HashMap::new()),
             #[cfg(test)]
             searches: AtomicUsize::new(0),
@@ -1096,10 +1099,17 @@ impl Resolver {
                 }
             };
             for dir in dirs {
+                let kept_in = dir.superseded_dir();
+                if !self
+                    .superseded_names
+                    .may_have(&kept_in, kind, version, name)
+                {
+                    continue;
+                }
                 match dir.superseded(kind, version, name, reference) {
                     Ok(Some(found)) => return Some(found),
                     Ok(None) => {}
-                    Err(e) => warn!("{}: {e:#}", dir.superseded_dir().display()),
+                    Err(e) => warn!("{}: {e:#}", kept_in.display()),
                 }
             }
         }

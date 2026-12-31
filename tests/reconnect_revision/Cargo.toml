@@ -15,16 +15,20 @@ default = ["std"]
 std = []
 
 [dev-dependencies]
+futures-util.workspace = true
+reconnect_design_api.workspace = true
 reconnect_revision_added_api.workspace = true
 reconnect_revision_api.workspace = true
 reconnect_revision_changed_api.workspace = true
-tests_common = { workspace = true, features = ["ws"] }
-tokio = { workspace = true, features = ["sync", "rt", "macros", "time", "test-util"] }
+tests_common = { workspace = true, features = ["local_socket", "ws"] }
+tokio = { workspace = true, features = ["sync", "rt", "rt-multi-thread", "macros", "time", "test-util"] }
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
-wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "usb", "ws"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "in_process", "local_socket", "usb", "ws"] }
 ww_client_server.workspace = true
-ww_si = { workspace = true, features = ["counting"] }
+ww_hub.workspace = true
+ww_local_socket.workspace = true
+ww_si = { workspace = true, features = ["counting", "dimensionless"] }
 ww_stream = { workspace = true, features = ["std"] }
 
 [lints]

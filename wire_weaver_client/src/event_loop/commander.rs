@@ -14,6 +14,7 @@ use crate::client::hold::kept::Asking;
 use crate::client::hold::state::HoldRegistry;
 use crate::client::inner_views::InnerViews;
 use crate::client::introspect::Downloads;
+use crate::client::kept::Kept;
 use crate::client::keyed::KeyCaches;
 use crate::client::mount_tags::{MountBinding, MountFacts, MountTags, ThroughHub, ViewState};
 use crate::client::observe::{
@@ -35,7 +36,7 @@ use crate::event_loop::rx_dispatcher::ResponseReceiver;
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::event_loop::rx_dispatcher::StreamUpdateReceiver;
 use crate::global_paths::GlobalPaths;
-use crate::locked::RwLocked;
+use crate::locked::{Locked, RwLocked};
 use crate::{
     AckMode, DEFAULT_REQUEST_TIMEOUT, PositionedStream, PreparedRead, PreparedStreamOpen,
     PreparedWrite, Sink, StreamHandle,
@@ -121,6 +122,8 @@ pub struct Commander {
     downloads: Downloads,
     /// The registries of the mount views by their prefix, for the views of one slot share theirs
     mounted_observes: MountedObserves,
+    /// What waits for a resume, and until when
+    kept: Kept,
     /// The configuration and the stopped event loop's command channel, for [Commander::reconnect]; None for a
     /// Commander made by hand or connected with `connect_blocking`.
     reconnect: Option<Arc<Reconnect>>,
@@ -178,6 +181,48 @@ pub struct TransportCommander {
     detail_renderers: Arc<DetailRenderers>,
     /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
     pub(crate) promises: crate::client::promise::Promises,
+}
+
+/// A blocking call on a thread that runs async tasks would stop them all, and may wait for one of them.
+///
+/// # Panics
+///
+/// In an async context, as every blocking call of tokio's channels does.
+fn refuse_async_context() {
+    let (tx, rx) = oneshot::channel();
+    _ = tx.send(());
+    _ = rx.blocking_recv();
+}
+
+/// A place in the command queue, for a request of a [TransportCommander].
+pub(crate) struct Place<'a> {
+    permit: mpsc::Permit<'a, Command>,
+    mount: &'a MountBinding,
+}
+
+impl Place<'_> {
+    /// Queues `command`, see [ApiGate::send](crate::api_gate::ApiGate::send).
+    pub(crate) fn send(self, command: Command) -> Result<(), Error> {
+        self.mount.send(self.permit, command)
+    }
+}
+
+/// Places in the command queue that follow one another, see [Place].
+pub(crate) struct Places<'a> {
+    permits: mpsc::PermitIterator<'a, Command>,
+    mount: &'a MountBinding,
+}
+
+impl<'a> Iterator for Places<'a> {
+    type Item = Place<'a>;
+
+    fn next(&mut self) -> Option<Place<'a>> {
+        let permit = self.permits.next()?;
+        Some(Place {
+            permit,
+            mount: self.mount,
+        })
+    }
 }
 
 /// A [TransportCommander] that doesn't keep the event loop's command channel open: the connection's
@@ -257,6 +302,8 @@ pub(crate) struct WeakCommander {
     /// Introspection downloads take turns, those of the mount views too
     downloads: Downloads,
     mounted_observes: MountedObserves,
+    /// What waits for a resume, and until when
+    kept: Kept,
     #[cfg(feature = "hub")]
     hub_link: Option<HubLink>,
     #[cfg(feature = "clock_sync")]
@@ -295,6 +342,7 @@ impl WeakCommander {
             through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
+            kept: self.kept.clone(),
             // the keeper holds the Reconnect itself
             reconnect: None,
             #[cfg(feature = "hub")]
@@ -466,6 +514,7 @@ impl Commander {
             through_hub: ThroughHub::default(),
             downloads: Downloads::default(),
             mounted_observes: MountedObserves::default(),
+            kept: Kept::default(),
             reconnect: None,
             #[cfg(feature = "hub")]
             hub_link: None,
@@ -805,7 +854,7 @@ impl Commander {
     }
 
     /// The transport of a request whose path was found and checked in `facts`: the same facts tell its tags.
-    fn transport_for(&self, facts: &DeviceFacts) -> TransportCommander {
+    fn transport_for(&self, facts: &Arc<DeviceFacts>) -> TransportCommander {
         TransportCommander {
             mount: self.binding(facts),
             cmd_tx: self.transport_cmd_tx.clone(),
@@ -915,6 +964,7 @@ impl Commander {
             let Some((path_kind, queue_bytes, cursor)) = link.kept() else {
                 continue;
             };
+            let gone = link.gone();
             link.mount.move_to(&transport.mount);
             let sideband_rx = transport
                 .register(&path_kind, queue_bytes, Some(link.clone()))
@@ -927,7 +977,15 @@ impl Commander {
                 }
                 None => None,
             };
-            resumed += Self::sink_resumed(&link, cursor, sideband_rx, answer);
+            resumed += self.sink_resumed(
+                &link,
+                gone,
+                cursor,
+                Resumed {
+                    sideband_rx,
+                    answer,
+                },
+            );
         }
         Ok(resumed)
     }
@@ -972,6 +1030,10 @@ impl Commander {
         self.clones.store(false, Ordering::SeqCst);
         self.note_docs_updated(&info);
         if let Err(e) = learn_again(self, info).await {
+            if e.is_link_gone() {
+                // nothing to leave: a disconnect now would stop a keeper that connects again
+                return Err(e);
+            }
             // the link just came up on the wrong API: leave the Commander disconnected, not stuck on a connection
             // this `reconnect` (or `reconnect_as`) can't take over without a fresh `disconnect().keep_streams()`
             _ = self.disconnect().asynch().await;
@@ -1009,6 +1071,7 @@ impl Commander {
                 return T::try_from_cmd(self.clone());
             }
             Err(Error::ReconnectedOnAnotherLine { .. }) => info,
+            Err(e) if e.is_link_gone() => return Err(e),
             Err(e) => {
                 _ = self.disconnect().asynch().await;
                 return Err(e);
@@ -1025,6 +1088,7 @@ impl Commander {
         )
         .await?;
         commander.set_reconnect(reconnect.clone());
+        commander.announce_learned().await?;
         T::try_from_cmd(commander)
     }
 
@@ -1076,6 +1140,7 @@ impl Commander {
             let Some((path_kind, queue_bytes, cursor)) = link.kept() else {
                 continue;
             };
+            let gone = link.gone();
             link.mount.move_to(&transport.mount);
             let sideband_rx =
                 transport.register_blocking(&path_kind, queue_bytes, Some(link.clone()))?;
@@ -1091,7 +1156,15 @@ impl Commander {
                 }
                 None => None,
             };
-            resumed += Self::sink_resumed(&link, cursor, sideband_rx, answer);
+            resumed += self.sink_resumed(
+                &link,
+                gone,
+                cursor,
+                Resumed {
+                    sideband_rx,
+                    answer,
+                },
+            );
         }
         Ok(resumed)
     }
@@ -1103,27 +1176,34 @@ impl Commander {
         sinks.iter().filter_map(Weak::upgrade).collect()
     }
 
-    /// Hand a sink what its resume brought, 1 for a credit sink session that goes on.
+    /// Hand a sink what its resume brought, 1 for a credit sink session that goes on. `gone`: the links that went for it
+    /// before the resume.
     fn sink_resumed(
+        &self,
         link: &SinkLink,
+        gone: u32,
         cursor: Option<StreamCursor>,
-        sideband_rx: StreamUpdateReceiver,
-        answer: Option<Result<Vec<u8>, Error>>,
+        resumed: Resumed,
     ) -> usize {
-        let continues = match (cursor, &answer) {
+        let answer = &resumed.answer;
+        let continues = match (cursor, answer) {
             (Some(cursor), Some(answer)) => SinkLink::continues(cursor, answer),
             _ => false,
         };
-        if matches!(&answer, Some(Err(e)) if e.is_link_gone()) {
+        if matches!(answer, Some(Err(e)) if e.is_link_gone()) {
             debug!("a credit sink session was not resumed: {answer:?}");
+            if self.kept.waits() {
+                return 0;
+            }
         } else if cursor.is_some() && !continues {
             warn!("a credit sink session could not be resumed: {answer:?}");
         }
-        link.resume(Resumed {
-            sideband_rx,
-            answer,
-        });
-        continues as usize
+        let is_up = link.resume(resumed, gone);
+        if !is_up && !self.kept.waits() {
+            // nobody would resume or end it
+            link.end(Error::Disconnected);
+        }
+        (is_up && continues) as usize
     }
 
     fn observed_levels(&self) -> Vec<Arc<dyn LevelRoute>> {
@@ -1136,7 +1216,7 @@ impl Commander {
     }
 
     fn resume_level(
-        permits: mpsc::PermitIterator<'_, Command>,
+        permits: Places<'_>,
         route: &Arc<dyn LevelRoute>,
         now: &MountBinding,
     ) -> Result<crate::client::observe::Wait, Error> {
@@ -1316,6 +1396,10 @@ impl Commander {
     fn resumed(&self, shared: &Shared, answer: Result<Vec<u8>, Error>) -> usize {
         match answer {
             Ok(_) => return 1,
+            Err(e) if e.is_link_gone() && self.kept.waits() => {
+                debug!("a stream was not resumed, it waits: {e}");
+                return 0;
+            }
             Err(e) if e.is_link_gone() => debug!("a stream was not resumed, it ends: {e}"),
             Err(e) => warn!("a stream could not be resumed, it ends: {e}"),
         }
@@ -1559,6 +1643,7 @@ impl Commander {
             through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
+            kept: self.kept.clone(),
             // the link's Commander reconnects, the view learns the mounted API again
             reconnect: None,
             // its levels are the device's, the hub names them by their whole path
@@ -1571,6 +1656,7 @@ impl Commander {
             clock_sync: None,
             inner_views: InnerViews::default(),
         };
+        view.kept.add_view(&view.streams, &view.sinks);
         view.detail_renderers.set(&view.prefix, None);
         view
     }
@@ -1611,6 +1697,7 @@ impl Commander {
             through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
+            kept: self.kept.clone(),
             #[cfg(feature = "hub")]
             hub_link: self.hub_link.clone(),
             #[cfg(feature = "clock_sync")]
@@ -1668,29 +1755,31 @@ impl Commander {
         &self.transport_cmd_tx
     }
 
-    /// Ends the streams, observed levels and sinks waiting for a resume: no reconnect comes (CLT-40 gave up).
+    /// Ends the streams, observed levels and sinks waiting for a resume, those of mount views included: no reconnect
+    /// comes (CLT-40 gave up).
     pub(crate) fn end_kept_streams(&self) {
-        let streams: Vec<Arc<Shared>> = {
-            let streams = self.streams.lock().unwrap_or_else(|e| e.into_inner());
-            streams.iter().filter_map(Weak::upgrade).collect()
-        };
-        for shared in streams {
-            shared.lock().ended();
-            shared.wake();
+        let own = (self.streams.clone(), self.sinks.clone());
+        for (streams, sinks) in self.kept.of_views().into_iter().chain([own]) {
+            let streams: Vec<Arc<Shared>> =
+                streams.locked().iter().filter_map(Weak::upgrade).collect();
+            for shared in streams {
+                shared.lock().ended();
+                shared.wake();
+            }
+            let sinks: Vec<Arc<SinkLink>> =
+                sinks.locked().iter().filter_map(Weak::upgrade).collect();
+            for link in sinks {
+                link.end(Error::Disconnected);
+            }
         }
         for route in self.observed_levels() {
             route.on_detached();
         }
-        for link in self.kept_sinks() {
-            if link.kept().is_some() {
-                // a closed sideband and no session: the handle sees the connection gone
-                let (_, sideband_rx) = event_queue(1);
-                link.resume(Resumed {
-                    sideband_rx,
-                    answer: Some(Err(Error::Disconnected)),
-                });
-            }
-        }
+    }
+
+    /// A keeper resumes what waits with the next link, or ends it.
+    pub(crate) fn supervise_kept(&self) {
+        self.kept.supervise();
     }
 
     /// After a reconnect learned another revision of the device's API (CLT-81; `before`, the facts it replaced): ends
@@ -1700,18 +1789,12 @@ impl Commander {
     /// it had; when either of the device's APIs is unknown, nothing tells a moved resource apart, and none holds.
     pub(crate) fn end_shifted(&self, before: &DeviceFacts) {
         let now = self.facts();
-        let devices = match (&before.device_introspect, &now.device_introspect) {
-            (Some(before), Some(now)) => Some(ApiCompat::new(
-                &before.api_bundle,
-                &now.api_bundle,
-                self.resolver,
-            )),
-            _ => None,
-        };
+        let devices = self.global_paths.gate().compare(before, &now);
+        let devices = devices.as_deref();
         // registries hold paths as the device names them: a mount view's prefix comes off first (CLT-84)
         let in_api = |path: &[ResourceIndex]| path.strip_prefix(&*self.prefix).map(<[_]>::to_vec);
         let holds = |path: &[ResourceIndex]| match in_api(path) {
-            Some(path) => kept_resource_holds(&now, devices.as_ref(), &path),
+            Some(path) => kept_resource_holds(&now, devices, &path),
             None => Err("not under the mounted API's path".into()),
         };
         let streams: Vec<Arc<Shared>> = {
@@ -1740,7 +1823,7 @@ impl Commander {
                 .filter(|path| {
                     match in_api(path).map_or_else(
                         || Err("not under the mounted API's path".into()),
-                        |path| level_holds(&now, devices.as_ref(), &path),
+                        |path| level_holds(&now, devices, &path),
                     ) {
                         Ok(()) => false,
                         Err(reason) => {
@@ -1766,14 +1849,10 @@ impl Commander {
             };
             if let Err(reason) = holds(&path) {
                 warn!("sink {path:?} ends, the device's API changed: {reason}");
-                let (_, sideband_rx) = event_queue(1);
-                link.resume(Resumed {
-                    sideband_rx,
-                    answer: Some(Err(Error::IncompatibleResource {
-                        resource: format!("{path:?}"),
-                        device: Box::new(now.connected_device.user_api_version.clone()),
-                        reason,
-                    })),
+                link.end(Error::IncompatibleResource {
+                    resource: format!("{path:?}"),
+                    device: Box::new(now.connected_device.user_api_version.clone()),
+                    reason,
                 });
             }
         }
@@ -1911,10 +1990,14 @@ impl Commander {
     }
 
     /// What requests built from `facts` are for: in the device's own API they carry no tags.
-    pub(crate) fn binding(&self, facts: &DeviceFacts) -> MountBinding {
+    pub(crate) fn binding(&self, facts: &Arc<DeviceFacts>) -> MountBinding {
         match &self.view {
             Some(view) => MountBinding::new(view.clone(), facts.mount.tags.clone()),
-            None => MountBinding::of_device(self.facts.clone()),
+            None => MountBinding::of_device(
+                self.facts.clone(),
+                facts.clone(),
+                self.global_paths.gate().clone(),
+            ),
         }
     }
 
@@ -1930,6 +2013,26 @@ impl Commander {
 
     /// Replaces the device facts for this Commander and every clone of it.
     pub(crate) fn publish(&self, facts: DeviceFacts) {
+        self.publish_announced(facts, None);
+    }
+
+    /// [Self::publish] on a running link: the event loop hears of it, and lets the requests go that it held for the
+    /// new facts (CLT-81). Fails, with nothing published, when the event loop is gone.
+    pub(crate) async fn publish_learned(&self, facts: DeviceFacts) -> Result<(), Error> {
+        let permit = self.transport_cmd_tx.reserve().await;
+        let permit = permit.map_err(|_| Error::EventLoopNotRunning)?;
+        self.publish_announced(facts, Some(permit));
+        Ok(())
+    }
+
+    /// Tells the event loop of facts published already, see [Self::publish_learned].
+    async fn announce_learned(&self) -> Result<(), Error> {
+        self.send(Command::GlobalPaths(self.global_paths.clone()))
+            .await
+    }
+
+    fn publish_announced(&self, facts: DeviceFacts, permit: Option<mpsc::Permit<'_, Command>>) {
+        let facts = Arc::new(facts);
         // the device's own detail type, for a client that doesn't know it at build time (CLT-93)
         self.detail_renderers.set_device(
             &self.prefix,
@@ -1943,11 +2046,17 @@ impl Commander {
             // path of the one before
             self.attach_global_paths(&facts);
         }
-        *self.facts.write_locked() = Arc::new(facts);
+        let announcement =
+            permit.map(|permit| (permit, Command::GlobalPaths(self.global_paths.clone())));
+        // before the facts of this Commander: a request built from those is for the device the gate knows
+        self.global_paths
+            .gate()
+            .publish(facts.clone(), announcement);
+        *self.facts.write_locked() = facts;
     }
 
     /// Tells the global trait paths (SRV-53) how to reach the device, and its API if that is known.
-    fn attach_global_paths(&self, facts: &DeviceFacts) {
+    fn attach_global_paths(&self, facts: &Arc<DeviceFacts>) {
         let api = match &facts.device_introspect {
             Some(bundle) => Some(Some(bundle)),
             None if facts.no_introspection => Some(None),
@@ -2188,7 +2297,7 @@ impl Commander {
 
 /// Whether a kept handle's resource at `path` holds on the device `now` describes, see [Commander::end_shifted];
 /// `devices` compares the device's API before with its API now. The reason when it doesn't.
-fn kept_resource_holds(
+pub(crate) fn kept_resource_holds(
     now: &DeviceFacts,
     devices: Option<&ApiCompat>,
     path: &[ResourceIndex],
@@ -2215,7 +2324,7 @@ fn kept_resource_holds(
 
 /// Whether an observed trait level at `path` holds on the device `now` describes: each property the device had in it
 /// holds ([kept_resource_holds]), as the level's updates carry them all.
-fn level_holds(
+pub(crate) fn level_holds(
     now: &DeviceFacts,
     devices: Option<&ApiCompat>,
     path: &[ResourceIndex],
@@ -2236,7 +2345,7 @@ fn level_holds(
 }
 
 /// [Commander::check_resource] of an absolute `path` against `facts`.
-fn check_resource(facts: &DeviceFacts, path: &[ResourceIndex]) -> Result<(), Error> {
+pub(crate) fn check_resource(facts: &DeviceFacts, path: &[ResourceIndex]) -> Result<(), Error> {
     let compat = match &facts.api_match {
         ApiMatch::NoClientApi | ApiMatch::Identical => return Ok(()),
         ApiMatch::Checked(compat) | ApiMatch::DeviceApiUnknown(compat) => compat,
@@ -2410,16 +2519,14 @@ impl TransportCommander {
     }
 
     pub(crate) async fn send_command(&self, cmd: Command) -> Result<(), Error> {
-        self.cmd_tx
-            .send(cmd)
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)
+        let permit = self.cmd_tx.reserve().await;
+        let permit = permit.map_err(|_| Error::EventLoopNotRunning)?;
+        self.mount.send(permit, cmd)
     }
 
     pub(crate) fn send_command_blocking(&self, cmd: Command) -> Result<(), Error> {
-        self.cmd_tx
-            .blocking_send(cmd)
-            .map_err(|_| Error::EventLoopNotRunning)
+        refuse_async_context();
+        futures_lite::future::block_on(self.send_command(cmd))
     }
 
     /// Subscribe to events on `path_kind`, returns once the event loop routes them to the returned receiver, so that
@@ -2497,14 +2604,12 @@ impl TransportCommander {
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
         let done_tx = self.mount.watch(done_tx, &bytes);
-        self.cmd_tx
-            .send(Command::SendMessage {
-                bytes,
-                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
-                trace: self.trace,
-            })
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)
+        self.send_command(Command::SendMessage {
+            bytes,
+            done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
+            trace: self.trace,
+        })
+        .await
     }
 
     pub(crate) fn send_message_expect_response_blocking(
@@ -2514,13 +2619,11 @@ impl TransportCommander {
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
         let done_tx = self.mount.watch(done_tx, &bytes);
-        self.cmd_tx
-            .blocking_send(Command::SendMessage {
-                bytes,
-                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
-                trace: self.trace,
-            })
-            .map_err(|_| Error::EventLoopNotRunning)
+        self.send_command_blocking(Command::SendMessage {
+            bytes,
+            done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
+            trace: self.trace,
+        })
     }
 
     /// The bytes of a request of `kind` to `path_kind`, at this handle's priority. The event loop writes the seq. In a
@@ -2668,30 +2771,28 @@ impl TransportCommander {
         kind: RequestKindOwned,
     ) -> Result<(), Error> {
         let command = self.forget_command(path_kind, kind)?;
-        self.cmd_tx.try_send(command).map_err(|e| match e {
-            mpsc::error::TrySendError::Full(_) => Error::Other("the command queue is full".into()),
-            mpsc::error::TrySendError::Closed(_) => Error::EventLoopNotRunning,
-        })
+        match self.try_reserve()? {
+            Some(place) => place.send(command),
+            None => Err(Error::Other("the command queue is full".into())),
+        }
     }
 
     /// `n` places in the command queue, so that commands built later under a lock keep their order.
-    pub(crate) async fn reserve(
-        &self,
-        n: usize,
-    ) -> Result<mpsc::PermitIterator<'_, Command>, Error> {
-        self.cmd_tx
-            .reserve_many(n)
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)
+    pub(crate) async fn reserve(&self, n: usize) -> Result<Places<'_>, Error> {
+        let permits = self.cmd_tx.reserve_many(n).await;
+        Ok(Places {
+            permits: permits.map_err(|_| Error::EventLoopNotRunning)?,
+            mount: &self.mount,
+        })
     }
 
     /// `n` places in the command queue, None if it is full.
-    pub(crate) fn try_reserve_many(
-        &self,
-        n: usize,
-    ) -> Result<Option<mpsc::PermitIterator<'_, Command>>, Error> {
+    pub(crate) fn try_reserve_many(&self, n: usize) -> Result<Option<Places<'_>>, Error> {
         match self.cmd_tx.try_reserve_many(n) {
-            Ok(permits) => Ok(Some(permits)),
+            Ok(permits) => Ok(Some(Places {
+                permits,
+                mount: &self.mount,
+            })),
             Err(mpsc::error::TrySendError::Full(())) => Ok(None),
             Err(mpsc::error::TrySendError::Closed(())) => Err(Error::EventLoopNotRunning),
         }
@@ -2699,9 +2800,12 @@ impl TransportCommander {
 
     /// A place in the command queue, None if it is full, for [Self::write_forget_command] and
     /// [Self::sideband_command].
-    pub(crate) fn try_reserve(&self) -> Result<Option<mpsc::Permit<'_, Command>>, Error> {
+    pub(crate) fn try_reserve(&self) -> Result<Option<Place<'_>>, Error> {
         match self.cmd_tx.try_reserve() {
-            Ok(permit) => Ok(Some(permit)),
+            Ok(permit) => Ok(Some(Place {
+                permit,
+                mount: &self.mount,
+            })),
             Err(mpsc::error::TrySendError::Full(())) => Ok(None),
             Err(mpsc::error::TrySendError::Closed(())) => Err(Error::EventLoopNotRunning),
         }
@@ -2789,14 +2893,12 @@ impl TransportCommander {
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
         let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
-        self.cmd_tx
-            .send(Command::SendDetached {
-                bytes: req,
-                timeout: timeout.unwrap_or(self.default_timeout),
-                trace: self.trace,
-            })
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)
+        self.send_command(Command::SendDetached {
+            bytes: req,
+            timeout: timeout.unwrap_or(self.default_timeout),
+            trace: self.trace,
+        })
+        .await
     }
 
     /// Send a stream's or a sink's `sideband` and return once it is queued: its answer goes to the stream by its
@@ -2808,13 +2910,11 @@ impl TransportCommander {
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
         let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
-        self.cmd_tx
-            .blocking_send(Command::SendDetached {
-                bytes: req,
-                timeout: timeout.unwrap_or(self.default_timeout),
-                trace: self.trace,
-            })
-            .map_err(|_| Error::EventLoopNotRunning)
+        self.send_command_blocking(Command::SendDetached {
+            bytes: req,
+            timeout: timeout.unwrap_or(self.default_timeout),
+            trace: self.trace,
+        })
     }
 
     /// The request for the introspection data at [Self::root]. A mounted API is asked for it without its own slot's
@@ -2850,14 +2950,12 @@ impl TransportCommander {
             })
             .await
             .map_err(|_| Error::EventLoopNotRunning)?;
-        self.cmd_tx
-            .send(Command::SendMessage {
-                bytes: req,
-                done_tx: None,
-                trace: None,
-            })
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)?;
+        self.send_command(Command::SendMessage {
+            bytes: req,
+            done_tx: None,
+            trace: None,
+        })
+        .await?;
         Ok(stream_event_rx)
     }
 
@@ -2880,13 +2978,11 @@ impl TransportCommander {
                 mount: self.mount.outer(),
             })
             .map_err(|_| Error::EventLoopNotRunning)?;
-        self.cmd_tx
-            .blocking_send(Command::SendMessage {
-                bytes: req,
-                done_tx: None,
-                trace: None,
-            })
-            .map_err(|_| Error::EventLoopNotRunning)?;
+        self.send_command_blocking(Command::SendMessage {
+            bytes: req,
+            done_tx: None,
+            trace: None,
+        })?;
         Ok(stream_event_rx)
     }
 }

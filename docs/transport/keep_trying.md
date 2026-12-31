@@ -72,6 +72,8 @@ device before the link went, and calls aren't idempotent in general.
 - It subscribes [[observed|observe]] [[trait levels|trait level]] again (`ObserveEvent::Resumed`).
 - It registers [[sinks|sink]] again.
 
+If the link goes again meanwhile, they wait for the next one.
+
 Plain [[streams|stream]] end with the link; open them again after `Reconnected`. Streams and
 [[observers|observer]] open only while connected, so open them after `Connected`.
 
@@ -186,4 +188,5 @@ It runs on tokio's paused clock and checks these cases:
 
 `tests/reconnect_revision` reconnects onto other revisions of the device's API on the same line (CLT-81). It does so
 through a keep-trying connection, `Commander::reconnect` and `Commander::reconnect_as`. A [[method]] added resumes
-everything. A [[stream]] whose item type changed ends alone, and the client refuses its calls.
+everything. A [[stream]] whose item type changed ends alone, and the client refuses its calls. On `w0`, where ids move,
+a call made during the reconnect waits until the new API is known, and never reaches the [[device]] with an old id.

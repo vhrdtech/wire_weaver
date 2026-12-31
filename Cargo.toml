@@ -359,6 +359,7 @@ own_snapshot_api = { version = "0.1.0", path = "./tests/own_snapshot_api", defau
 properties_api = { version = "0.1.0", path = "./tests/properties_api" }
 python_arming_api = { version = "0.1.0", path = "./tests/python_module/arming_api" }
 quantities_api = { version = "0.1.0", path = "./tests/quantities_api" }
+reconnect_design_api = { version = "0.1.0", path = "./tests/reconnect_design_api" }
 reconnect_revision_added_api = { version = "0.1.0", path = "./tests/reconnect_revision_added_api" }
 reconnect_revision_api = { version = "0.1.0", path = "./tests/reconnect_revision_api" }
 reconnect_revision_changed_api = { version = "0.1.0", path = "./tests/reconnect_revision_changed_api" }

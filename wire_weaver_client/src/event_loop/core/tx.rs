@@ -12,7 +12,7 @@ use wire_weaver::grow::GrowBuffer;
 use ww_client_core::{LinkTx, SeqNumbers, SetupTimeout, Timed, Transmit};
 use ww_client_server::ww_si::Micros;
 use ww_link::{DisconnectReason, LinkSetup, Message, Role};
-use ww_version::{FullVersionOwned, VersionOwned};
+use ww_version::{ApiHashOwned, FullVersionOwned, VersionOwned};
 
 use super::frame_window::FrameWindow;
 use super::loopback::{LOOPBACK_HEADER_LEN, LoopbackTest, Status, TestOut};
@@ -26,6 +26,7 @@ use crate::event_loop::command::{
     Adopted, Command, EventLoopExitReason, EventLoopResidual, ForwardCheck, ForwardTag, HubMove,
     LoopbackParams, StreamOpenHook, TestProgress,
 };
+use crate::event_loop::commander::DeviceFacts;
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::event_loop::transport::FramesOf;
 use crate::global_paths::{AbsoluteRetry, GlobalPaths};
@@ -130,6 +131,30 @@ struct WaitingRequest {
     message: HeldMessage,
     /// The wait counts towards the request's timeout: it fails then, sent or not
     deadline: Instant,
+}
+
+/// The device came back with an API whose facts aren't published yet (CLT-81), see [crate::api_gate].
+struct NewApi {
+    hash: ApiHashOwned,
+    /// What the requests until then were built for
+    before: Arc<DeviceFacts>,
+}
+
+/// A request that waits for the facts of a [NewApi].
+struct HeldForApi {
+    message: HeldMessage,
+    /// The wait counts towards the timeout of a request that is answered
+    deadline: Option<Instant>,
+}
+
+/// Whether `request` asks for the introspection data of the device's own API, as learning it does.
+fn asks_for_api(request: &[u8]) -> bool {
+    use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
+    use ww_client_server::{PathKind, Request, RequestKind};
+    Request::from_ww_bytes(request).is_ok_and(|request| {
+        matches!(request.kind, RequestKind::Introspect)
+            && matches!(&request.path_kind, PathKind::Absolute { path } if path.is_empty())
+    })
 }
 
 /// A [Command::LoopbackTest] waiting for the link to come up.
@@ -274,6 +299,10 @@ pub(crate) struct TxCore {
     /// requests can legitimately arrive here a bit early.
     /// Also messages sent while a loopback test runs, sent out once it is done.
     held_until_up: SendQueue<HeldMessage>,
+    /// Set from link setup until the facts of the device's API are published
+    new_api: Option<NewApi>,
+    /// Requests that came while [Self::new_api] is set
+    held_for_api: SendQueue<HeldForApi>,
     /// The device reads request contexts (SRV-47, `DeviceInfo::request_context`): calls carry their deadline and
     /// trace.
     request_context: bool,
@@ -415,6 +444,8 @@ impl TxCore {
             detail_renderers: None,
             holds: HoldRegistry::default(),
             held_until_up: SendQueue::default(),
+            new_api: None,
+            held_for_api: SendQueue::default(),
             request_context: false,
             waiting: SendQueue::default(),
             detached: Vec::new(),
@@ -763,6 +794,7 @@ impl TxCore {
                 self.link.poll_timeout(),
                 self.loopback.as_ref().map(|t| t.poll_timeout()),
                 self.waiting_due(),
+                self.held_for_api_due(),
             ]
             .into_iter()
             .flatten()
@@ -919,7 +951,10 @@ impl TxCore {
                 return Ok(Flow::Exit(EventLoopExitReason::DisconnectCommand));
             }
             Command::Run(start) => start(),
-            Command::GlobalPaths(paths) => self.global_paths = Some(paths),
+            Command::GlobalPaths(paths) => {
+                self.global_paths = Some(paths);
+                self.on_facts_published(now);
+            }
             Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
             Command::Holds(holds) => self.holds = holds,
             Command::Device(device) => self.device = device,
@@ -1018,6 +1053,7 @@ impl TxCore {
                 // sent already: rx cancels it
                 self.output.push_back(TxOutput::ToRx(ToRx::CallerGone));
                 self.held_until_up.extract(|message| message.1.is_gone());
+                self.held_for_api.extract(|held| held.message.1.is_gone());
                 self.send_waiting(now);
             }
             Command::ForwardFlush => {
@@ -1112,6 +1148,9 @@ impl TxCore {
             done_tx.fail(Error::Disconnected, &mut self.output);
             return;
         }
+        if self.new_api.is_some() && !asks_for_api(&bytes) {
+            return self.hold_for_api(now, (bytes, done_tx, hook));
+        }
         if let Err(lost) = may_go_out(&self.holds, &bytes, &done_tx) {
             debug!("not sent: {lost}");
             done_tx.fail(lost, &mut self.output);
@@ -1142,6 +1181,76 @@ impl TxCore {
         if !self.waiting.is_empty() {
             trace!("all seq numbers in flight or no room at the device, the request waits");
         }
+    }
+
+    /// Keeps a request until the facts of the device's new API are published.
+    fn hold_for_api(&mut self, now: Instant, message: HeldMessage) {
+        let (bytes, waiter, _) = &message;
+        let is_answered = waiter.expects_reply();
+        if is_answered && self.held_for_api.len() >= WAITING_MAX {
+            warn!("{WAITING_MAX} requests wait for the device's new API, refusing another one");
+            let error = Error::TooManyWaiting { limit: WAITING_MAX };
+            message.1.fail(error, &mut self.output);
+            return;
+        }
+        trace!("holding a request until the device's new API is known");
+        let deadline = is_answered.then(|| now + waiter.timeout());
+        let priority = waiting_priority(bytes);
+        self.held_for_api
+            .push(priority, HeldForApi { message, deadline });
+    }
+
+    /// The facts of the device's API were replaced: the requests held for them go out, those that don't hold on it
+    /// fail. All of them came before, so they were built for the API before.
+    fn on_facts_published(&mut self, now: Instant) {
+        let Some(gate) = self.global_paths.as_ref().map(|paths| paths.gate().clone()) else {
+            return;
+        };
+        let Some(facts) = gate.now() else {
+            return;
+        };
+        let known = &facts.connected_device.user_api_hash.no_docs;
+        // told of an earlier link otherwise
+        let Some(NewApi { before, .. }) = self.new_api.take_if(|new| new.hash == *known) else {
+            return;
+        };
+        let check = |bytes: &[u8]| gate.check(&before, &facts, bytes);
+        for (bytes, waiter, _) in self
+            .held_until_up
+            .extract(|message| check(&message.0).is_err())
+        {
+            if let Err(e) = check(&bytes) {
+                debug!("not sent: {e}");
+                waiter.fail(e, &mut self.output);
+            }
+        }
+        self.drop_held_for_api(now);
+        let mut held = std::mem::take(&mut self.held_for_api);
+        while let Some(HeldForApi { message, deadline }) = held.pop() {
+            let (bytes, mut waiter, hook) = message;
+            if let Err(e) = check(&bytes) {
+                debug!("not sent: {e}");
+                waiter.fail(e, &mut self.output);
+                continue;
+            }
+            if let Some(deadline) = deadline {
+                waiter.set_timeout(deadline.saturating_duration_since(now));
+            }
+            self.on_send_message(now, bytes, waiter, hook);
+        }
+    }
+
+    /// Fails the requests held for the device's new API whose timeout ended.
+    fn drop_held_for_api(&mut self, now: Instant) {
+        for held in self.held_for_api.extract(|held| is_due(held.deadline, now)) {
+            debug!("a request timed out before the device's new API was known, not sent");
+            held.message.1.fail(Error::Timeout, &mut self.output);
+        }
+    }
+
+    /// When the first request held for the device's new API times out.
+    fn held_for_api_due(&self) -> Option<Instant> {
+        self.held_for_api.iter().filter_map(|h| h.deadline).min()
     }
 
     /// Puts `seq` and the call's terms on a request, as it goes out, and gives what to send instead when the device
@@ -1357,6 +1466,14 @@ impl TxCore {
                 self.request_context = info.request_context;
                 self.window.set_room(info.rx_frames);
                 self.phase = Phase::LinkSetup;
+                // until its facts are published, requests were built for another API
+                let hash = &info.hash.no_docs;
+                let gate = self.global_paths.as_ref().map(|paths| paths.gate());
+                self.new_api = gate.and_then(|gate| {
+                    let before = gate.before(hash)?;
+                    let hash = hash.clone();
+                    Some(NewApi { hash, before })
+                });
                 self.client_version = self.client_version.take().map(|c| {
                     // a host speaking several lines sends the version of the device's line (EVO-28): RX has refused a
                     // device on none of them before this
@@ -1449,6 +1566,9 @@ impl TxCore {
                 {
                     let status = test.on_timer(now);
                     self.drive_loopback_test(now, status)?;
+                }
+                if is_due(self.held_for_api_due(), now) {
+                    self.drop_held_for_api(now);
                 }
                 if is_due(self.waiting_due(), now) {
                     self.send_waiting(now);
@@ -1721,7 +1841,8 @@ impl TxCore {
         self.window.clear();
         let waiting = std::iter::from_fn(|| self.waiting.pop()).map(|request| request.message);
         let held = std::iter::from_fn(|| self.held_until_up.pop());
-        for (_, done_tx, _) in held.chain(waiting) {
+        let for_api = std::iter::from_fn(|| self.held_for_api.pop()).map(|held| held.message);
+        for (_, done_tx, _) in held.chain(for_api).chain(waiting) {
             done_tx.fail(Error::Disconnected, &mut self.output);
         }
         if notify_rx {

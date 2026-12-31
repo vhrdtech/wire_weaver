@@ -205,6 +205,7 @@ python_module = { layer = "runtime" }
 python_native = { layer = "runtime" }
 quantities = { layer = "runtime" }
 quantities_api = { layer = "runtime", no_std = true }
+reconnect_design_api = { layer = "runtime" }
 reconnect_revision = { layer = "runtime" }
 reconnect_revision_added_api = { layer = "runtime" }
 reconnect_revision_api = { layer = "runtime" }

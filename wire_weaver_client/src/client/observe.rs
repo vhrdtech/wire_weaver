@@ -18,7 +18,7 @@ use crate::StreamError;
 use crate::client::device_time::DeviceTime;
 use crate::client::mount_tags::{MountBinding, MountTags};
 use crate::event_loop::command::Command;
-use crate::event_loop::commander::TransportCommander;
+use crate::event_loop::commander::{Places, TransportCommander};
 use crate::event_loop::event_queue::events_max;
 use crate::event_loop::rx_dispatcher::ResponseReceiver;
 /// When the client received an update: std's `Instant`, in a browser page `web_time`'s, over the page's clock (CLT-56).
@@ -982,16 +982,15 @@ fn parse_granted(bytes: &[u8]) -> Result<Granted<BTreeMap<u32, ObserveMode>>, Er
 
 /// Send what [Level::pending] built, in order: the caller reserved the places in the command queue before it took
 /// the lock, so that requests of different observers reach the device in the order they were built.
-pub(crate) fn send_pending(
-    permits: tokio::sync::mpsc::PermitIterator<'_, Command>,
-    pending: Pending,
-) -> Wait {
+pub(crate) fn send_pending(permits: Places<'_>, pending: Pending) -> Wait {
     let mut permits = permits;
     if let Some(route) = pending.route {
-        permits.next().expect("2 reserved").send(route);
+        // no request: it is never refused
+        _ = permits.next().expect("2 reserved").send(route);
     }
     let (cmd, done_rx, generation) = pending.request?;
-    permits.next().expect("2 reserved").send(cmd);
+    // a refusal comes as its answer
+    _ = permits.next().expect("2 reserved").send(cmd);
     Some((done_rx, generation))
 }
 
@@ -1138,10 +1137,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
     }
 
     /// Register the observer and build the commands, the permits reserved.
-    fn start(
-        &self,
-        permits: tokio::sync::mpsc::PermitIterator<'_, Command>,
-    ) -> Result<(Observer<U, T>, Wait), Error> {
+    fn start(&self, permits: Places<'_>) -> Result<(Observer<U, T>, Wait), Error> {
         self.transport.mount.check()?;
         // held until the observer is in, so that the last observer going doesn't remove the level meanwhile
         let mut levels = self
@@ -1442,7 +1438,7 @@ impl<U: LevelUpdate, T> Observer<U, T> {
 
     fn reconfigure(
         &self,
-        permits: tokio::sync::mpsc::PermitIterator<'_, Command>,
+        permits: Places<'_>,
         cfg: &U::Config,
         budget: Option<Option<u32>>,
     ) -> Result<Wait, Error> {

@@ -127,7 +127,7 @@ impl<T: WwClient> PreparedConnection<T> {
             .instrument(debug_span!(spans::LEARN))
             .await?;
         if supervise {
-            reconnect.supervise(commander.downgrade());
+            reconnect.supervise(&commander);
         }
         commander.set_reconnect(reconnect);
         #[cfg(feature = "clock_sync")]
@@ -260,7 +260,7 @@ impl<T: WwClient> PreparedConnection<T> {
         {
             _ = reconnect.ctl.send(Ctl::Clock(Box::new(clock)));
         }
-        reconnect.supervise(commander.downgrade());
+        reconnect.supervise(&commander);
         commander.set_reconnect(reconnect);
         Ok(T::try_from_cmd(commander)?)
     }
@@ -833,8 +833,9 @@ impl Reconnect {
     /// From now on, a link that goes is connected again by the keeper, which resumes `commander`'s streams: a link
     /// through the hub (CLT-40, [ClientConfig::hub_reconnect]), any link of a keep-trying connection (CLT-75). Set in
     /// place, not sent: a link that goes before the keeper's task ran once is reconnected too.
-    fn supervise(&self, commander: WeakCommander) {
-        _ = self.supervised.set(commander);
+    fn supervise(&self, commander: &Commander) {
+        commander.supervise_kept();
+        _ = self.supervised.set(commander.downgrade());
     }
 
     /// A link that goes is connected again by itself (the keeper has a Commander to resume, and a give-up time).
@@ -1090,13 +1091,25 @@ impl Keeper {
     /// The event loop exited with `result`: a link that went (not a disconnect asked for) is a gap, reconnected by
     /// itself when supervised and through the hub, or on a keep-trying connection.
     fn exited(&mut self, result: &anyhow::Result<EventLoopExitReason>) {
+        // no attempt that failed, after which what waits goes on waiting
+        let was_up = matches!(*self.state.borrow(), ConnectionState::Connected { .. });
         let reason = match result {
             Ok(EventLoopExitReason::DisconnectFromDevice(reason)) => {
                 GapReason::from_disconnect(*reason)
             }
             Ok(EventLoopExitReason::HandedToHub) => GapReason::HandedToHub,
             Err(e) => GapReason::from_error(e),
-            Ok(_) => {
+            Ok(asked) => {
+                let is_asked = matches!(
+                    asked,
+                    EventLoopExitReason::DisconnectCommand
+                        | EventLoopExitReason::DisconnectKeepStreamsCommand
+                );
+                let was_reconnecting = is_asked && self.gap.take().is_some();
+                let keeps = matches!(asked, EventLoopExitReason::DisconnectKeepStreamsCommand);
+                if !keeps && (was_up || was_reconnecting) {
+                    self.end_waiting();
+                }
                 if self.gap.is_none() {
                     self.state.send_replace(ConnectionState::Disconnected);
                 }
@@ -1127,12 +1140,10 @@ impl Keeper {
         );
         if reconnecting && let Some(give_up) = self.give_up_after() {
             let mut gap = Gap::new(self.backoff(), give_up);
-            gap.moving = match reason {
-                GapReason::HandedToHub => Some(Route::Hub),
-                GapReason::MovedFromHub => Some(Route::Direct),
-                _ => None,
-            };
+            gap.moving = moving_to(&reason);
             self.gap = Some(gap);
+        } else if was_up {
+            self.end_waiting();
         }
         self.state.send_replace(match self.gap {
             Some(_) => ConnectionState::Connecting { attempt: 0 },
@@ -1142,6 +1153,13 @@ impl Keeper {
             reason,
             reconnecting: self.gap.is_some(),
         });
+    }
+
+    /// No reconnect comes for what waits for one: a stream or sink whose reopen was under way as the link went.
+    fn end_waiting(&self) {
+        if let Some(commander) = self.supervised.get().and_then(|c| c.upgrade()) {
+            commander.end_kept_streams();
+        }
     }
 
     /// A command while no loop runs: a disconnect asked for ends a reconnect by itself.
@@ -1154,8 +1172,8 @@ impl Keeper {
         if self.gap.take().is_some() {
             debug!("disconnect asked for while reconnecting: stopped");
             self.state.send_replace(ConnectionState::Disconnected);
-            if end_streams && let Some(c) = self.supervised.get().and_then(|c| c.upgrade()) {
-                c.end_kept_streams();
+            if end_streams {
+                self.end_waiting();
             }
         }
     }
@@ -1225,15 +1243,10 @@ impl Keeper {
         };
         let e = match result {
             Ok(info) => {
-                let residual = channel.running();
                 self.key.send_replace(key);
-                return if commander.has_learned() {
-                    self.reconnected(commander, info, address).await;
-                    Keeping::Running(residual)
-                } else {
-                    self.first_connect(commander, info, address).await;
-                    Keeping::Running(residual)
-                };
+                return self
+                    .link_up(&commander, info, address, channel.running())
+                    .await;
             }
             Err(e) => e,
         };
@@ -1289,31 +1302,133 @@ impl Keeper {
         _ = reply.send(answer);
     }
 
-    /// An attempt connected again after a gap: the Commander's streams go on, on the same API or on another revision
-    /// of it, which the Commander learns first (CLT-81).
-    async fn reconnected(&mut self, commander: Commander, info: DeviceApiInfo, address: String) {
-        let Some(gap) = self.gap.take() else {
-            return;
+    /// An attempt connected: the device is learned and the streams go on, unless the link, whose event loop has the
+    /// channel until `residual`, goes again before that is done. Then the gap goes on, and so do the streams' waits.
+    async fn link_up(
+        &mut self,
+        commander: &Commander,
+        info: DeviceApiInfo,
+        address: String,
+        mut residual: oneshot::Receiver<EventLoopResidual>,
+    ) -> Keeping {
+        let up = async {
+            if commander.has_learned() {
+                self.reconnected(commander, info, address).await
+            } else {
+                self.first_connect(commander, info, address).await
+            }
         };
+        let came_up = tokio::select! {
+            // first: once the loop is gone, nothing answers what is sent on the channel
+            biased;
+            gone = &mut residual => Err(gone),
+            up = up => Ok(up),
+        };
+        let gone = match came_up {
+            Ok(Ok(())) => return Keeping::Running(residual),
+            Ok(Err(e)) => {
+                debug!("the link went as it came up: {e}");
+                self.exit_of(commander, residual, e).await
+            }
+            Err(gone) => gone,
+        };
+        let Ok(gone) = gone else {
+            self.give_up(commander, "the event loop is gone".into());
+            return Keeping::Lost;
+        };
+        let next = Keeping::Stopped(gone.cmd_rx);
+        let reason = match gone.result {
+            Ok(EventLoopExitReason::DisconnectFromDevice(reason)) => {
+                GapReason::from_disconnect(reason)
+            }
+            Ok(EventLoopExitReason::HandedToHub) => GapReason::HandedToHub,
+            Err(e) => GapReason::from_error(&e),
+            asked @ Ok(_) => {
+                self.exited(&asked);
+                return next;
+            }
+        };
+        let Some(gap) = &mut self.gap else {
+            return next;
+        };
+        if matches!(
+            reason,
+            GapReason::Disconnect(wire_weaver::DisconnectReason::IncompatibleVersion)
+        ) {
+            self.give_up(commander, reason.to_string());
+            return next;
+        }
+        gap.moving = moving_to(&reason).or(gap.moving);
+        self.failed(
+            commander,
+            anyhow::anyhow!("the link went again: {reason}"),
+            next,
+        )
+    }
+
+    /// What the event loop left whose link went, by the error `e`: one that still runs is told to exit.
+    async fn exit_of(
+        &mut self,
+        commander: &Commander,
+        mut residual: oneshot::Receiver<EventLoopResidual>,
+        e: crate::Error,
+    ) -> Result<EventLoopResidual, oneshot::error::RecvError> {
+        let leave = commander.disconnect();
+        let exited = tokio::select! {
+            biased;
+            gone = &mut residual => Some(gone),
+            _ = leave.keep_streams() => None,
+        };
+        let mut gone = match exited {
+            Some(gone) => gone?,
+            None => residual.await?,
+        };
+        if matches!(
+            gone.result,
+            Ok(EventLoopExitReason::DisconnectKeepStreamsCommand)
+        ) {
+            gone.result = Err(e.into());
+        }
+        // the loop may have gone before it took that command: nobody asked this connection to stop
+        while let Ok(cmd) = gone.cmd_rx.try_recv() {
+            if !matches!(cmd, Command::DisconnectKeepStreams { .. }) {
+                self.detached(&cmd);
+            }
+            cmd.fail_detached();
+        }
+        Ok(gone)
+    }
+
+    /// An attempt connected again after a gap: the Commander's streams go on, on the same API or on another revision
+    /// of it, which the Commander learns first (CLT-81). An error when the link went before that was learned.
+    async fn reconnected(
+        &mut self,
+        commander: &Commander,
+        info: DeviceApiInfo,
+        address: String,
+    ) -> Result<(), crate::Error> {
         commander.note_docs_updated(&info);
-        if let Err(e) = learn_again(&commander, info).await {
+        if let Err(e) = learn_again(commander, info).await {
+            if e.is_link_gone() {
+                return Err(e);
+            }
             // CLT-63: names both wire lines when the device changed line (a DFU); this loop has no `T` to pick a
             // client with, unlike Commander::reconnect_as, so it gives up here
-            self.give_up(&commander, e.to_string());
+            self.give_up(commander, e.to_string());
             _ = commander.disconnect().asynch().await;
-            return;
+            return Ok(());
         }
         commander.clear_const_cache();
         let resumed = match commander.resume_streams().await {
             Ok(n) => n,
-            Err(e) if e.is_link_gone() => {
-                debug!("streams wait for the next reconnect: {e}");
-                0
-            }
+            Err(e) if e.is_link_gone() => return Err(e),
             Err(e) => {
                 warn!("resuming streams after a reconnect: {e}");
                 0
             }
+        };
+        let Some(gap) = self.gap.take() else {
+            return Ok(());
         };
         let (attempts, gap) = (gap.attempts, gap.since.elapsed());
         info!("reconnected to {address} after {gap:?}, {attempts} attempts, {resumed} resumed");
@@ -1326,6 +1441,7 @@ impl Keeper {
             resumed,
         });
         self.route_now();
+        Ok(())
     }
 
     /// Connected at `address` without a gap (a reconnect asked for by hand).
@@ -1363,17 +1479,25 @@ impl Keeper {
 
     /// A keep-trying connection's first connect (CLT-75): the Commander learns the device's API, as `connect()`
     /// would, and every clone sees it.
-    async fn first_connect(&mut self, commander: Commander, info: DeviceApiInfo, address: String) {
+    async fn first_connect(
+        &mut self,
+        commander: &Commander,
+        info: DeviceApiInfo,
+        address: String,
+    ) -> Result<(), crate::Error> {
         let attempts = self.gap.as_ref().map_or(0, |g| g.attempts);
-        if let Err(e) = learn_first(&commander, info).await {
-            self.give_up(&commander, e.to_string());
+        if let Err(e) = learn_first(commander, info).await {
+            if e.is_link_gone() {
+                return Err(e);
+            }
+            self.give_up(commander, e.to_string());
             _ = commander.disconnect().asynch().await;
-            return;
+            return Ok(());
         }
         self.gap = None;
         #[cfg(feature = "clock_sync")]
         if let Some(clock) = self.clock.take() {
-            clock.run(&commander);
+            clock.run(commander);
         }
         info!("connected to {address} after {attempts} attempts");
         let route = Route::via_hub(*self.via_hub.borrow());
@@ -1386,6 +1510,7 @@ impl Keeper {
         _ = self
             .events
             .send(ConnectionEvent::Connected { address, attempts });
+        Ok(())
     }
 
     /// An attempt that failed with `e`: the next one after the backoff, or no more.
@@ -1435,15 +1560,23 @@ impl Keeper {
     }
 }
 
+/// How a link that went for this reason is reached again, when that changes.
+fn moving_to(reason: &GapReason) -> Option<Route> {
+    match reason {
+        GapReason::HandedToHub => Some(Route::Hub),
+        GapReason::MovedFromHub => Some(Route::Direct),
+        _ => None,
+    }
+}
+
 /// What a keep-trying connection's first connect (CLT-75) learns: the device's API, refused on another wire line
 /// than the one the client was made for.
 async fn learn_first(commander: &Commander, info: DeviceApiInfo) -> Result<(), crate::Error> {
     if other_line(&commander.facts().connected_device, &info) {
         return Err(commander.reconnected_elsewhere_error(info));
     }
-    let facts = learn_facts(commander, info).await?;
-    commander.publish(facts);
-    Ok(())
+    let facts = learn_facts(commander, info, LinkGone::Fails).await?;
+    commander.publish_learned(facts).await
 }
 
 /// Both name their wire line, and the lines differ.
@@ -1476,10 +1609,17 @@ pub(crate) async fn learn_again(
         before.connected_device.user_api_hash.no_docs,
         info.user_api_hash.no_docs,
     );
-    let facts = learn_facts(commander, info).await?;
+    let facts = learn_facts(commander, info, LinkGone::Fails).await?;
+    // read snapshots now, not in the event loop: the held requests are checked with it
+    let (gate, old, new) = (
+        commander.global_paths.gate().clone(),
+        before.clone(),
+        facts.clone(),
+    );
+    off_runtime(move || gate.compare(&old, &new)).await;
     commander.clear_const_cache();
     commander.keys.clear();
-    commander.publish(facts);
+    commander.publish_learned(facts).await?;
     commander.end_shifted(&before);
     Ok(())
 }
@@ -1508,7 +1648,7 @@ pub(crate) async fn learn_mounted(
             info.user_api_hash.no_docs,
         );
     }
-    learn_facts(view, info).await.map(Some)
+    learn_facts(view, info, LinkGone::Fails).await.map(Some)
 }
 
 /// Makes `facts`, which [learn_mounted] learned, those of `view`, with the tags and the load the slot's presence
@@ -1804,7 +1944,7 @@ pub(crate) async fn create_commander(
     let loop_thread = current_thread_runtime();
     let mut commander = off_runtime(move || create_commander_inner(config, cmd_tx, info)).await?;
     commander.set_loop_thread(loop_thread);
-    let facts = learn_facts(&commander, device_api_info).await?;
+    let facts = learn_facts(&commander, device_api_info, LinkGone::LeavesUnknown).await?;
     commander.publish(facts);
     Ok(commander)
 }
@@ -1834,6 +1974,7 @@ fn create_commander_blocking(
 async fn learn_facts(
     commander: &Commander,
     info: DeviceApiInfo,
+    gone: LinkGone,
 ) -> Result<DeviceFacts, crate::Error> {
     let local = commander.clone();
     let learning = off_runtime(move || learn_known(&local, info)).await;
@@ -1847,14 +1988,22 @@ async fn learn_facts(
         false => None,
     };
     if let Some(Err(e)) = &sent
-        && commander.view_state().is_some()
+        && matches!(gone, LinkGone::Fails)
         && crate::Error::is_link_gone_in(e)
     {
-        // a view learns again once the link is back: taken as learned, the API would stay without its data
+        // learned again once the link is back: taken as learned, the API would stay without its data
         return Err(crate::Error::Disconnected);
     }
     let local = commander.clone();
     off_runtime(move || learn_sent(&local, learning, sent)).await
+}
+
+/// What [learn_facts] does when the link goes while the device is asked.
+enum LinkGone {
+    /// Learns nothing: the next link does
+    Fails,
+    /// The device's introspection data stays unknown, as from a device without any
+    LeavesUnknown,
 }
 
 /// What a connect knows of a device before asking it for its introspection data, see [learn_known].
@@ -2155,7 +2304,7 @@ mod tests {
         let mut events = reconnect.events.subscribe();
         let commander = Commander::new(cmd_tx);
         // the keeper's task waits for this one to yield: both are there when it first runs
-        reconnect.supervise(commander.downgrade());
+        reconnect.supervise(&commander);
         let exit =
             EventLoopExitReason::DisconnectFromDevice(wire_weaver::DisconnectReason::RequestByUser);
         let gone = EventLoopResidual {

@@ -162,6 +162,8 @@ round_trips! {
     own_tests: "tests/own_tests_api", "OwnTests";
     properties: "tests/properties_api", "Properties";
     quantities: "tests/quantities_api", "Quantities";
+    reconnect_design_after: "tests/reconnect_design_api", "after::Design";
+    reconnect_design_before: "tests/reconnect_design_api", "before::Design";
     reconnect_revision_added: "tests/reconnect_revision_added_api", "Revision";
     reconnect_revision: "tests/reconnect_revision_api", "Revision";
     reconnect_revision_changed: "tests/reconnect_revision_changed_api", "Revision";

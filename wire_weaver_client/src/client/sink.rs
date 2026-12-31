@@ -1,6 +1,7 @@
 use crate::client::mount_tags::MountBinding;
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
+use crate::event_loop::event_queue::event_queue;
 use crate::event_loop::event_queue::{TryRecvError, events_max};
 use crate::event_loop::rx_dispatcher::{ResponseReceiver, StreamUpdateReceiver};
 use crate::rt::StdInstant as Instant;
@@ -87,6 +88,8 @@ struct LinkState {
     /// The connection went with `keep_streams`: the sink waits for a resume
     kept: bool,
     resumed: Option<Resumed>,
+    /// Links that went while the sink was registered on them
+    gone: u32,
 }
 
 /// What [Commander::resume_streams](crate::Commander::resume_streams) did for a kept sink on the new connection.
@@ -95,6 +98,17 @@ pub(crate) struct Resumed {
     pub(crate) sideband_rx: StreamUpdateReceiver,
     /// The device's answer to the open of the session, None when there was no session
     pub(crate) answer: Option<Result<Vec<u8>, Error>>,
+}
+
+impl Resumed {
+    /// A closed sideband and no session: the handle sees the connection gone.
+    fn ended(error: Error) -> Self {
+        let (_, sideband_rx) = event_queue(1);
+        Resumed {
+            sideband_rx,
+            answer: Some(Err(error)),
+        }
+    }
 }
 
 impl std::fmt::Debug for SinkLink {
@@ -125,7 +139,25 @@ impl SinkLink {
 
     /// The connection went (called by the event loop before the handle sees `Disconnected`).
     pub(crate) fn disconnected(&self, keep: bool) {
-        self.lock().kept = keep;
+        let mut state = self.lock();
+        state.gone = state.gone.wrapping_add(1);
+        if keep {
+            // a resume the handle didn't take yet went with its link: the next one counts
+            state.resumed = None;
+            state.kept = true;
+            return;
+        }
+        let was_resuming = std::mem::replace(&mut state.kept, false);
+        if was_resuming {
+            state.resumed = Some(Resumed::ended(Error::Disconnected));
+            drop(state);
+            self.resumed.notify_one();
+        }
+    }
+
+    /// Counts the links that went, to see one go during a resume ([Self::resume]).
+    pub(crate) fn gone(&self) -> u32 {
+        self.lock().gone
     }
 
     fn is_kept(&self) -> bool {
@@ -143,13 +175,23 @@ impl SinkLink {
             .then(|| (self.path_kind.clone(), self.queue_bytes, state.cursor))
     }
 
-    /// The sink is registered on the new connection (and its session opened): the handle takes it from here.
-    pub(crate) fn resume(&self, resumed: Resumed) {
+    /// The sink is registered on the new connection (and its session opened): the handle takes it from here. False when
+    /// that link went meanwhile, after `gone` others: the sink waits for the next one, or ended.
+    pub(crate) fn resume(&self, resumed: Resumed, gone: u32) -> bool {
         let mut state = self.lock();
+        if !state.kept || state.gone != gone {
+            return false;
+        }
         state.kept = false;
         state.resumed = Some(resumed);
         drop(state);
         self.resumed.notify_one();
+        true
+    }
+
+    /// A sink that waits for a resume ends with `error`: no reconnect comes, or its resource is gone.
+    pub(crate) fn end(&self, error: Error) {
+        self.resume(Resumed::ended(error), self.gone());
     }
 
     fn take_resumed(&self) -> Option<Resumed> {
@@ -604,7 +646,7 @@ impl<T> Sink<T> {
             permit.send(
                 self.transport_cmd_tx
                     .write_forget_command(self.path_kind.clone(), bytes.to_vec())?,
-            );
+            )?;
             return Ok(true);
         }
         self.drive_try(Goal::Send { data: bytes, units })
@@ -800,9 +842,9 @@ impl<T> Sink<T> {
                 return Ok(false);
             };
             match self.step(goal)? {
-                Step::Send(cmd) => permit.send(cmd),
+                Step::Send(cmd) => permit.send(cmd)?,
                 Step::SendLast(cmd) => {
-                    permit.send(cmd);
+                    permit.send(cmd)?;
                     return Ok(true);
                 }
                 Step::Wait(_) => return Ok(false),

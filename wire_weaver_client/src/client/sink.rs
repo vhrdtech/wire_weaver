@@ -604,7 +604,7 @@ impl<T> Sink<T> {
             permit.send(
                 self.transport_cmd_tx
                     .write_forget_command(self.path_kind.clone(), bytes.to_vec())?,
-            );
+            )?;
             return Ok(true);
         }
         self.drive_try(Goal::Send { data: bytes, units })
@@ -800,9 +800,9 @@ impl<T> Sink<T> {
                 return Ok(false);
             };
             match self.step(goal)? {
-                Step::Send(cmd) => permit.send(cmd),
+                Step::Send(cmd) => permit.send(cmd)?,
                 Step::SendLast(cmd) => {
-                    permit.send(cmd);
+                    permit.send(cmd)?;
                     return Ok(true);
                 }
                 Step::Wait(_) => return Ok(false),

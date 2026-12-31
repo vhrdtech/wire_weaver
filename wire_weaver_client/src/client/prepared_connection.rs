@@ -1442,8 +1442,7 @@ async fn learn_first(commander: &Commander, info: DeviceApiInfo) -> Result<(), c
         return Err(commander.reconnected_elsewhere_error(info));
     }
     let facts = learn_facts(commander, info).await?;
-    commander.publish(facts);
-    Ok(())
+    commander.publish_learned(facts).await
 }
 
 /// Both name their wire line, and the lines differ.
@@ -1477,9 +1476,16 @@ pub(crate) async fn learn_again(
         info.user_api_hash.no_docs,
     );
     let facts = learn_facts(commander, info).await?;
+    // read snapshots now, not in the event loop: the held requests are checked with it
+    let (gate, old, new) = (
+        commander.global_paths.gate().clone(),
+        before.clone(),
+        facts.clone(),
+    );
+    off_runtime(move || gate.compare(&old, &new)).await;
     commander.clear_const_cache();
     commander.keys.clear();
-    commander.publish(facts);
+    commander.publish_learned(facts).await?;
     commander.end_shifted(&before);
     Ok(())
 }

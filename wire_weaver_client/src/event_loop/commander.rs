@@ -181,6 +181,48 @@ pub struct TransportCommander {
     pub(crate) promises: crate::client::promise::Promises,
 }
 
+/// A blocking call on a thread that runs async tasks would stop them all, and may wait for one of them.
+///
+/// # Panics
+///
+/// In an async context, as every blocking call of tokio's channels does.
+fn refuse_async_context() {
+    let (tx, rx) = oneshot::channel();
+    _ = tx.send(());
+    _ = rx.blocking_recv();
+}
+
+/// A place in the command queue, for a request of a [TransportCommander].
+pub(crate) struct Place<'a> {
+    permit: mpsc::Permit<'a, Command>,
+    mount: &'a MountBinding,
+}
+
+impl Place<'_> {
+    /// Queues `command`, see [ApiGate::send](crate::api_gate::ApiGate::send).
+    pub(crate) fn send(self, command: Command) -> Result<(), Error> {
+        self.mount.send(self.permit, command)
+    }
+}
+
+/// Places in the command queue that follow one another, see [Place].
+pub(crate) struct Places<'a> {
+    permits: mpsc::PermitIterator<'a, Command>,
+    mount: &'a MountBinding,
+}
+
+impl<'a> Iterator for Places<'a> {
+    type Item = Place<'a>;
+
+    fn next(&mut self) -> Option<Place<'a>> {
+        let permit = self.permits.next()?;
+        Some(Place {
+            permit,
+            mount: self.mount,
+        })
+    }
+}
+
 /// A [TransportCommander] that doesn't keep the event loop's command channel open: the connection's
 /// [GlobalPaths](crate::global_paths::GlobalPaths) holds one, and the event loop holds those (SRV-53).
 #[derive(Clone)]
@@ -812,7 +854,7 @@ impl Commander {
     }
 
     /// The transport of a request whose path was found and checked in `facts`: the same facts tell its tags.
-    fn transport_for(&self, facts: &DeviceFacts) -> TransportCommander {
+    fn transport_for(&self, facts: &Arc<DeviceFacts>) -> TransportCommander {
         TransportCommander {
             mount: self.binding(facts),
             cmd_tx: self.transport_cmd_tx.clone(),
@@ -1032,6 +1074,7 @@ impl Commander {
         )
         .await?;
         commander.set_reconnect(reconnect.clone());
+        commander.announce_learned().await?;
         T::try_from_cmd(commander)
     }
 
@@ -1143,7 +1186,7 @@ impl Commander {
     }
 
     fn resume_level(
-        permits: mpsc::PermitIterator<'_, Command>,
+        permits: Places<'_>,
         route: &Arc<dyn LevelRoute>,
         now: &MountBinding,
     ) -> Result<crate::client::observe::Wait, Error> {
@@ -1707,18 +1750,12 @@ impl Commander {
     /// it had; when either of the device's APIs is unknown, nothing tells a moved resource apart, and none holds.
     pub(crate) fn end_shifted(&self, before: &DeviceFacts) {
         let now = self.facts();
-        let devices = match (&before.device_introspect, &now.device_introspect) {
-            (Some(before), Some(now)) => Some(ApiCompat::new(
-                &before.api_bundle,
-                &now.api_bundle,
-                self.resolver,
-            )),
-            _ => None,
-        };
+        let devices = self.global_paths.gate().compare(before, &now);
+        let devices = devices.as_deref();
         // registries hold paths as the device names them: a mount view's prefix comes off first (CLT-84)
         let in_api = |path: &[ResourceIndex]| path.strip_prefix(&*self.prefix).map(<[_]>::to_vec);
         let holds = |path: &[ResourceIndex]| match in_api(path) {
-            Some(path) => kept_resource_holds(&now, devices.as_ref(), &path),
+            Some(path) => kept_resource_holds(&now, devices, &path),
             None => Err("not under the mounted API's path".into()),
         };
         let streams: Vec<Arc<Shared>> = {
@@ -1747,7 +1784,7 @@ impl Commander {
                 .filter(|path| {
                     match in_api(path).map_or_else(
                         || Err("not under the mounted API's path".into()),
-                        |path| level_holds(&now, devices.as_ref(), &path),
+                        |path| level_holds(&now, devices, &path),
                     ) {
                         Ok(()) => false,
                         Err(reason) => {
@@ -1918,10 +1955,14 @@ impl Commander {
     }
 
     /// What requests built from `facts` are for: in the device's own API they carry no tags.
-    pub(crate) fn binding(&self, facts: &DeviceFacts) -> MountBinding {
+    pub(crate) fn binding(&self, facts: &Arc<DeviceFacts>) -> MountBinding {
         match &self.view {
             Some(view) => MountBinding::new(view.clone(), facts.mount.tags.clone()),
-            None => MountBinding::of_device(self.facts.clone()),
+            None => MountBinding::of_device(
+                self.facts.clone(),
+                facts.clone(),
+                self.global_paths.gate().clone(),
+            ),
         }
     }
 
@@ -1937,6 +1978,26 @@ impl Commander {
 
     /// Replaces the device facts for this Commander and every clone of it.
     pub(crate) fn publish(&self, facts: DeviceFacts) {
+        self.publish_announced(facts, None);
+    }
+
+    /// [Self::publish] on a running link: the event loop hears of it, and lets the requests go that it held for the
+    /// new facts (CLT-81). Fails, with nothing published, when the event loop is gone.
+    pub(crate) async fn publish_learned(&self, facts: DeviceFacts) -> Result<(), Error> {
+        let permit = self.transport_cmd_tx.reserve().await;
+        let permit = permit.map_err(|_| Error::EventLoopNotRunning)?;
+        self.publish_announced(facts, Some(permit));
+        Ok(())
+    }
+
+    /// Tells the event loop of facts published already, see [Self::publish_learned].
+    async fn announce_learned(&self) -> Result<(), Error> {
+        self.send(Command::GlobalPaths(self.global_paths.clone()))
+            .await
+    }
+
+    fn publish_announced(&self, facts: DeviceFacts, permit: Option<mpsc::Permit<'_, Command>>) {
+        let facts = Arc::new(facts);
         // the device's own detail type, for a client that doesn't know it at build time (CLT-93)
         self.detail_renderers.set_device(
             &self.prefix,
@@ -1950,11 +2011,17 @@ impl Commander {
             // path of the one before
             self.attach_global_paths(&facts);
         }
-        *self.facts.write_locked() = Arc::new(facts);
+        let announcement =
+            permit.map(|permit| (permit, Command::GlobalPaths(self.global_paths.clone())));
+        // before the facts of this Commander: a request built from those is for the device the gate knows
+        self.global_paths
+            .gate()
+            .publish(facts.clone(), announcement);
+        *self.facts.write_locked() = facts;
     }
 
     /// Tells the global trait paths (SRV-53) how to reach the device, and its API if that is known.
-    fn attach_global_paths(&self, facts: &DeviceFacts) {
+    fn attach_global_paths(&self, facts: &Arc<DeviceFacts>) {
         let api = match &facts.device_introspect {
             Some(bundle) => Some(Some(bundle)),
             None if facts.no_introspection => Some(None),
@@ -2195,7 +2262,7 @@ impl Commander {
 
 /// Whether a kept handle's resource at `path` holds on the device `now` describes, see [Commander::end_shifted];
 /// `devices` compares the device's API before with its API now. The reason when it doesn't.
-fn kept_resource_holds(
+pub(crate) fn kept_resource_holds(
     now: &DeviceFacts,
     devices: Option<&ApiCompat>,
     path: &[ResourceIndex],
@@ -2222,7 +2289,7 @@ fn kept_resource_holds(
 
 /// Whether an observed trait level at `path` holds on the device `now` describes: each property the device had in it
 /// holds ([kept_resource_holds]), as the level's updates carry them all.
-fn level_holds(
+pub(crate) fn level_holds(
     now: &DeviceFacts,
     devices: Option<&ApiCompat>,
     path: &[ResourceIndex],
@@ -2243,7 +2310,7 @@ fn level_holds(
 }
 
 /// [Commander::check_resource] of an absolute `path` against `facts`.
-fn check_resource(facts: &DeviceFacts, path: &[ResourceIndex]) -> Result<(), Error> {
+pub(crate) fn check_resource(facts: &DeviceFacts, path: &[ResourceIndex]) -> Result<(), Error> {
     let compat = match &facts.api_match {
         ApiMatch::NoClientApi | ApiMatch::Identical => return Ok(()),
         ApiMatch::Checked(compat) | ApiMatch::DeviceApiUnknown(compat) => compat,
@@ -2417,16 +2484,14 @@ impl TransportCommander {
     }
 
     pub(crate) async fn send_command(&self, cmd: Command) -> Result<(), Error> {
-        self.cmd_tx
-            .send(cmd)
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)
+        let permit = self.cmd_tx.reserve().await;
+        let permit = permit.map_err(|_| Error::EventLoopNotRunning)?;
+        self.mount.send(permit, cmd)
     }
 
     pub(crate) fn send_command_blocking(&self, cmd: Command) -> Result<(), Error> {
-        self.cmd_tx
-            .blocking_send(cmd)
-            .map_err(|_| Error::EventLoopNotRunning)
+        refuse_async_context();
+        futures_lite::future::block_on(self.send_command(cmd))
     }
 
     /// Subscribe to events on `path_kind`, returns once the event loop routes them to the returned receiver, so that
@@ -2504,14 +2569,12 @@ impl TransportCommander {
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
         let done_tx = self.mount.watch(done_tx, &bytes);
-        self.cmd_tx
-            .send(Command::SendMessage {
-                bytes,
-                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
-                trace: self.trace,
-            })
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)
+        self.send_command(Command::SendMessage {
+            bytes,
+            done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
+            trace: self.trace,
+        })
+        .await
     }
 
     pub(crate) fn send_message_expect_response_blocking(
@@ -2521,13 +2584,11 @@ impl TransportCommander {
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
         let done_tx = self.mount.watch(done_tx, &bytes);
-        self.cmd_tx
-            .blocking_send(Command::SendMessage {
-                bytes,
-                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
-                trace: self.trace,
-            })
-            .map_err(|_| Error::EventLoopNotRunning)
+        self.send_command_blocking(Command::SendMessage {
+            bytes,
+            done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
+            trace: self.trace,
+        })
     }
 
     /// The bytes of a request of `kind` to `path_kind`, at this handle's priority. The event loop writes the seq. In a
@@ -2675,30 +2736,28 @@ impl TransportCommander {
         kind: RequestKindOwned,
     ) -> Result<(), Error> {
         let command = self.forget_command(path_kind, kind)?;
-        self.cmd_tx.try_send(command).map_err(|e| match e {
-            mpsc::error::TrySendError::Full(_) => Error::Other("the command queue is full".into()),
-            mpsc::error::TrySendError::Closed(_) => Error::EventLoopNotRunning,
-        })
+        match self.try_reserve()? {
+            Some(place) => place.send(command),
+            None => Err(Error::Other("the command queue is full".into())),
+        }
     }
 
     /// `n` places in the command queue, so that commands built later under a lock keep their order.
-    pub(crate) async fn reserve(
-        &self,
-        n: usize,
-    ) -> Result<mpsc::PermitIterator<'_, Command>, Error> {
-        self.cmd_tx
-            .reserve_many(n)
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)
+    pub(crate) async fn reserve(&self, n: usize) -> Result<Places<'_>, Error> {
+        let permits = self.cmd_tx.reserve_many(n).await;
+        Ok(Places {
+            permits: permits.map_err(|_| Error::EventLoopNotRunning)?,
+            mount: &self.mount,
+        })
     }
 
     /// `n` places in the command queue, None if it is full.
-    pub(crate) fn try_reserve_many(
-        &self,
-        n: usize,
-    ) -> Result<Option<mpsc::PermitIterator<'_, Command>>, Error> {
+    pub(crate) fn try_reserve_many(&self, n: usize) -> Result<Option<Places<'_>>, Error> {
         match self.cmd_tx.try_reserve_many(n) {
-            Ok(permits) => Ok(Some(permits)),
+            Ok(permits) => Ok(Some(Places {
+                permits,
+                mount: &self.mount,
+            })),
             Err(mpsc::error::TrySendError::Full(())) => Ok(None),
             Err(mpsc::error::TrySendError::Closed(())) => Err(Error::EventLoopNotRunning),
         }
@@ -2706,9 +2765,12 @@ impl TransportCommander {
 
     /// A place in the command queue, None if it is full, for [Self::write_forget_command] and
     /// [Self::sideband_command].
-    pub(crate) fn try_reserve(&self) -> Result<Option<mpsc::Permit<'_, Command>>, Error> {
+    pub(crate) fn try_reserve(&self) -> Result<Option<Place<'_>>, Error> {
         match self.cmd_tx.try_reserve() {
-            Ok(permit) => Ok(Some(permit)),
+            Ok(permit) => Ok(Some(Place {
+                permit,
+                mount: &self.mount,
+            })),
             Err(mpsc::error::TrySendError::Full(())) => Ok(None),
             Err(mpsc::error::TrySendError::Closed(())) => Err(Error::EventLoopNotRunning),
         }
@@ -2796,14 +2858,12 @@ impl TransportCommander {
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
         let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
-        self.cmd_tx
-            .send(Command::SendDetached {
-                bytes: req,
-                timeout: timeout.unwrap_or(self.default_timeout),
-                trace: self.trace,
-            })
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)
+        self.send_command(Command::SendDetached {
+            bytes: req,
+            timeout: timeout.unwrap_or(self.default_timeout),
+            trace: self.trace,
+        })
+        .await
     }
 
     /// Send a stream's or a sink's `sideband` and return once it is queued: its answer goes to the stream by its
@@ -2815,13 +2875,11 @@ impl TransportCommander {
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
         let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
-        self.cmd_tx
-            .blocking_send(Command::SendDetached {
-                bytes: req,
-                timeout: timeout.unwrap_or(self.default_timeout),
-                trace: self.trace,
-            })
-            .map_err(|_| Error::EventLoopNotRunning)
+        self.send_command_blocking(Command::SendDetached {
+            bytes: req,
+            timeout: timeout.unwrap_or(self.default_timeout),
+            trace: self.trace,
+        })
     }
 
     /// The request for the introspection data at [Self::root]. A mounted API is asked for it without its own slot's
@@ -2857,14 +2915,12 @@ impl TransportCommander {
             })
             .await
             .map_err(|_| Error::EventLoopNotRunning)?;
-        self.cmd_tx
-            .send(Command::SendMessage {
-                bytes: req,
-                done_tx: None,
-                trace: None,
-            })
-            .await
-            .map_err(|_| Error::EventLoopNotRunning)?;
+        self.send_command(Command::SendMessage {
+            bytes: req,
+            done_tx: None,
+            trace: None,
+        })
+        .await?;
         Ok(stream_event_rx)
     }
 
@@ -2887,13 +2943,11 @@ impl TransportCommander {
                 mount: self.mount.outer(),
             })
             .map_err(|_| Error::EventLoopNotRunning)?;
-        self.cmd_tx
-            .blocking_send(Command::SendMessage {
-                bytes: req,
-                done_tx: None,
-                trace: None,
-            })
-            .map_err(|_| Error::EventLoopNotRunning)?;
+        self.send_command_blocking(Command::SendMessage {
+            bytes: req,
+            done_tx: None,
+            trace: None,
+        })?;
         Ok(stream_event_rx)
     }
 }

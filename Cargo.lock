@@ -4361,9 +4361,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "reconnect_design_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "reconnect_revision"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
+ "reconnect_design_api",
  "reconnect_revision_added_api",
  "reconnect_revision_api",
  "reconnect_revision_changed_api",
@@ -4373,6 +4383,8 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_client",
  "ww_client_server",
+ "ww_hub",
+ "ww_local_socket",
  "ww_si",
  "ww_stream",
 ]

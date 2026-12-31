@@ -1625,8 +1625,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`discovery`). Missing: `ww discover`, and a discovered name where `ww` commands take a URL.
 - ✅ **CLT-81 Reconnect onto another API revision** · `v0.5` — A reconnect to a device with another API hash on the
   same wire line learns the device again as a first connect does, and every clone of the `Commander` sees the new
-  device; `const` values and keyed-array keys are forgotten. Kept streams, sinks and observers resume only where
-  their resource is still compatible; another wire line is CLT-63's, and the clock steering (CLT-46) keeps what
+  device; `const` values and keyed-array keys are forgotten. Until then no request goes out: it
+  waits, is checked against the new API and fails where its resource doesn't hold; so does one built before the
+  reconnect. Kept streams, sinks and observers resume only where their resource is still compatible; another wire line is CLT-63's, and the clock steering (CLT-46) keeps what
   the first connect decided. See `docs/transport/keep_trying.md`; tested in `tests/reconnect_revision`.
 - ✅ **CLT-104 Connect reads snapshots off the runtime's threads** · `v0.5.x` — `connect()`, a reconnect and a mount
   view check the config, load the client's API, the device's cached introspection data and learned records, and put

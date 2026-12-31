@@ -982,7 +982,8 @@ impl<T, Tf> Drop for PositionedStream<T, Tf> {
                 .transport_cmd_tx
                 .sideband_command(self.path_kind.clone(), StreamSideband::Close)
         {
-            permit.send(cmd);
+            // refused where the device's API changed: no stream of this handle is there
+            _ = permit.send(cmd);
         }
     }
 }

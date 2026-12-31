@@ -4,7 +4,11 @@
 //! simulated WebSocket (TR-22, `tests_common::start_device_async_ws`) and tokio's paused clock. Each reconnect learns
 //! the device's API again: on the compatible revision every stream and observer goes on, on the changed one
 //! `readings` ends and its calls are refused while the rest goes on. Through a keep-trying connection,
-//! `Commander::reconnect` and `Commander::reconnect_as`; a clone made before sees the new device.
+//! `Commander::reconnect` and `Commander::reconnect_as`; a clone made before sees the new device. `designs` does it on
+//! w0, where ids move: no request reaches the new device with an id of the API before.
+
+#[cfg(test)]
+mod designs;
 
 #[cfg(test)]
 mod tests {

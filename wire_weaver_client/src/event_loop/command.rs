@@ -62,7 +62,8 @@ pub enum Command {
     /// Where requests with a `GlobalFull` path go when the device answers `TraitNotFound`: the connection's
     /// resolver, which finds the trait in the device's introspection data and sends them again with its absolute
     /// path (SRV-53). Sent before [Command::Connect], on every connect; without it such requests are answered with
-    /// `TraitNotFound`.
+    /// `TraitNotFound`. Sent again once what is known of the device's API was replaced: requests held for that go out
+    /// (CLT-81).
     GlobalPaths(Arc<crate::global_paths::GlobalPaths>),
     /// Renderers of the connection's typed common-error details (API-80): the event loop picks a request's by its
     /// path, its common error carries it.
@@ -228,6 +229,31 @@ pub enum Command {
 }
 
 impl Command {
+    /// The request of a command that sends one built by this client.
+    pub(crate) fn request(&self) -> Option<&[u8]> {
+        match self {
+            Command::SendMessage { bytes, .. }
+            | Command::SendDetached { bytes, .. }
+            | Command::OpenStream { bytes, .. } => Some(bytes),
+            _ => None,
+        }
+    }
+
+    /// The command isn't sent: `error` answers whoever waits for its answer, and is returned where nobody does.
+    pub(crate) fn refuse(self, error: crate::Error) -> Result<(), crate::Error> {
+        let done_tx = match self {
+            Command::SendMessage {
+                done_tx: Some((done_tx, _)),
+                ..
+            }
+            | Command::OpenStream { done_tx, .. } => done_tx,
+            _ => return Err(error),
+        };
+        // a caller that went away needs no answer
+        _ = done_tx.send(Err(error));
+        Ok(())
+    }
+
     /// Answers a command that came while no event loop runs (between a link that went down and a reconnect, CLT-36):
     /// whatever waits for it gets [Error::Disconnected](crate::Error::Disconnected) at once instead of waiting for
     /// a loop that may never come. A disconnect is done already.

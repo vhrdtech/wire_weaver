@@ -7,14 +7,16 @@
 //! again.
 
 use crate::Error;
+use crate::api_gate::ApiGate;
 use crate::client::hold::state::HoldRegistry;
 use crate::client::mount::Status;
 use crate::config::IntrospectBundle;
+use crate::event_loop::command::Command;
 use crate::event_loop::commander::{DeviceFacts, FactsCell};
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::locked::{Locked, RwLocked};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, mpsc, watch};
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, DeserializeShrinkWrapOwned, UNib32};
 use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use ww_client_server::extended::ExtendedKindOwned;
@@ -155,6 +157,19 @@ fn action(kind: &RequestKindOwned) -> &RequestKindOwned {
 /// How many ids of `path`, a path in `api`, lead to the level of the first mount slot whose mounted API it goes into;
 /// `None` for a path that stays in `api`, or that `api` doesn't have.
 fn slot_on_way(api: &ApiBundleOwned, path: &[ResourceIndex]) -> Option<usize> {
+    let at = first_slot(api, path)?;
+    let is_inside = path.get(at)?.get().0 == ww_self::mount::API;
+    is_inside.then_some(at)
+}
+
+/// `path`, a path in `api`, up to the first mount slot on it; all of it where there is none.
+pub(crate) fn to_slot<'p>(api: &ApiBundleOwned, path: &'p [ResourceIndex]) -> &'p [ResourceIndex] {
+    let slot = first_slot(api, path).and_then(|at| path.get(..at));
+    slot.unwrap_or(path)
+}
+
+/// How many ids of `path`, a path in `api`, lead to the level of the first mount slot on it.
+fn first_slot(api: &ApiBundleOwned, path: &[ResourceIndex]) -> Option<usize> {
     let mut level = &api.root;
     let mut at = 0;
     loop {
@@ -163,8 +178,7 @@ fn slot_on_way(api: &ApiBundleOwned, path: &[ResourceIndex]) -> Option<usize> {
         // an array's id, then the element's index
         at += if item.is_array() { 2 } else { 1 };
         if matches!(item.kind, ApiItemKindOwned::Mount { .. }) {
-            let is_inside = path.get(at)?.get().0 == ww_self::mount::API;
-            return is_inside.then_some(at);
+            return Some(at);
         }
         level = item.get_as_level(api).ok()?;
     }
@@ -707,7 +721,7 @@ enum BuiltFor {
     #[default]
     Unknown,
     /// The device's own API: no tags. Its facts name a slot that a request goes into without a view of it.
-    Device(FactsCell),
+    Device(Arc<ToDevice>),
     View(Arc<Bound>),
 }
 
@@ -720,6 +734,14 @@ impl std::fmt::Debug for MountBinding {
             BuiltFor::View(bound) => tuple.field(bound).finish(),
         }
     }
+}
+
+struct ToDevice {
+    /// What is known of the device, replaced as it is learned again
+    facts: FactsCell,
+    /// The facts its requests are built from
+    built_for: Arc<DeviceFacts>,
+    gate: Arc<ApiGate>,
 }
 
 #[derive(Debug)]
@@ -737,9 +759,41 @@ impl MountBinding {
         })))
     }
 
-    /// For requests to the device's own API, whose `facts` these are.
-    pub(crate) fn of_device(facts: FactsCell) -> Self {
-        MountBinding(BuiltFor::Device(facts))
+    /// For requests to the device's own API, built from `built_for`, what `facts` had.
+    pub(crate) fn of_device(
+        facts: FactsCell,
+        built_for: Arc<DeviceFacts>,
+        gate: Arc<ApiGate>,
+    ) -> Self {
+        MountBinding(BuiltFor::Device(Arc::new(ToDevice {
+            facts,
+            built_for,
+            gate,
+        })))
+    }
+
+    /// The device's own API as these requests name it: the slot of a view is in it, or in the API of another view.
+    fn device(&self) -> Option<&ToDevice> {
+        match &self.0 {
+            BuiltFor::Unknown => None,
+            BuiltFor::Device(device) => Some(device),
+            BuiltFor::View(bound) => bound.view.outer.device(),
+        }
+    }
+
+    /// Queues `command`, a request of this handle or what goes with one, see [ApiGate::send].
+    pub(crate) fn send(
+        &self,
+        permit: mpsc::Permit<'_, Command>,
+        command: Command,
+    ) -> Result<(), Error> {
+        match self.device() {
+            Some(device) => device.gate.send(&device.built_for, permit, command),
+            None => {
+                permit.send(command);
+                Ok(())
+            }
+        }
     }
 
     fn bound(&self) -> Option<&Arc<Bound>> {
@@ -968,7 +1022,7 @@ impl MountBinding {
     fn inner_slot(&self, request: &[u8]) -> Option<Vec<u32>> {
         let (facts, root, client) = match &self.0 {
             BuiltFor::Unknown => return None,
-            BuiltFor::Device(facts) => (facts.read_locked().clone(), &[][..], None),
+            BuiltFor::Device(device) => (device.facts.read_locked().clone(), &[][..], None),
             BuiltFor::View(bound) => {
                 let view = &bound.view;
                 (view.live(), &*view.api, view.client.get())

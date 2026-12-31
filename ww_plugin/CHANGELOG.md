@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- `take_exclusive` leaves the hub alone with `WW_HUB=off`, so a hub of another version fails nothing (SRV-32).
 - `take_exclusive` claims the device a `ww list` key names, not a USB device (TOOL-50).
 - `--serial` takes a `ww list` key; `Selection::client_config_for`, `hub_only_key`, `is_device_key` (TOOL-50).
 

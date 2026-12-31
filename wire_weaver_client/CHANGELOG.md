@@ -3,6 +3,7 @@
 ### Features
 
 - `hub::replace_running_older` replaces an older running hub on request, starting none (SRV-30).
+- `ClientConfig::hub_mode` says which hub mode `connect()` takes (SRV-32).
 
 ### Breaking
 
@@ -105,6 +106,7 @@
 
 ### Fixes
 
+- With `WW_HUB=off`, `hub::Exclusive::take` and `hub::Lend::take` answer `None` without asking the hub (SRV-32).
 - `link_setup_timeout` also limits how long a local socket and the ww hub may take to answer (CLT-30).
 - A connect asks the device for its API before scanning all of `CARGO_HOME` or fetching (INT-22).
 - Docs a device sends none of are searched in the background and used from the next connect (INT-22).

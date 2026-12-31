@@ -224,7 +224,7 @@ should report it.
 
 | What | Cost |
 |---|---|
-| Two buses, on a Cortex-M0+ at `fw-z` | 8.2 KB of flash and 0.9 KB of RAM |
+| Two buses instead of one, on a Cortex-M0+ at `fw-z` | 13.1 KB of flash and 1.3 KB of RAM |
 | One bus, without redundant CAN | Nothing |
 | A frame on the bus | No byte more |
 

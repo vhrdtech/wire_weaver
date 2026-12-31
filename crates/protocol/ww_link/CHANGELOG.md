@@ -15,6 +15,7 @@
 
 ### Fixes
 
+- `CopyMatcher` learns the blocks of a schedule from the bus and drops copies that a block held back (CBUS-23).
 - A redundant bus that is back does not overtake frames that wait behind higher priorities on another bus (TR-49).
 - `CopySender` takes back only frames that another bus sent, when that bus is out or lacks frames (TR-49).
 - `CopySender` counts a frame as sent that went out right before its controller left the bus (TR-49).

@@ -1765,27 +1765,89 @@ async fn a_node_out_of_its_slots_gets_no_frame_twice(buses: usize) {
         rig.bus.sleep(ms(100)).await;
         let cause = Sending::Ordinary(Cause::NoRateSwitch);
         assert_eq!(other.schedule.sending(), cause);
-        let mut blocker = rig.others().pop().expect("a bus");
-        let mut sender = boards[0].filler();
         drop(other.heard.take());
-        let mut sent = Vec::new();
-        for count in 0..20 {
-            // so short before the hold that no other frame fits in
-            rig.sleep_until(u64::from(table.every.get()) - 150).await;
-            assert!(blocker(ordinary_id(Priority::saturating(5), 50, count)));
-            rig.bus.sleep(us(10)).await;
-            let id = ordinary_id(Priority::LOWEST, SOURCE, count);
-            assert!(sender(id));
-            sent.push(id);
-            rig.sleep_until(5_000).await;
-        }
-        rig.bus.sleep(ms(20)).await;
+        let sent = send_before_blocks(&rig, &boards[0], SOURCE).await;
         let heard = other.heard.take();
-        let ids = heard.iter().map(|heard| heard.id);
-        let ids: Vec<_> = ids
-            .filter(|id| CanId::from_raw(*id).is_some_and(|id| id.source == SOURCE))
-            .collect();
-        assert_eq!(ids, sent);
+        assert_eq!(ids_of(heard.iter().map(|heard| heard.id), SOURCE), sent);
+    })
+    .await;
+}
+
+/// 20 ordinary frames of `source` through the buses of `board`, one right before each block. On the last bus each waits for a
+/// frame of another node, and then for the block. Their identifiers.
+async fn send_before_blocks(rig: &Rig, board: &Board, source: u8) -> Vec<u32> {
+    let mut blocker = rig.others().pop().expect("a bus");
+    let mut sender = board.filler();
+    let mut sent = Vec::new();
+    for count in 0..20 {
+        // so short before the hold that no other frame fits in
+        rig.sleep_until(u64::from(rig.table.every.get()) - 150)
+            .await;
+        assert!(blocker(ordinary_id(Priority::saturating(5), 50, count)));
+        rig.bus.sleep(us(10)).await;
+        let id = ordinary_id(Priority::LOWEST, source, count);
+        assert!(sender(id));
+        sent.push(id);
+        rig.sleep_until(5_000).await;
+    }
+    rig.bus.sleep(ms(20)).await;
+    sent
+}
+
+/// Those of `source`.
+fn ids_of(ids: impl Iterator<Item = u32>, source: u8) -> Vec<u32> {
+    ids.filter(|id| CanId::from_raw(*id).is_some_and(|id| id.source == source))
+        .collect()
+}
+
+/// The identifiers of the frames that a receiver on all buses passes on, as a PC has it: without the schedule and the bus's
+/// time.
+fn receive_without_schedule<const BUSES: usize>(
+    rig: &Rig,
+) -> (JoinHandle<()>, Rc<RefCell<Vec<u32>>>) {
+    let crystal = Crystal::new(&rig.bus, ms(333), 0);
+    let nodes: [SimNode; BUSES] =
+        std::array::from_fn(|bus| rig.buses[bus].attach(NodeConfig::default()));
+    let drivers = || {
+        nodes
+            .each_ref()
+            .map(|node| Driver::fd(node.clone(), true).with_crystal(crystal.clone()))
+    };
+    let can = RedundantCan::<NoopRawMutex, _, _, BUSES>::new(drivers(), crystal.clone(), WINDOW);
+    let rx_drivers = drivers();
+    let heard = Rc::<RefCell<Vec<u32>>>::default();
+    let ids = Rc::clone(&heard);
+    let task = spawn_local(async move {
+        let (_tx, mut rx) = can.split::<_, 63, FRAME>(rx_drivers);
+        let mut buf = [0; FRAME];
+        loop {
+            let frame = rx.receive(&mut buf).await.expect("it never fails");
+            ids.borrow_mut().push(frame.id);
+        }
+    });
+    (task, heard)
+}
+
+/// A receiver that knows nothing of the schedule gets each frame once too, although a copy waits for the block for longer than
+/// it knows a frame.
+async fn a_receiver_without_the_schedule_gets_no_frame_twice(buses: usize) {
+    /// Of the ordinary frames
+    const SOURCE: u8 = 41;
+    run(async {
+        for table in LONG {
+            let rig = Rig::by(table, buses);
+            let boards = rig.boards();
+            until_in_slots(&rig, &boards).await;
+            rig.bus.sleep(ms(100)).await;
+            let (task, heard) = match buses {
+                2 => receive_without_schedule::<2>(&rig),
+                3 => receive_without_schedule::<3>(&rig),
+                _ => panic!("2 or 3 buses"),
+            };
+            let sent = send_before_blocks(&rig, &boards[0], SOURCE).await;
+            task.abort();
+            assert_eq!(ids_of(heard.take().into_iter(), SOURCE), sent);
+        }
     })
     .await;
 }
@@ -1863,6 +1925,7 @@ on_buses! {
     a_block_longer_than_the_copy_window_loses_nothing: two = 2, three = 3;
     a_server_that_was_busy_for_many_cycles_loses_nothing: two = 2, three = 3;
     a_node_out_of_its_slots_gets_no_frame_twice: two = 2, three = 3;
+    a_receiver_without_the_schedule_gets_no_frame_twice: two = 2, three = 3;
 }
 
 mod servo;

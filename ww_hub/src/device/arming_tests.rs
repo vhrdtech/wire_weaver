@@ -232,6 +232,25 @@ fn a_program_that_disarmed_leaves_without_a_word() {
     }
 }
 
+/// The program asks for no answer, but the device may refuse: the hub asks for one itself, and lists the level until then.
+#[test]
+fn a_disarm_without_a_seq_leaves_the_level_listed_until_the_device_agrees() {
+    let (mut state, queues) = one_armed();
+    queues[0].take();
+    state.request(1, disarm(0, End::Leave)).unwrap();
+    assert_eq!(listed(&state).len(), 1, "the device didn't say so yet");
+    let tag = answered_tag(&sent(&mut state)[0]);
+    reply(&mut state, tag, refused());
+    assert_eq!(listed(&state).len(), 1, "it is armed still");
+
+    state.request(1, disarm(0, End::Closed)).unwrap();
+    let tag = answered_tag(&sent(&mut state)[0]);
+    assert!(state.in_flight_of(1, &[(7, tag)]).is_empty(), "no seq");
+    reply(&mut state, tag, kept(1));
+    assert!(listed(&state).is_empty());
+    assert!(queues[0].is_empty(), "the program asked for no answer");
+}
+
 /// The device keeps the level armed, or says nothing, and its program is gone: the hub tells the loss.
 #[test]
 fn a_disarm_that_failed_behind_its_program_is_followed_by_the_loss() {

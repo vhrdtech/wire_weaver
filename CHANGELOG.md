@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A link through the hub that goes while `connect()` learns the device is reconnected (CLT-40). See `wire_weaver_client`.
+- Two rare races around the end of an arming are closed (SRV-122). See `wire_weaver_client`, `ww_hub`.
 
 ## [0.31.0] - 2026-12-31
 

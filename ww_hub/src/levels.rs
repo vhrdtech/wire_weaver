@@ -142,9 +142,9 @@ pub(crate) enum Asked {
     Arm(u32, Instant),
     Ping(u32, Instant),
     /// The program disarms it: free once the device says so, armed as before when it refuses, and lost when the program
-    /// is gone by then
+    /// is gone by then. The device is asked for an answer also when the program wants none
     Disarm(u32),
-    /// The program disarms it without an answer, or the hub tells that it is lost: forgotten already
+    /// The hub tells that it is lost: forgotten already
     Gone,
     /// A person disarms it through the hub's API
     ByHub {
@@ -269,11 +269,6 @@ impl Levels {
                     return Some(Asked::Ping(held.id, asked_at));
                 }
                 Some(Asked::Ping(self.note(taken), asked_at))
-            }
-            // without a seq no answer comes
-            Act::Disarm if request.seq.0 == 0 => {
-                _ = self.take_out(&taken);
-                Some(Asked::Gone)
             }
             Act::Disarm => {
                 let mut known = self.taken.iter_mut();

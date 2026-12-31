@@ -10,7 +10,7 @@ use shrink_wrap::ref_box::RefBox;
 use shrink_wrap::tail_bytes::TailBytes;
 use shrink_wrap::{RefVec, UNib32, UVlq32, UVlq32Backfill};
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
-use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
+use wire_weaver::{BlockingEventOut, CallContext, Context, Priority, Route, SendError};
 use ww_client_server::extended::ExtendedKind;
 use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
 use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
@@ -331,6 +331,18 @@ fn send(
     below: &[u32],
     kind: RequestKind<'_>,
 ) -> Answer {
+    send_from(ConnectionId::LOCAL, slot, out, seq, below, kind)
+}
+
+/// [send] of the client on `connection`.
+fn send_from(
+    connection: ConnectionId,
+    slot: &mut Slot,
+    out: &mut Collect,
+    seq: u32,
+    below: &[u32],
+    kind: RequestKind<'_>,
+) -> Answer {
     let mut path: Vec<ResourceIndex> = API.to_vec();
     path.extend(below.iter().map(|i| ResourceIndex::new(UNib32(*i))));
     let request = Request {
@@ -345,7 +357,8 @@ fn send(
         path: &path[API.len()..],
         api: slot.api_tag(),
     };
-    let mut cx = Context::new(seq, (), &mut *out);
+    let call = CallContext::new(seq).with_connection(connection);
+    let mut cx = Context::with_call(call, (), &mut *out);
     match slot.forward_blocking(&mut cx, &mount) {
         MountAnswer::Unavailable => Answer::Unavailable,
         MountAnswer::Changed => panic!("the request names the API loaded"),
@@ -574,6 +587,28 @@ fn tell(slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32], sideband: S
     );
 }
 
+/// The client on `connection` opens the stream at `below`.
+fn open_from(connection: u32, slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32]) {
+    let sideband = StreamSideband::Open;
+    let kind = RequestKind::StreamSideband { sideband };
+    send_from(ConnectionId(connection), slot, out, seq, below, kind);
+}
+
+/// The client on `connection` closes the stream at `below`.
+fn close_from(connection: u32, slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32]) {
+    let sideband = StreamSideband::Close;
+    let kind = RequestKind::StreamSideband { sideband };
+    send_from(ConnectionId(connection), slot, out, seq, below, kind);
+}
+
+/// What clients hear once the module is gone.
+fn after_unload(slot: &mut Slot, out: &mut Collect) -> Vec<Seen> {
+    slot.unload();
+    out.0.clear();
+    slot.poll_blocking(out);
+    seen(out)
+}
+
 /// Observe the level at `below`.
 fn observe(slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32]) {
     let entries = [ObserveEntry {
@@ -723,6 +758,59 @@ fn a_refused_open_takes_no_room() {
     out.0.clear();
     slot.poll_blocking(&mut out);
     assert_eq!(seen(&out), [Seen::Close(vec![3, 1, 2])]);
+}
+
+/// The module refuses a stream to a second client: the first one still has it open.
+#[test]
+fn a_refused_open_of_another_client_leaves_the_stream_known() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    open_from(1, &mut slot, &mut out, 1, &[2]);
+    slot.module().unwrap().behave = Behave::Refuse;
+    open_from(2, &mut slot, &mut out, 2, &[2]);
+    open_from(2, &mut slot, &mut out, 3, &[5]);
+    let closed = after_unload(&mut slot, &mut out);
+    assert_eq!(closed, [Seen::Close(vec![3, 1, 2])]);
+}
+
+/// A stream is forgotten with the last client that closes it, however often one of them opened it; a client that
+/// never opened it closes nothing.
+#[test]
+fn a_stream_is_known_until_its_last_client_closes_it() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    open_from(1, &mut slot, &mut out, 1, &[2]);
+    open_from(1, &mut slot, &mut out, 2, &[2]);
+    open_from(2, &mut slot, &mut out, 3, &[2]);
+    close_from(3, &mut slot, &mut out, 4, &[2]);
+    close_from(1, &mut slot, &mut out, 5, &[2]);
+    close_from(1, &mut slot, &mut out, 6, &[2]);
+    assert_eq!(slot.closable_len, 1);
+    close_from(2, &mut slot, &mut out, 7, &[2]);
+    assert_eq!(slot.closable_len, 0);
+    assert!(after_unload(&mut slot, &mut out).is_empty());
+}
+
+/// Clients past the ones the slot tells apart share a bit: a stream of theirs stays known when one of them closes it.
+#[test]
+fn streams_of_more_clients_than_told_apart_stay_known() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    let clients = CLIENTS_MAX as u32 + 2;
+    for client in 1..=clients {
+        open_from(client, &mut slot, &mut out, client, &[2]);
+    }
+    for client in 1..clients {
+        close_from(client, &mut slot, &mut out, 20 + client, &[2]);
+    }
+    let closed = after_unload(&mut slot, &mut out);
+    assert_eq!(closed, [Seen::Close(vec![3, 1, 2])]);
+
+    // the places are free again
+    slot.load(Fake::new(Behave::Echo)).unwrap();
+    open_from(clients, &mut slot, &mut out, 40, &[2]);
+    close_from(clients, &mut slot, &mut out, 41, &[2]);
+    assert_eq!(slot.closable_len, 0);
 }
 
 /// The slot can't remember a path longer than its own store, so nothing is opened there; a call still passes.

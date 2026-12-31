@@ -29,6 +29,11 @@ pub const PATH_IDS_MAX: usize = 16;
 /// Streams open and trait levels observed under a slot at once. The slot remembers each one, to close it when the
 /// module or the last client goes, and refuses to open more with `Overloaded`.
 pub const CLOSABLE_MAX: usize = 8;
+/// Clients with something open under a slot that are told apart. Any further ones are [MORE_CLIENTS] together.
+const CLIENTS_MAX: usize = 7;
+/// The bit in [Closable::openers] of the clients past [CLIENTS_MAX]. Nothing tells which of them is the last one to
+/// close, so what they opened is known until it ends for every client.
+const MORE_CLIENTS: u8 = 1 << CLIENTS_MAX;
 /// Bytes the slot's path in front of a module's own takes beyond its ids, at most: a longer count of ids, a longer
 /// length around them, and the alignment before and behind.
 const PATH_EXTRA_MAX: usize = 3;
@@ -160,12 +165,17 @@ impl InFlight {
     };
 }
 
-/// What a client left open under a slot, by its front path.
+/// What clients have open under a slot, by its front path.
 struct Closable {
     path: PathArray<PATH_IDS_MAX>,
     /// An observed trait level, not a stream.
     is_level: bool,
-    /// The request that opened it, until it is answered: with an error, nothing is open. 0 for none.
+    /// The clients that have it open, a bit for each: its place in [ModuleSlot::clients], or [MORE_CLIENTS].
+    openers: u8,
+    /// The client whose request `opening` is.
+    opening_by: u8,
+    /// A request that opened it for one more client, until it is answered: with an error, that client has nothing
+    /// open. 0 for none.
     opening: u32,
 }
 
@@ -173,17 +183,42 @@ impl Closable {
     const EMPTY: Closable = Closable {
         path: PathArray::new(),
         is_level: false,
+        openers: 0,
+        opening_by: 0,
         opening: 0,
     };
+
+    /// The request `seq` opens it for `client` too.
+    fn open(&mut self, client: u8, seq: u32) {
+        let is_open = self.openers & client != 0;
+        self.openers |= client;
+        if is_open && self.opening_by == client {
+            // two requests of the client opened it: an error for one of them doesn't close it
+            self.opening = 0;
+        } else if !is_open && self.opening == 0 {
+            self.opening = seq;
+            self.opening_by = client;
+        }
+    }
+
+    /// `client` no longer has it open. Whether another one does.
+    fn close(&mut self, client: u8) -> bool {
+        self.openers &= !client;
+        if self.opening_by == client {
+            self.opening = 0;
+        }
+        self.openers != 0
+    }
 }
 
-/// A [Module] at one mount slot, for one front connection, with every buffer it needs: set it up in place in a
+/// A [Module] at one mount slot, for every client of the device, with every buffer it needs: set it up in place in a
 /// `static` with [ModuleSlot::init]. `MSG` is the longest message in and out (the front link's message limit), `OUT`
 /// the bytes of the module's events per turn.
 ///
 /// Clients have at most [CLOSABLE_MAX] streams open and trait levels observed under the slot, counted together. A
 /// request for one more is refused with `Overloaded` and never reaches the module, and so is one whose path on the
-/// front is longer than [PATH_IDS_MAX] ids. A path that is open already can be opened again.
+/// front is longer than [PATH_IDS_MAX] ids. A path that is open already can be opened again, also by another client:
+/// the slot remembers it until each of them closed it.
 ///
 /// ```ignore
 /// async fn hub_request(&mut self, cx: &mut Context<'_, impl EventOut>, request: MountRequest<'_, '_>) -> MountAnswer<'_> {
@@ -212,6 +247,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     /// The streams open and the trait levels observed under the slot.
     closable: [Closable; CLOSABLE_MAX],
     closable_len: usize,
+    /// The connections of the clients in [Closable::openers]. A place is free while nothing is open for its bit.
+    clients: [ConnectionId; CLIENTS_MAX],
     /// Front paths a gone module left open: each is sent a `Close` sideband.
     closing: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
     closing_len: usize,
@@ -262,6 +299,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 in_flight_len: _,
                 closable: _,
                 closable_len: _,
+                clients: _,
                 closing: _,
                 closing_len: _,
                 answers: _,
@@ -306,6 +344,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 closing.add(i).write(PathArray::new());
             }
             addr_of_mut!((*at).closable_len).write(0);
+            addr_of_mut!((*at).clients).write([ConnectionId::LOCAL; CLIENTS_MAX]);
             addr_of_mut!((*at).closing_len).write(0);
             let answers = addr_of_mut!((*at).answers).cast::<(u32, Route, Refusal)>();
             for i in 0..ANSWERS_MAX {
@@ -349,6 +388,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             in_flight_len: 0,
             closable: [const { Closable::EMPTY }; CLOSABLE_MAX],
             closable_len: 0,
+            clients: [ConnectionId::LOCAL; CLIENTS_MAX],
             closing: [const { PathArray::new() }; CLOSABLE_MAX],
             closing_len: 0,
             answers: [(0, Route::EVENT, Refusal::Gone); ANSWERS_MAX],
@@ -754,7 +794,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             self.in_flight_len += 1;
         }
         if let Some(opens) = opens {
-            self.track(request.request, request.path, opens);
+            self.track(request.request, request.path, opens, connection);
         }
         self.reply_seq = seq;
         if let Err(ModuleError::ReplyTooLong) = self.call_module(range)
@@ -844,8 +884,23 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.closable_len < CLOSABLE_MAX || tracked.any(|c| PathStore::as_slice(&c.path) == path)
     }
 
-    /// Remember what `request` opens at `below`, to close it when the module goes, or forget what it closes.
-    fn track(&mut self, request: &Request<'_>, below: &[ResourceIndex], opens: bool) {
+    /// Remember what `request` opens at `below` for the client on `connection`, to close it when the module goes, or
+    /// forget what it closes once no other client has it open.
+    fn track(
+        &mut self,
+        request: &Request<'_>,
+        below: &[ResourceIndex],
+        opens: bool,
+        connection: ConnectionId,
+    ) {
+        let client = match opens {
+            true => Some(self.client_to_open(connection)),
+            false => self.client(connection),
+        };
+        let Some(client) = client else {
+            // it closes what it hasn't opened
+            return;
+        };
         let Some(Ok(path)) = self.prefix.as_mut().map(|prefix| prefix.join(below)) else {
             return;
         };
@@ -859,14 +914,50 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 {
                     let kind = request.kind.innermost();
                     slot.is_level = matches!(kind, Ok(RequestKind::Observe { .. }));
-                    slot.opening = request.seq.0;
+                    (slot.openers, slot.opening) = (0, 0);
+                    slot.open(client, request.seq.0);
                     self.closable_len += 1;
                 }
             }
-            // two requests opened it: an error for one of them doesn't close it
-            (true, Some(at)) => self.closable[at].opening = 0,
-            (false, Some(at)) => self.untrack(at),
+            (true, Some(at)) => self.closable[at].open(client, request.seq.0),
+            (false, Some(at)) => self.close(at, client),
             (false, None) => {}
+        }
+    }
+
+    /// `client` no longer has `closable[at]` open: it is forgotten once nobody has.
+    fn close(&mut self, at: usize, client: u8) {
+        if !self.closable[at].close(client) {
+            self.untrack(at);
+        }
+    }
+
+    /// The clients with something open, a bit for each.
+    fn openers(&self) -> u8 {
+        let closable = self.closable[..self.closable_len].iter();
+        closable.fold(0, |openers, c| openers | c.openers)
+    }
+
+    /// The bit of the client on `connection`, when it has something open and is told apart.
+    fn client(&self, connection: ConnectionId) -> Option<u8> {
+        let openers = self.openers();
+        let mut clients = (0..CLIENTS_MAX).filter(|i| openers & (1 << i) != 0);
+        let at = clients.find(|i| self.clients[*i] == connection)?;
+        Some(1 << at)
+    }
+
+    /// The bit of the client on `connection`, which opens something.
+    fn client_to_open(&mut self, connection: ConnectionId) -> u8 {
+        if let Some(client) = self.client(connection) {
+            return client;
+        }
+        let openers = self.openers();
+        match (0..CLIENTS_MAX).find(|i| openers & (1 << i) == 0) {
+            Some(free) => {
+                self.clients[free] = connection;
+                1 << free
+            }
+            None => MORE_CLIENTS,
         }
     }
 
@@ -1118,7 +1209,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             }
             seq if seq != 0 && last => {
                 if is_error && let Some(at) = self.opening(seq) {
-                    self.untrack(at);
+                    self.close(at, self.closable[at].opening_by);
                 }
                 self.take_in_flight(seq, is_error).map(|route| Answering {
                     route,

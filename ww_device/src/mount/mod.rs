@@ -2,7 +2,7 @@
 //! a slot (SRV-76), with no link in between. The module is a WireWeaver server reached through bytes only, so a
 //! wasm interpreter's host calls implement [Module] as well as a statically linked server ([Linked]) does.
 //!
-//! [ModuleSlot] holds one module for one front connection: the slot handler hands it each request under the slot's
+//! [ModuleSlot] holds one module for all clients of the device: the slot handler hands it each request under the slot's
 //! `api` ([ModuleSlot::forward]), and the slot's backend gives it its turns ([ModuleSlot::poll]). It takes the slot's path off each request, calls the module, and sends the module's
 //! replies, events and stream items to the client through the handler's [EventOut] with the slot's path in front.
 //!

@@ -10,7 +10,7 @@ A module slot gets its size when the firmware is built, so its limits are fixed 
 
 - A module holds at most 16 traits (`MODULE_TRAITS_MAX`), whose paths take 48 ids together (`MODULE_TRAIT_IDS_MAX`), each at most 14 levels deep (`MODULE_TRAIT_DEPTH_MAX`). `load` refuses a module past them with `LoadError::TooManyTraits` or `TraitsTooDeep`. The slot never serves part of a module's traits.
 - `GlobalCompact` doesn't reach a trait of a dependency crate that the module's model leaves out, because it carries no `ww_global` id there. `GlobalFull` does.
-- One `ModuleSlot` serves one front [[connection]].
+- One `ModuleSlot` serves all [[clients]] of the device. It tells 7 of them with something open apart. What an eighth opens stays remembered until the module or the last client goes.
 
 ## A slot with a linked module
 

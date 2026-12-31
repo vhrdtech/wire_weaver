@@ -45,7 +45,7 @@ use ww_self::visit_mut::VisitMut;
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
     BusApiOwned, ClaimMode, ErrorVariantOwned, FieldsOwned, FutureVersionOwned, MetaOwned,
-    TrackLayout, TrackOwned, TypeLocationOwned, TypeOwned,
+    TrackLayout, TrackOwned, TypeLocationOwned, TypeOwned, VariantOwned,
 };
 use ww_version::{FullVersionOwned, VersionOwned, WireVersion};
 
@@ -80,6 +80,7 @@ pub use check::{
 };
 pub use compat::RootCause;
 pub use diff::{Difference, diff};
+use removed_types::RemovedWith;
 pub use rule::{Finding, Rule};
 
 /// `#[moved_from(w2.1, Thermo::self_test)]` on the new version's resource `Health::self_test` (EVO-40): the same
@@ -423,6 +424,26 @@ impl Report {
     }
 }
 
+/// What the new version's crate says about its removals and moves, which the API model has no place for.
+#[derive(Clone, Copy)]
+pub(crate) struct Declared<'a> {
+    /// Its `#[moved_from]` attributes (EVO-40).
+    moves: &'a [Move],
+    /// The types that left with a removed variant (EVO-120).
+    removed_with: &'a RemovedWith,
+}
+
+impl<'a> Declared<'a> {
+    /// Only `moves`.
+    pub(crate) fn moves(moves: &'a [Move]) -> Self {
+        static NONE: RemovedWith = RemovedWith::new();
+        Declared {
+            moves,
+            removed_with: &NONE,
+        }
+    }
+}
+
 /// [compare] of what both sides recorded: a field of the API model that either side's snapshot file doesn't have
 /// (saved by a wire_weaver from before the field) is left out on both, so that upgrading wire_weaver alone never
 /// shows up as a change (EVO-13). [Recorded::default] for a bundle loaded from source, which has every field.
@@ -441,10 +462,24 @@ pub fn compare_recorded(
     moves: &[Move],
     definitions: &[&ApiBundleOwned],
 ) -> Result<Report, String> {
+    let sides = ((old, old_recorded), (new, new_recorded));
+    compare_declared(resolver, sides, Declared::moves(moves), definitions)
+}
+
+/// One side of a comparison, with what its snapshot file recorded.
+type Side<'a> = (&'a ApiBundleOwned, &'a Recorded);
+
+/// [compare_recorded] of the old and the new version, with all the new one's crate declares.
+pub(crate) fn compare_declared(
+    resolver: &Resolver,
+    ((old, old_recorded), (new, new_recorded)): (Side<'_>, Side<'_>),
+    declared: Declared<'_>,
+    definitions: &[&ApiBundleOwned],
+) -> Result<Report, String> {
     let mut unrecorded = old_recorded.unrecorded();
     unrecorded.extend(new_recorded.unrecorded());
     if unrecorded.is_empty() {
-        return compare_with(resolver, old, new, true, moves, definitions);
+        return compare_with(resolver, old, new, true, declared, definitions);
     }
     let old = Recorded::leave_out(old, &unrecorded)?;
     let new = Recorded::leave_out(new, &unrecorded)?;
@@ -452,7 +487,7 @@ pub fn compare_recorded(
     let signatures = unrecorded
         .iter()
         .all(|u| !ww_self::signature::includes(&u.owner, &u.field));
-    let mut report = compare_with(resolver, &old, &new, signatures, moves, definitions)?;
+    let mut report = compare_with(resolver, &old, &new, signatures, declared, definitions)?;
     report.unrecorded = unrecorded.into_iter().collect();
     Ok(report)
 }
@@ -461,7 +496,7 @@ pub fn compare_recorded(
 /// `wire_weaver_core::load_crate` and saved by `ww api save`. The snapshots of the crates they refer to come from
 /// [Resolver::global]; [compare_recorded] takes the resolver to use.
 pub fn compare(old: &ApiBundleOwned, new: &ApiBundleOwned) -> Result<Report, String> {
-    compare_with(Resolver::global(), old, new, true, &[], &[])
+    compare_moved(old, new, &[])
 }
 
 /// [compare] with the new version's `#[moved_from]` attributes (EVO-40), which `wire_weaver_core` reads from the
@@ -477,7 +512,14 @@ pub fn compare_moved(
     new: &ApiBundleOwned,
     moves: &[Move],
 ) -> Result<Report, String> {
-    compare_with(Resolver::global(), old, new, true, moves, &[])
+    compare_with(
+        Resolver::global(),
+        old,
+        new,
+        true,
+        Declared::moves(moves),
+        &[],
+    )
 }
 
 /// Verifies one `#[moved_from]` of `new` against `line`, a snapshot of the line it names (EVO-40), as
@@ -489,8 +531,15 @@ pub fn verify_move(
     new: &ApiBundleOwned,
     moved: &Move,
 ) -> Result<(), Vec<String>> {
-    let report = compare_with(resolver, line, new, true, std::slice::from_ref(moved), &[])
-        .map_err(|e| vec![e])?;
+    let report = compare_with(
+        resolver,
+        line,
+        new,
+        true,
+        Declared::moves(std::slice::from_ref(moved)),
+        &[],
+    )
+    .map_err(|e| vec![e])?;
     let mut errors = report.moved_from_errors;
     if !report.unverified_moves.is_empty() {
         let wire = line.wire.map_or("none".to_string(), |w| w.to_string());
@@ -511,7 +560,7 @@ fn compare_with(
     old: &ApiBundleOwned,
     new: &ApiBundleOwned,
     signatures: bool,
-    moves: &[Move],
+    declared: Declared<'_>,
     definitions: &[&ApiBundleOwned],
 ) -> Result<Report, String> {
     let (Some(old_version), Some(new_version)) = (old.ext_crates.first(), new.ext_crates.first())
@@ -548,7 +597,9 @@ fn compare_with(
         wire_lines: vec![],
         signatures,
         across: matches!((old.wire, new.wire), (Some(o), Some(n)) if n.line.0 > o.line.0),
-        moves,
+        moves: declared.moves,
+        removed_with: declared.removed_with,
+        misdeclared: vec![],
         moved: vec![],
         removed: vec![],
         added: vec![],
@@ -581,6 +632,12 @@ fn compare_with(
             display(&new_version.version),
             checker.missing.join("; ")
         ));
+    }
+    if !checker.misdeclared.is_empty() {
+        return Err(checker.misdeclared.join("; "));
+    }
+    if old_version.version != new_version.version {
+        notes.append(&mut checker.unused_removals());
     }
     let since_too_new = checker.since_not_newer();
 
@@ -723,6 +780,10 @@ struct Checker<'a> {
     /// Generic definitions one side uses and has no definition of ([compat::TypeCheck::missing]): the versions
     /// can't be compared.
     missing: Vec<String>,
+    /// [Declared::removed_with].
+    removed_with: &'a RemovedWith,
+    /// Types of [Self::removed_with] that something else still used in the old version: the crate must not say so.
+    misdeclared: Vec<String>,
     /// Where the snapshots of the crates both sides refer to come from, see [compat::TypeCheck::resolver].
     resolver: &'a Resolver,
     /// [Report::settings_errors].
@@ -1510,10 +1571,29 @@ impl<'a> Checker<'a> {
     fn types_removed(
         &mut self,
         removed: &[(&String, &TypeOwned)],
-        variants_gone: &[(usize, &ww_self::VariantOwned)],
+        variants_gone: &[(usize, &VariantOwned)],
     ) {
         let indices = removed.iter().map(|(_, ty)| type_index(self.old, ty));
-        let kept = removed_types::only_in_variants(self.old, &indices.collect(), variants_gone);
+        let indices = indices.collect();
+        let mut with = std::collections::BTreeSet::new();
+        for (name, types) in self.removed_with {
+            let variant = removed_types::enum_of(self.old, name).and_then(|(_, variant)| variant);
+            let is_gone = |gone: &VariantOwned| variant.is_some_and(|v| std::ptr::eq(v, gone));
+            if variants_gone.iter().any(|(_, gone)| is_gone(gone)) {
+                let gone = removed.iter().filter(|(name, _)| types.contains(name));
+                with.extend(gone.map(|(_, ty)| type_index(self.old, ty)));
+            }
+        }
+        let kept = removed_types::only_in_variants(self.old, &indices, variants_gone, &with);
+        for (name, _) in removed.iter().filter(|(_, ty)| {
+            let idx = type_index(self.old, ty);
+            with.contains(&idx) && !kept.contains(&idx)
+        }) {
+            self.misdeclared.push(format!(
+                "[package.metadata.wire_weaver.removed_with]: the type `{name}` was also used elsewhere, so removing \
+                 it breaks the wire"
+            ));
+        }
         for (name, ty) in removed {
             match kept.contains(&type_index(self.old, ty)) {
                 true => self.breaks(
@@ -1525,6 +1605,21 @@ impl<'a> Checker<'a> {
                 false => self.breaks(Rule::Removed, format!("type {name} removed")),
             }
         }
+    }
+
+    /// A note for each entry of [Self::removed_with] whose variant neither version has.
+    fn unused_removals(&self) -> Vec<String> {
+        let has = |bundle, name: &String| {
+            removed_types::enum_of(bundle, name).is_some_and(|(_, variant)| variant.is_some())
+        };
+        let unused = |name: &&String| !has(self.old, name) && !has(self.new, name);
+        let note = |name: &String| {
+            format!(
+                "removed_with: `{name}` is gone in the older version already, so the entry in Cargo.toml has no use here. \
+                 It can go once no saved snapshot has the variant"
+            )
+        };
+        self.removed_with.keys().filter(unused).map(note).collect()
     }
 
     /// A type written by the old version and read by the new one, and the other way around: the break found, as a
@@ -2051,7 +2146,7 @@ fn type_index(bundle: &ApiBundleOwned, def: &TypeOwned) -> usize {
 fn variants_removed<'a>(
     old: &'a ww_self::ItemEnumOwned,
     new: &'a ww_self::ItemEnumOwned,
-) -> impl Iterator<Item = &'a ww_self::VariantOwned> {
+) -> impl Iterator<Item = &'a VariantOwned> {
     old.variants.iter().filter(|v| {
         !new.variants
             .iter()
@@ -2243,7 +2338,7 @@ mod tests {
     /// them and paid for it every time regardless (TEST-27). Shadows the crate-level `compare` for every test
     /// module below (they reach it through `use super::*;`), while the real API still leans on `Resolver::global`.
     fn compare(old: &ApiBundleOwned, new: &ApiBundleOwned) -> Result<Report, String> {
-        compare_with(resolver(), old, new, true, &[], &[])
+        compare_moved(old, new, &[])
     }
 
     /// [compare_moved], through [resolver].
@@ -2252,7 +2347,7 @@ mod tests {
         new: &ApiBundleOwned,
         moves: &[Move],
     ) -> Result<Report, String> {
-        compare_with(resolver(), old, new, true, moves, &[])
+        compare_with(resolver(), old, new, true, Declared::moves(moves), &[])
     }
 
     /// Built once per process and shared by every test: the scan it skips ([CargoScan::unlocked] off) is what makes

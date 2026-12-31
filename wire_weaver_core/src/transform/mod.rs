@@ -28,7 +28,7 @@ pub use api::{PropertyMacroArgs, StreamAndImplMacroArgs};
 pub(crate) use crate_walker::root_key;
 pub use crate_walker::{
     CrateCache, CratePaths, api_roots, declared_wire, dependency_dir, load, load_dep,
-    load_dep_with_paths, load_own_with_paths, load_with_hints, publishable,
+    load_dep_with_paths, load_own_with_paths, load_with_hints, publishable, removed_with,
 };
 pub use errors::{DetailError, ErrorListError};
 pub use full_enum::FullEnum;

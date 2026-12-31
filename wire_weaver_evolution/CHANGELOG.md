@@ -2,6 +2,7 @@
 
 ### Features
 
+- `[package.metadata.wire_weaver.removed_with]` names the types that left with a removed variant, such as its answers (EVO-120).
 - A property that gains `+observe` is an addition, a new wire revision; losing it stays a break (EVO-118).
 
 ### Fixes

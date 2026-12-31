@@ -51,6 +51,18 @@ catch-all and never reads what was in it. A removed type with any other way onto
 that a trait, a settings group, or a type that stays uses, and one that nothing in the crate uses, since other crates
 may.
 
+The answer to a removed request is such a type: only its documentation says that it belongs to the variant. The crate
+says it in its `Cargo.toml` instead:
+
+```toml title="sketch: Cargo.toml of a crate without ExtendedKind::Hold"
+[package.metadata.wire_weaver.removed_with]
+"ExtendedKind::Hold" = ["HoldGranted", "HoldState"]
+```
+
+`ww api check` refuses an entry whose variant or type is still there, that no saved snapshot knows, or whose type
+something else used too. The enum needs its catch-all. Keep the entry as long as a saved snapshot has the variant,
+because checking the snapshots against each other reads it. A crate with several API roots has no such entries.
+
 ### The last number of an enum
 
 Every variant of an enum has a number on the wire, its [[discriminant]]. The width of `ww_repr` decides how many numbers

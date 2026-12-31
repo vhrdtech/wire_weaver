@@ -2454,7 +2454,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **EVO-120 Types that leave with a removed variant** · `v0.5.x` — A removed type that only a removed variant used,
   directly or through other removed types, keeps the wire as the variant does: the enum's catch-all takes it. It breaks
   the crate alone (`Rule::TypeOfRemovedVariant`). A type that a trait, a settings group or a staying type uses, or that
-  nothing in the crate names, still needs a new wire line. [Rules](docs/evolution/rules.md#unsized-types), tests
+  nothing in the crate names, still needs a new wire line, unless `[package.metadata.wire_weaver.removed_with]` says
+  that it left with the variant, as an answer does. [Rules](docs/evolution/rules.md#unsized-types), tests
   `wire_weaver_evolution` `tests::removed_types`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in

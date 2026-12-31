@@ -13,12 +13,16 @@ use ww_snapshots::Resolver;
 use ww_version::{VersionOwned, WireVersion};
 
 use crate::recorded::Recorded;
+use crate::removed_types::{self, RemovedWith};
 use crate::snapshot_files::{
     CrateFile, SNAPSHOTS_DIR, Snapshot, crate_files, latest_snapshot, read, root_file_name,
     root_of_file_name, root_snapshots, triplet,
 };
 use crate::superseded::{self, Superseded};
-use crate::{Change, Move, Report, Rule, compare_recorded, own_traits, verify_move};
+use crate::{
+    Change, Declared, Move, Report, Rule, compare_declared, compare_recorded, own_traits,
+    verify_move,
+};
 
 mod last_number;
 mod roots;
@@ -110,6 +114,22 @@ impl Check {
             .unwrap_or_else(|| self.path.join(SNAPSHOTS_DIR))
     }
 
+    /// `removed_with` of the crate (EVO-120), whose current source is `source`, checked against it and the snapshots.
+    fn removed_with(&self, source: &ApiBundleOwned) -> Result<RemovedWith, String> {
+        let removed_with = removed_with_of(&self.path)?;
+        if removed_with.is_empty() {
+            return Ok(removed_with);
+        }
+        let own = source.crate_version(0).map_err(|e| e.to_string())?;
+        let files = crate_files(&self.crate_snapshots_dir(), &own.crate_id)?;
+        let mut saved = vec![];
+        for file in files.iter().filter(|f| matches!(f.kind, CrateFile::Crate)) {
+            saved.push(read(&file.path)?.bundle);
+        }
+        removed_types::verify(&removed_with, source, &saved)?;
+        Ok(removed_with)
+    }
+
     fn is_snapshot(&self) -> bool {
         self.path.extension().is_some_and(|ext| ext == "ron")
     }
@@ -135,13 +155,25 @@ impl Check {
             self.check_index()?;
             let roots = wire_weaver_core::api_roots(&self.path).map_err(|e| format!("{e:#}"))?;
             if !roots.is_empty() {
+                if !removed_with_of(&self.path)?.is_empty() {
+                    return Err(
+                        "[package.metadata.wire_weaver.removed_with] is for a crate without `roots`: a snapshot of a \
+                         root has no type that nothing names"
+                            .into(),
+                    );
+                }
                 return self.run_roots(&roots, cache);
             }
         }
+        let mut removed_with = RemovedWith::new();
         let (new, new_recorded, new_label, dir, hints, unreasoned, moves, definitions, crate_dirs) =
             if is_snapshot {
                 let dir = self.path.parent().unwrap_or(Path::new(".")).to_path_buf();
                 let new = read(&self.path)?;
+                // of the crate that saved it, for the variants this snapshot was the first without
+                if let Some(crate_dir) = dir.parent().filter(|d| d.join("Cargo.toml").exists()) {
+                    removed_with = removed_with_of(crate_dir)?;
+                }
                 (
                     new.bundle,
                     new.recorded,
@@ -159,6 +191,7 @@ impl Check {
                     .map_err(|e| format!("{e:#}"))?;
                 let dir = self.crate_snapshots_dir();
                 let moves = own_moves(&new, &notes);
+                removed_with = self.removed_with(&new)?;
                 let label = "source".to_string();
                 let definitions = Some(notes.definitions);
                 (
@@ -175,6 +208,10 @@ impl Check {
             };
         let definitions: Vec<&ApiBundleOwned> = definitions.iter().collect();
         let resolver = &resolver_for(&crate_dirs);
+        let declared = Declared {
+            moves: &moves,
+            removed_with: &removed_with,
+        };
         // w0, the design line (EVO-41): a difference against a snapshot of an earlier version is information, one
         // against the snapshot of the crate's own version means that snapshot is stale
         let design_line = new.wire.is_some_and(|w| w.is_design_line());
@@ -184,7 +221,7 @@ impl Check {
         };
         warnings.extend(unreached_moves(&[&new], &moves));
         if self.require_current && !is_snapshot && self.against.is_none() {
-            return self.run_current(resolver, new, hints, unreasoned, &moves, &definitions);
+            return self.run_current(resolver, new, hints, unreasoned, declared, &definitions);
         }
         let old = match &self.against {
             Some(against) => read(against)?,
@@ -227,7 +264,7 @@ impl Check {
             &dir,
             (&old.bundle, &old.recorded),
             (&new, &new_recorded),
-            &moves,
+            declared,
             &definitions,
         )?;
         // the snapshot of the crate's own version, found (not named with `against`), that no longer matches
@@ -261,7 +298,7 @@ impl Check {
         source: ApiBundleOwned,
         hints: Vec<UnitHint>,
         unreasoned: Vec<UnreasonedSilence>,
-        moves: &[Move],
+        declared: Declared<'_>,
         definitions: &[&ApiBundleOwned],
     ) -> Result<Outcome, String> {
         let dir = self.crate_snapshots_dir();
@@ -273,7 +310,7 @@ impl Check {
             true => design_line_warnings(&self.path, &source)?,
             false => vec![],
         };
-        warnings.extend(unreached_moves(&[&source], moves));
+        warnings.extend(unreached_moves(&[&source], declared.moves));
         let current = current_snapshot(&dir, &source)?;
         let previous = latest_snapshot(&dir, &source, &own.version, false)?;
         let crate_path = Some(self.path.clone());
@@ -298,7 +335,7 @@ impl Check {
             &dir,
             (&current.bundle, &current.recorded),
             (&source, &Recorded::default()),
-            moves,
+            declared,
             definitions,
         )?;
         let (old, new_label, new, report) = match previous {
@@ -310,7 +347,7 @@ impl Check {
                     &dir,
                     (&previous.bundle, &previous.recorded),
                     (&current.bundle, &current.recorded),
-                    moves,
+                    declared,
                     definitions,
                 )?;
                 let label = current.path.display().to_string();
@@ -422,6 +459,10 @@ impl Check {
             .load_crate_with_notes(&self.path)
             .map_err(|e| format!("{e:#}"))?;
         let moves = own_moves(&bundle, &notes);
+        let declared = Declared {
+            moves: &moves,
+            removed_with: &self.removed_with(&bundle)?,
+        };
         let resolver = &resolver_for(&notes.crate_dirs);
         let own = bundle.crate_version(0).map_err(|e| e.to_string())?;
         let dir = self.crate_snapshots_dir();
@@ -441,7 +482,7 @@ impl Check {
             resolver,
             previous,
             &bundle,
-            (&moves, &[&notes.definitions]),
+            (declared, &[&notes.definitions]),
             None,
             force || design_line,
         )?;
@@ -525,7 +566,7 @@ impl Check {
             resolver,
             previous,
             &bundle,
-            (&moves, &[&notes.definitions]),
+            (Declared::moves(&moves), &[&notes.definitions]),
             Some(root),
             force || design_line,
         )?;
@@ -561,7 +602,7 @@ impl Check {
         resolver: &Resolver,
         previous: Option<Snapshot>,
         bundle: &ApiBundleOwned,
-        (moves, definitions): (&[Move], &[&ApiBundleOwned]),
+        (declared, definitions): (Declared<'_>, &[&ApiBundleOwned]),
         root: Option<&str>,
         force: bool,
     ) -> Result<Option<(PathBuf, Report)>, String> {
@@ -573,7 +614,7 @@ impl Check {
             &self.crate_snapshots_dir(),
             (&previous.bundle, &previous.recorded),
             (bundle, &Recorded::default()),
-            moves,
+            declared,
             definitions,
         )?;
         let of = root.map_or(String::new(), |root| format!("API root `{root}`: "));
@@ -1214,23 +1255,20 @@ pub(crate) fn resolver_for<P: AsRef<Path>>(crate_dirs: impl IntoIterator<Item = 
         .with_fallback(Resolver::local())
 }
 
+fn removed_with_of(crate_dir: &Path) -> Result<RemovedWith, String> {
+    wire_weaver_core::removed_with(crate_dir).map_err(|e| format!("{e:#}"))
+}
+
 pub(crate) fn compare_checked(
     resolver: &Resolver,
     dir: &Path,
     (old, old_recorded): (&ApiBundleOwned, &Recorded),
     (new, new_recorded): (&ApiBundleOwned, &Recorded),
-    moves: &[Move],
+    declared: Declared<'_>,
     definitions: &[&ApiBundleOwned],
 ) -> Result<Report, String> {
-    let mut report = compare_recorded(
-        resolver,
-        old,
-        old_recorded,
-        new,
-        new_recorded,
-        moves,
-        definitions,
-    )?;
+    let sides = ((old, old_recorded), (new, new_recorded));
+    let mut report = compare_declared(resolver, sides, declared, definitions)?;
     if report.unverified_moves.is_empty() {
         return Ok(report);
     }

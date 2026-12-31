@@ -11,6 +11,7 @@
 
 ### Features
 
+- `removed_with` reads the types that a crate says left with a removed variant (EVO-120).
 - Servers have `ARMING` for an API with safe values and without `ww_arming::Arming`: nobody can arm its levels (SRV-122).
 - `not_observed` in `GenServerConfig` and `ServerScaffoldConfig` leaves `+observe` properties out of a server (SRV-132).
 - A server without `observe_state()` gets a compile error that names the fixes (SRV-132).

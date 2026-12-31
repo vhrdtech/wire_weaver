@@ -1557,12 +1557,17 @@ impl<U: LevelUpdate, T> Drop for Observer<U, T> {
             // not connected: nothing to tell the device
             return;
         }
-        let Ok(Some(permits)) = self.transport.try_reserve_many(2) else {
-            warn!(
-                "command queue full, observe settings of {:?} not updated",
-                self.level.path
-            );
-            return;
+        let permits = match self.transport.try_reserve_many(2) {
+            Ok(Some(permits)) => permits,
+            Ok(None) => {
+                warn!(
+                    "command queue full, observe settings of {:?} not updated",
+                    self.level.path
+                );
+                return;
+            }
+            // the link is gone: nobody to tell
+            Err(_) => return,
         };
         match self.level.pending(
             &mut state,

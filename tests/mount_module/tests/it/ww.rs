@@ -226,7 +226,9 @@ async fn ww_says_that_the_module_was_replaced() {
             tv.control.lock().unwrap().overtake = Some(Loaded::Tv(Box::new(TvModule::linked())));
             let ran = tv.run(args).await;
             assert_eq!(ran.status.code(), Some(1), "{args:?}: {}", ran.out);
-            assert_eq!(ran.errors, line, "{args:?}");
+            // a command that logs its steps does so on stderr as well
+            assert!(ran.errors.ends_with(line), "{args:?}: {}", ran.errors);
+            assert!(!ran.errors.contains(" WARN "), "{args:?}: {}", ran.errors);
         }
     })
     .await;

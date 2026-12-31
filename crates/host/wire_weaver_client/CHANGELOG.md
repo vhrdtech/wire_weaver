@@ -15,6 +15,7 @@
 
 ### Fixes
 
+- An observer dropped after its link ended no longer warns of a full command queue (CLT-28).
 - A stream, credit sink or observer opened by a global trait path waits for the absolute one and gets its events (CLT-23).
 - Feature `uart` builds without `ws` again; 0.32.2 left `tokio-util` out (TR-7).
 - A starting host sends nothing until its node id is settled, so it ends no other host's connection (CBUS-27).

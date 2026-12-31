@@ -2207,6 +2207,15 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   of the workspace, the measured flash. Left out: a list for the host (`BusTime`), a refusal that the node reports on
   the bus by itself. Tests: `ww_chorus` (`time`, `bit_rate`, `discovery`), `tests/chorus` (`time`, `bus`).
   [Docs](docs/transport/can.md#whose-time-a-node-takes).
+- 🧪 **CBUS-27 One owner per role and node id** — A host announces itself once a second with its roles, allocator and time
+  leader (`HostHeartbeat`); a second host takes neither the roles nor the node id, and the programs of a hub are one
+  host. A node or a host gives up its id only to a second conflicting message, and counts frames from its own id
+  (`CanStats::own_source`). The allocator keeps unconfirmed boards in 8 places for 5 s, and moves a board only when its
+  heartbeat agrees. `ww list --can` and `ww bus watch` tell of other hosts. `ww_chorus::discovery::host`,
+  `wire_weaver_client` `can::discovery`; tests `tests/chorus` (`hosts`, `hub`), `ww_chorus` (`presence`,
+  `discovery_host`). Missing: a run with two PCs on a real bus. Left out: an announcement of a program without
+  `BusDiscovery` and of a node with the allocator's role; forged messages that repeat.
+  [Docs](docs/transport/can.md#several-hosts-on-one-bus).
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
 - 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
   change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in
@@ -2472,6 +2481,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   rates, the new item 5, `keep_bit_rate`, does. An older node stores them at once and ignores `keep_bit_rate`; a newer
   node with an older host returns after 4 s. The bytes of all other items stay. Missing: the snapshot of
   `ww_chorus_api`. [Docs](docs/transport/can.md#the-bit-rate-of-one-node).
+- ✅ **EVO-122 The announcement of a host on a bus** · `v0.5.x` — `ChorusMessage` gets the kind 13, `Host` (CBUS-27).
+  Older nodes and hosts skip it as an unknown message, so old and new ones work on one bus; an older host announces
+  nothing, so a newer one doesn't see it. Conformance case `chorus.host`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

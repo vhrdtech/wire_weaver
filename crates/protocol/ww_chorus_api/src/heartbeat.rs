@@ -1,7 +1,7 @@
-//! What every node sends once a second.
+//! What every node and every host sends once a second.
 
 use ww_api::prelude::*;
-use ww_api::shrink_wrap::un::U23;
+use ww_api::shrink_wrap::un::{U2, U23};
 use ww_si::Fixed;
 use ww_si::prefix::One;
 use ww_si::units::Second;
@@ -80,3 +80,43 @@ pub struct Heartbeat {
     pub api_hash: ApiHashBits,
 }
 // --8<-- [end:heartbeat]
+
+/// A host's program on a bus, random at each start: a host tells its own announcement from another host's by it, and of
+/// two hosts that want one thing the lower one gets it. It proves nothing: any sender can copy it.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct HostId(pub u32);
+
+/// What a host sends once a second to every node, in one classic CAN frame with the Chorus kind before it (64 bits):
+/// it is on the bus as the node id it sends from, and which roles of the bus it has (CBUS-27). A second host takes
+/// neither the node id nor the roles. A host that misses 3 of them has left.
+///
+/// The field widths are set here alone, so that the frame stays one classic CAN frame.
+// --8<-- [start:host_heartbeat]
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    sized,
+    derive(Copy, Clone, Debug, PartialEq, Eq),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct HostHeartbeat {
+    /// The host hands out the node ids.
+    pub allocator: bool,
+    /// The host sends the bus's shared time.
+    pub time_leader: bool,
+    /// The host still listens to who is there: it has no role yet, and leaves its node id to a host that has it.
+    pub starting: bool,
+    /// 0. For roles to come: who reads it ignores it.
+    pub reserved: U2,
+    /// Time since the host started on this bus.
+    pub uptime: Uptime,
+    /// The host's program.
+    pub host: HostId,
+}
+// --8<-- [end:host_heartbeat]

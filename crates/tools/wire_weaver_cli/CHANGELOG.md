@@ -3,6 +3,7 @@
 ### Features
 
 - `ww api scaffold --lock` prints a server with the lock of the device (CBUS-26).
+- `ww list --can` and `ww bus watch` tell of other hosts on the bus and shared node ids (CBUS-27).
 - `ww api scaffold --not-observed` prints a server that leaves `+observe` properties out (SRV-132).
 
 ### Fixes

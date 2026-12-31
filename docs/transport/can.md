@@ -185,7 +185,8 @@ own bus. `WW_HUB=off` connects directly.
 ### Several programs on one bus
 
 A bus has one host: one node id, one allocator, and one source of the time. Two programs that each open the interface
-would both take that part and mix up each other's answers. The [[hub]] solves this. It opens the interface once and
+are two hosts, which [settle who does what](#several-hosts-on-one-bus) but share nothing. The [[hub]] makes them one
+host. It opens the interface once and
 shares the bus between the programs.
 
 `CanBus::open_shared(name)` gives a program its part of the bus. When the user's hub runs, the program goes through it.
@@ -219,7 +220,8 @@ reason. A bus can't go through a node of another CAN bus in the hub. With `WW_HU
 for its bus as for anything else.
 
 When the hub restarts, a program attaches again by itself. A request that is sent in between fails at once. The bus
-closes when no hub is there for 10 s.
+closes when no hub is there for 10 s. A program also attaches again when the hub leaves its node id to another host,
+and goes on with the new one.
 
 In the hub, a bus has the key `can:<bus>`, and a node of it has the key `can:<bus>:<unique id>`. A node keeps this key
 when it gets another node id. `HubClient` lists the buses with their nodes in `buses().list()`.
@@ -342,6 +344,41 @@ When a node joins, reboots or sends another API hash, the host reads its `BusNod
 number, its firmware version and its API. It asks again until the node answers. A roll call reads the info of
 every node at once.
 
+### Several hosts on one bus
+
+Two PCs on one bus are two hosts. Both start with node id 63 and may both be set up to hand out node ids. Without an
+agreement they would give two boards the same id, and each would take the answers to the other for its own.
+
+A host therefore announces itself once a second, as a node does with its heartbeat. The announcement goes to All and
+is one classic frame of 8 bytes, which is less than 0.02 % of a bus at 1 Mbit/s:
+
+```rust
+--8<-- "crates/protocol/ww_chorus_api/src/heartbeat.rs:host_heartbeat"
+```
+
+A host that starts says so, and listens for 1.5 to 1.8 s before it takes a role. A host that is there answers. The
+`host` number is random and decides between two hosts that are otherwise equal: the lower one goes first.
+
+| What | Who has it |
+|---|---|
+| The node id | A board, before any host. A running host, before one that starts. Between two alike, the lower number |
+| The allocator's role | The host that has it, before one that starts. Between two that have it, the lower number |
+| The time | The leader that [the election](#who-the-leader-is) finds. The announcement only tells it |
+
+A host that doesn't get the node id takes the highest free one, for example 62. Its connections to nodes end with the
+reason, because a node knows a connection by the host's node id. A host that doesn't get the allocator's role waits,
+and takes it when the other host has been silent for 3.5 s.
+
+A running host gives up its node id or its role only when a second such message follows within 3.5 s. A single stray
+frame, or a false one, changes nothing.
+
+The programs that share a bus through the hub are one host with one announcement. A program that only listens
+(`ww list --can` without `--roll-call`) announces nothing. `ww list --can` and
+[`ww bus watch`](../reference/cli/bus.md#ww-bus-watch) show the other hosts.
+
+An earlier version of WireWeaver skips the announcement as an unknown message, so old and new nodes and hosts work on
+one bus. An old host announces nothing, so a new one can't see it: update both PCs before they share a bus.
+
 ### Node ids by plug-and-play
 
 A node without a node id sends `Allocator::allocate` with its unique id, and the node id it had last if it knows one,
@@ -357,7 +394,12 @@ order:
 3. the highest node id that is not in the table and was never heard;
 4. the highest node id that is not in the table and whose node is offline.
 
-It never gives a node id on which it hears another board, nor its own.
+It never gives a node id on which it hears another board, nor its own or that of another host.
+
+Any sender can ask for an id, in the name of any board. A board that is new to the table therefore waits in one of 8
+places (`UNCONFIRMED_MAX`). It gets into the table when its own heartbeat comes from the id it was given, and loses
+its place after 5 s without one (`UNCONFIRMED_FOR`). False requests thus take no ids for good. While they fill all 8
+places, a new board gets no answer and asks again, and a board of the table still gets its id at once.
 
 ### Fixed and movable node ids
 
@@ -392,9 +434,14 @@ another board has it. What happens then depends on the two ids:
 | Fixed, still listening | Fixed | The other board, whatever the hashes |
 | Both fixed or both movable, both in use | | The board with the lower hash |
 
-A node with a movable id drops it and asks the allocator for a new one. A node with a fixed id becomes silent instead:
-it sends nothing under that id, answers no request, and reports the conflict. The report is `Allocator::id_conflict`
-with its unique id and the node id, sent from an anonymous address every 1 to 2.05 s.
+A node that has to leave its id does so only after a second heartbeat of the same other board within 3.5 periods. After
+the first one it sends a heartbeat of its own at once, reports `Event::OwnIdHeard`, and counts it
+(`NodeDiscovery::own_id_heard`). One false heartbeat therefore changes nothing. While the node still listens, the first
+one makes it listen for longer.
+
+A node with a movable id then drops it and asks the allocator for a new one. A node with a fixed id becomes silent
+instead: it sends nothing under that id, answers no request, and reports the conflict. The report is
+`Allocator::id_conflict` with its unique id and the node id, sent from an anonymous address every 1 to 2.05 s.
 
 A silent board still runs the requests to All and to its groups, because a stop to everybody must reach it and these
 requests do not depend on its id. It answers none of them. A request to the lost id reaches only the other board.
@@ -420,9 +467,10 @@ Some conflicts take longer to show:
 
 - **Equal hashes.** Two unique ids with the same hash look to each node like its own frames once both use the id. This
   needs a simultaneous start, or two movable ids, because a listening node takes any heartbeat on its id for another
-  board's. The host catches them when it reads the node's info: the two boards answer with different unique ids, and
-  the host sends `DiscoveryEvent::Conflict`. The allocator moves one of them if the ids are movable. The board that
-  its table has on that id keeps it, else the one with the lower unique id. For fixed ids, a person calls
+  board's. The host catches them when it reads the node's info: the two boards answer with different unique ids, and the
+  host sends `DiscoveryEvent::Conflict`. The allocator moves one of them if the ids are movable, and only when the
+  heartbeat heard on that id has the hash of both unique ids. An answer that names any other board moves nobody. The
+  board that its table has on that id keeps it, else the one with the lower unique id. For fixed ids, a person calls
   `set_node_id`.
 - **Overlapping answers.** A node waits a random 0 to 65 ms before it answers an info read, because two answers at the
   same time would interleave from one source and spoil each other. About one time in 64 the
@@ -560,7 +608,8 @@ The figures below come from the same program as those of Chorus, with discovery 
 
 ### Host side { #discovery-host-side }
 
-`wire_weaver_client::can::discovery::BusDiscovery` runs discovery on a `CanBus`, from the host's own node id:
+`wire_weaver_client::can::discovery::BusDiscovery` runs discovery on a `CanBus`, from the host's own node id. While it
+runs, the host announces itself:
 
 ```rust
 --8<-- "crates/host/wire_weaver_client/src/can/tests/discovery.rs:start"
@@ -568,10 +617,12 @@ The figures below come from the same program as those of Chorus, with discovery 
 
 It keeps the roster (`roster`) and sends `DiscoveryEvent`s when a node joins, reboots, goes offline, sends its info or
 shares its node id with another board, and when a board is silent because its fixed id is in use. It also tells when a
-node [stops publishing a role](../api/chorus.md#nodes-that-stop-publishing) that the bus API gives a period. It serves the
-allocator role if the configuration says so (`allocations`, `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
-id, `keep_bit_rate` confirms [the bit rates of one node](#the-bit-rate-of-one-node), and `switch_bit_rate` changes the
-bit rate of the whole bus and says how that ended (`SwitchOutcome`).
+node [stops publishing a role](../api/chorus.md#nodes-that-stop-publishing) that the bus API gives a period. `hosts`
+lists the other hosts, with events when one comes, changes and leaves, and `OwnNodeMoved` tells that this host has
+another node id. It serves the allocator role if the configuration says so and no other host has it (`allocates`,
+`allocations`, `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by
+its unique id, `keep_bit_rate` confirms [the bit rates of one node](#the-bit-rate-of-one-node), and `switch_bit_rate`
+changes the bit rate of the whole bus and says how that ended (`SwitchOutcome`).
 
 At the shared time, `switch_bit_rate` switches the host's interface with `CanBus::set_bit_rates`. Tokio's timer has a
 step of 1 ms, so the host switches up to 1 ms after the nodes. The call returns once the bus is on one bit rate: soon
@@ -617,18 +668,36 @@ open (CBUS-12):
   change its bit rate. `IdOrigin` is a field of the message, so a sender can also claim that a person set the id.
 - A bit rate that nobody confirms is undone after 4 seconds, so a mistake cuts no node off. A sender that confirms it can.
 - A node that answers in the allocator's place, from its own node id, with node ids it chooses.
-- A flood of `Allocator::allocate` from anonymous addresses that fills the allocator's table.
-- A forged heartbeat on a node's id with a lower unique-id hash. It makes the node drop its id, or become silent if the
-  id is fixed.
+- A flood of `Allocator::allocate` that doesn't end. It keeps new boards from getting an id, but not the boards in the
+  allocator's table.
+- Two forged heartbeats in a row on a node's id with a lower unique-id hash, which make the node drop its id, or become
+  silent if the id is fixed.
+- Two forged host announcements in a row, which take the node id or the allocator's role from a host. It takes the role
+  back when the announcements stop.
 - A flood of `Allocator::id_conflict` with forged unique ids, which hides a real silent board among them.
-- `BusNode::switch_bit_rate` from any sender takes the open nodes off the bus: for 4 seconds, or for good with a `Keep`.
-  A `BusNode::switch_step` from any sender also ends or keeps a switch that runs.
-- An info answer with a forged unique id, which makes the allocator move a board off its node id.
+- `BusNode::switch_bit_rate` from any sender, which takes the open nodes that commit to it off the bus: for 4 seconds, or
+  for good with a `Keep`. A `BusNode::switch_step` from any sender also ends or keeps a switch that runs.
+- An info answer with a forged unique id that has the 16-bit hash of the board's heartbeat, which makes the allocator
+  move a board off its node id.
 - A forged `TimeSync` with a better quality, 0 being the best, which moves the clock of every node that follows the bus.
   This also moves the moment at which a request at a shared time or a bit rate switch happens. A node with a
   [list of leaders](#whose-time-a-node-takes) ignores the sync of any other node, but not one forged with the node id
   of a listed leader.
 - Daily control: every sender can move what a node drives, also on a locked node.
+
+The following change nothing, whether they are an accident or an attack:
+
+- One heartbeat or one host announcement on a used node id
+- A burst of false allocation requests, which expire after 5 s
+- An info answer that disagrees with the board's heartbeat
+- A second host with the same node id or the allocator's role, see
+  [Several hosts on one bus](#several-hosts-on-one-bus)
+
+A frame with a receiver's own node id as its source is counted in [`CanStats::own_source`](#lost-and-repeated-frames).
+A counter that grows shows that another sender uses the id.
+
+A host announces itself only while `BusDiscovery` runs. A program that only opens a connection to a node, or a node
+that serves the allocator's role itself, announces nothing.
 
 ## The time of the bus
 
@@ -1061,6 +1130,7 @@ The receiver counts what it drops in `CanStats`. A node reads them with `CanSour
 | `gaps` | After a gap in their sender's counts: frames to other destinations, or lost ones |
 | `foreign` | Of other protocols: a standard identifier, bit 23 clear (Cyphal), or a frame of the other form |
 | `not_for_us` | Of the bus link to another destination, or from a source that is no node id |
+| `own_source` | From the receiver's own node id: another sender on the bus uses it too |
 
 A gap in a sender's counts drops the split message that the sender's class was assembling. The framer is told of the
 gap before it takes the frame, so the frame after a gap can start a new message. The CRC-16 of a split message

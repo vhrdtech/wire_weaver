@@ -963,3 +963,29 @@ async fn a_board_on_a_fixed_id_in_use_is_silent_until_set_node_id_names_it() {
         })
         .await
 }
+
+/// The nodes know a connection by the host's node id: with another one it ends, and the bus stays open.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_leaves_its_node_id_to_another_ends_its_connections_with_the_reason() {
+    let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+    let host = |number: u32| {
+        let interface = SimInterface::new(bus.attach(ww_can_sim::NodeConfig::default()), false);
+        let config = CanBusConfig::new()
+            .first_counts([0; PRIORITY_LEVELS])
+            .host_id(HostId(number));
+        CanBus::attach(format!("discovery moves {number}"), interface, config).unwrap()
+    };
+    let (stays, moves) = (host(1), host(2));
+    let _stays = BusDiscovery::start(&stays, DiscoveryConfig::new());
+    let _moves = BusDiscovery::start(&moves, DiscoveryConfig::new());
+    let node = can_id(id(5));
+    let (_tx, mut rx) = moves.open(node, 64, ClientTap::default()).unwrap();
+    let ended = rx.read_message().await.unwrap_err();
+    assert!(
+        ended.contains("it is node 62 now: connect again"),
+        "{ended}"
+    );
+    assert_eq!((stays.own(), moves.own()), (can_id(id(63)), can_id(id(62))));
+    assert_eq!(moves.closed(), None);
+    assert!(moves.open(node, 64, ClientTap::default()).is_ok());
+}

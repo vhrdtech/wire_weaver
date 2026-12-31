@@ -602,6 +602,9 @@ pub struct CanStats {
     /// Frames of the bus link for another destination, from a source that is no node id, from an anonymous source to
     /// another destination than the allocator, or from this node's own id on another channel than Data1.
     pub not_for_us: u32,
+    /// Frames from this node's own id, on any channel and to any destination: another sender has the id too. Those that
+    /// are dropped count in `not_for_us` as well.
+    pub own_source: u32,
 }
 
 /// A frame of the bus link for this receiver, see [CanReceiver::receive].
@@ -671,6 +674,7 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
                 gaps: 0,
                 foreign: 0,
                 not_for_us: 0,
+                own_source: 0,
             },
             _form: PhantomData,
         }
@@ -743,6 +747,9 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
             self.stats.foreign = self.stats.foreign.wrapping_add(1);
             return None;
         };
+        if self.own.is_some_and(|own| own.get() == can_id.source) {
+            self.stats.own_source = self.stats.own_source.wrapping_add(1);
+        }
         let Some(source) = SourceId::new(can_id.source).filter(|s| self.takes(&can_id, *s)) else {
             self.stats.not_for_us = self.stats.not_for_us.wrapping_add(1);
             return None;
@@ -1146,9 +1153,23 @@ mod tests {
                 gaps: 1,
                 foreign: 2,
                 not_for_us: 3,
+                own_source: 1,
                 ..CanStats::default()
             }
         );
+    }
+
+    #[test]
+    fn frames_from_the_own_id_are_counted_delivered_or_not() {
+        let mut rx = CanReceiver::<64, 8>::new(CanNodeId::new(5).unwrap());
+        assert!(rx.receive(data1(ALL, 5, 0), true, &[0; 8]).is_some());
+        assert!(rx.receive(data1(6, 5, 1), true, &[0; 8]).is_none());
+        assert!(rx.receive(data1(ALL, 6, 0), true, &[0; 8]).is_some());
+        assert_eq!((rx.stats().own_source, rx.stats().not_for_us), (2, 1));
+        // under another id they are another node's
+        rx.set_own(CanNodeId::new(7));
+        assert!(rx.receive(data1(ALL, 5, 2), true, &[0; 8]).is_some());
+        assert_eq!(rx.stats().own_source, 2);
     }
 
     fn data1(destination: u8, source: u8, count: u8) -> u32 {

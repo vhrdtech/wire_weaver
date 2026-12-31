@@ -424,6 +424,7 @@ mod node {
                     source: None,
                     node: None,
                     conflict: None,
+                    own_id_heard: None,
                     bit_rate: None,
                 },
                 time: self.time,
@@ -546,7 +547,8 @@ mod node {
         /// What discovery told the node to do since the last call. A new node id comes first: the firmware keeps it
         /// over reboots, the server moves the node to it on the medium. An id conflict is for the fault lamp, which
         /// follows [NodeDiscovery::conflict]. A bit rate is the firmware's to set in
-        /// the CAN controller, and in its settings only for [Event::SetBitRate]. Asked after each `handle`.
+        /// the CAN controller, and in its settings only for [Event::SetBitRate]. [Event::OwnIdHeard] comes last and is
+        /// for a counter or a log. Asked after each `handle`.
         pub fn take_event(&mut self) -> Option<Event> {
             let discovery = &mut self.discovery;
             discovery
@@ -555,6 +557,7 @@ mod node {
                 .map(Event::NodeId)
                 .or_else(|| discovery.conflict.take().map(Event::IdConflict))
                 .or_else(|| discovery.bit_rate.take())
+                .or_else(|| discovery.own_id_heard.take().map(Event::OwnIdHeard))
         }
     }
 
@@ -623,6 +626,7 @@ mod node {
         source: Option<Source>,
         node: Option<Option<KeptId>>,
         conflict: Option<NodeId>,
+        own_id_heard: Option<NodeId>,
         bit_rate: Option<Event>,
     }
 
@@ -632,8 +636,10 @@ mod node {
                 Event::NodeId(node) => {
                     self.node = Some(node);
                     self.conflict = None;
+                    self.own_id_heard = None;
                 }
                 Event::IdConflict(node) => self.conflict = Some(node),
+                Event::OwnIdHeard(node) => self.own_id_heard = Some(node),
                 // the last one stands: a kept bit rate is taken too, and a return undoes a trial
                 Event::SetBitRate(_) | Event::TryBitRate(_) | Event::ReturnBitRate => {
                     self.bit_rate = Some(event);

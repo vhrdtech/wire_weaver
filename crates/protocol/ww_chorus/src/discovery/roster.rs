@@ -169,6 +169,14 @@ impl<const N: usize> Roster<N> {
         self.own
     }
 
+    /// The roster's node is `own` from now on: a board heard on that id before is forgotten.
+    pub fn set_own(&mut self, own: NodeId) {
+        self.own = own;
+        if let Some(slot) = self.slots.get_mut(own.0.0 as usize) {
+            *slot = None;
+        }
+    }
+
     /// The node `node`, online or not, if it was ever heard.
     pub fn get(&self, node: NodeId) -> Option<&Member> {
         self.slots

@@ -11,23 +11,69 @@
 //! 4. the highest id not in the table whose node is offline.
 //!
 //! An id is never given while the [Roster] hears another board (another unique-id hash) on it, nor the allocator's
-//! own. With every id taken a request gets no answer, and its node asks again. The table lives as long as the
+//! own or another host's ([IdAllocator::set_hosts]). With every id taken a request gets no answer, and its node asks
+//! again.
+//!
+//! A board that asks isn't in the table yet: anybody can ask, in any board's name. It waits in one of
+//! [UNCONFIRMED_MAX] places for [UNCONFIRMED_FOR], and gets into the table with its own heartbeat from the id it was
+//! given ([IdAllocator::heard]). With every place taken a board that is not in the table gets no answer until one is
+//! free. So requests that nobody stands behind take no ids for longer than that, and a board of the table gets its id
+//! whatever else is asked.
+//!
+//! The table lives as long as the
 //! allocator; a host that keeps it over restarts reads [IdAllocator::entries] and fills it with
 //! [IdAllocator::insert].
 
 use wire_weaver::prelude::*;
 use ww_chorus_api::args::{AllocateArgs, allocator};
-use ww_chorus_api::{IdOrigin, NodeId, UniqueId};
+use ww_chorus_api::{Heartbeat, IdOrigin, NodeId, UniqueId};
+use ww_si::Micros;
+use ww_si::origins::DeviceMicros;
 
+use super::host::HOSTS_MAX;
 use super::roster::Roster;
 use super::{ALLOCATOR_GID, Destination, Source, Transmit, request};
 use crate::{ChorusMessage, ChorusTarget};
+
+/// The boards that were given an id and didn't send a heartbeat from it yet, at most.
+pub const UNCONFIRMED_MAX: usize = 8;
+
+/// How long a board has to send a heartbeat from the id it was given. It sends one at once, so this is for lost
+/// frames: a board that heard no answer asks again after 2.05 s at most.
+pub const UNCONFIRMED_FOR: Micros<u64> = Micros::new(5_000_000);
+
+/// What a board without a node id asks for, `None` for another message or one that can't be read.
+pub fn allocation(message: &ChorusMessage<'_>) -> Option<AllocateArgs> {
+    let ChorusMessage::Call {
+        target: ChorusTarget::Item { trait_gid, item },
+        args,
+        ..
+    } = message
+    else {
+        return None;
+    };
+    if *trait_gid != ALLOCATOR_GID || item.get().0 != allocator::ALLOCATE {
+        return None;
+    }
+    AllocateArgs::from_ww_bytes(args.0).ok()
+}
+
+/// A board that was given an id and wasn't heard on it yet.
+#[derive(Copy, Clone, Debug)]
+struct Unconfirmed {
+    unique_id: UniqueId,
+    node: NodeId,
+    /// Raw µs since boot. Asking again doesn't extend it
+    expires: u64,
+}
 
 /// The node ids of a bus by unique id, `N - 1` the highest (64 on CAN, like the [Roster] it reads). In a `static`
 /// on a node (`const fn new`).
 pub struct IdAllocator<const N: usize> {
     own: NodeId,
     owners: [Option<UniqueId>; N],
+    unconfirmed: [Option<Unconfirmed>; UNCONFIRMED_MAX],
+    hosts: [Option<NodeId>; HOSTS_MAX],
 }
 
 impl<const N: usize> IdAllocator<N> {
@@ -36,7 +82,36 @@ impl<const N: usize> IdAllocator<N> {
         IdAllocator {
             own,
             owners: [None; N],
+            unconfirmed: [None; UNCONFIRMED_MAX],
+            hosts: [None; HOSTS_MAX],
         }
+    }
+
+    /// The allocator is on node `own` from now on.
+    pub fn set_own(&mut self, own: NodeId) {
+        self.own = own;
+    }
+
+    /// The node ids of the other hosts on the bus now, which it never gives out. More than [HOSTS_MAX] are not taken.
+    pub fn set_hosts(&mut self, hosts: impl IntoIterator<Item = NodeId>) {
+        self.hosts = [None; HOSTS_MAX];
+        for (slot, host) in self.hosts.iter_mut().zip(hosts) {
+            *slot = Some(host);
+        }
+    }
+
+    /// Whether a board of the table, or one that waits for its heartbeat, has `node`.
+    pub fn is_given(&self, now: DeviceMicros<u64>, node: NodeId) -> bool {
+        let owned = self.owners.get(node.0.0 as usize);
+        owned.is_some_and(Option::is_some)
+            || self.waiting(now.raw()).any(|board| board.node == node)
+    }
+
+    fn waiting(&self, now: u64) -> impl Iterator<Item = &Unconfirmed> {
+        self.unconfirmed
+            .iter()
+            .flatten()
+            .filter(move |board| now < board.expires)
     }
 
     /// Gives `node` to the board `unique_id` in the table, from a table kept over restarts or a static plan; it
@@ -67,71 +142,86 @@ impl<const N: usize> IdAllocator<N> {
             .filter_map(|(index, owner)| Some((node_id(index), (*owner)?)))
     }
 
-    /// Takes a Chorus message received from `source`: an allocation request gets its answer written into `buf`
-    /// (96 bytes hold it), to send from the allocator's node id. `None` for every other message, and when every
-    /// node id is taken.
+    /// Takes a Chorus message received at `now`: an allocation request gets its answer written into `buf`
+    /// (96 bytes hold it), to send from the allocator's node id. `None` for every other message, when every
+    /// node id is taken, and when [UNCONFIRMED_MAX] boards wait already.
     pub fn handle<'b>(
         &mut self,
+        now: DeviceMicros<u64>,
         message: &ChorusMessage<'_>,
         roster: &mut Roster<N>,
         buf: &'b mut [u8],
     ) -> Option<Transmit<'b>> {
-        let ChorusMessage::Call {
-            target: ChorusTarget::Item { trait_gid, item },
-            args,
-            ..
-        } = message
-        else {
-            return None;
-        };
-        if *trait_gid != ALLOCATOR_GID || item.get().0 != allocator::ALLOCATE {
-            return None;
-        }
-        let args = AllocateArgs::from_ww_bytes(args.0).ok()?;
-        let node = self.pick(args.unique_id, args.preferred, roster)?;
+        let args = allocation(message)?;
+        let node = self.give(now.raw(), args.unique_id, args.preferred, roster)?;
         self.answer(args.unique_id, node, roster, buf)
+    }
+
+    /// Takes a heartbeat from `node`: a board that was given that id, by the hash of its unique id, gets into the table
+    /// with it, and out of the place the table had for it. Returns the board.
+    pub fn heard(
+        &mut self,
+        now: DeviceMicros<u64>,
+        node: NodeId,
+        heartbeat: &Heartbeat,
+    ) -> Option<UniqueId> {
+        let is_heard = |board: &Unconfirmed| {
+            now.raw() < board.expires
+                && board.node == node
+                && board.unique_id.hash() == heartbeat.uid_hash
+        };
+        let place = self
+            .unconfirmed
+            .iter_mut()
+            .find(|place| place.as_ref().is_some_and(is_heard))?;
+        let unique_id = place.take()?.unique_id;
+        self.insert(unique_id, node).then_some(unique_id)
     }
 
     /// Moves one of two boards that answered as `node` ([RosterEvent::Conflict](super::roster::RosterEvent)) to
     /// another id: the board the table has on `node` keeps it, else the one with the lower unique id. The answer is
-    /// written into `buf`, `None` when every node id is taken, and when the ids are fixed: a person resolves it with
-    /// [request::set_node_id].
+    /// written into `buf`. The table follows with the board's heartbeat from its new id ([IdAllocator::heard]).
+    ///
+    /// `None` when every node id is taken, when the ids are fixed (a person resolves it with
+    /// [request::set_node_id]), and when the heartbeats from `node` don't agree with both boards, by the hashes of
+    /// their unique ids: boards with other hashes settle it themselves, and an answer that no heartbeat stands behind
+    /// moves nobody.
     pub fn resolve<'b>(
         &mut self,
+        now: DeviceMicros<u64>,
         node: NodeId,
         unique_ids: [UniqueId; 2],
         roster: &mut Roster<N>,
         buf: &'b mut [u8],
     ) -> Option<Transmit<'b>> {
+        let member = roster.get(node).filter(|member| member.online)?;
         // both alike: of a fixed and a movable one the nodes themselves move the movable one
-        if roster
-            .get(node)
-            .is_some_and(|member| member.heartbeat.fixed)
-        {
+        if member.heartbeat.fixed {
+            return None;
+        }
+        let hash = member.heartbeat.uid_hash;
+        if unique_ids.iter().any(|unique_id| unique_id.hash() != hash) {
             return None;
         }
         let [a, b] = unique_ids;
-        let index = node.0.0 as usize;
-        let table = self.owners.get(index).copied().flatten();
+        let table = self.owners.get(node.0.0 as usize).copied().flatten();
         let (keeper, mover) = if table == Some(b) || (table != Some(a) && b < a) {
             (b, a)
         } else {
             (a, b)
         };
         self.insert(keeper, node);
-        self.forget(mover);
-        let moved = self.pick(mover, None, roster)?;
+        let moved = self.give(now.raw(), mover, None, roster)?;
         self.answer(mover, moved, roster, buf)
     }
 
     fn answer<'b>(
-        &mut self,
+        &self,
         unique_id: UniqueId,
         node: NodeId,
         roster: &mut Roster<N>,
         buf: &'b mut [u8],
     ) -> Option<Transmit<'b>> {
-        self.insert(unique_id, node);
         Some(Transmit {
             source: Source::Node(self.own),
             destination: Destination::All,
@@ -145,30 +235,73 @@ impl<const N: usize> IdAllocator<N> {
         })
     }
 
-    fn pick(
-        &self,
+    /// The id for `unique_id`: the table's, or one it is to be heard on, for which it gets a place.
+    fn give(
+        &mut self,
+        now: u64,
         unique_id: UniqueId,
         preferred: Option<NodeId>,
         roster: &Roster<N>,
     ) -> Option<NodeId> {
-        let free_for = |node: NodeId| {
-            let index = node.0.0 as usize;
-            index != 0
-                && index < N
-                && node != self.own
-                && self.owners[index].is_none_or(|owner| owner == unique_id)
-                && roster.get(node).is_none_or(|member| {
-                    !member.online || member.heartbeat.uid_hash == unique_id.hash()
-                })
-        };
+        let is_free = |node: &NodeId| self.is_free(now, unique_id, *node, roster);
+        if let Some(node) = self.node_of(unique_id).filter(is_free) {
+            return Some(node);
+        }
+        let current = |place: &Option<Unconfirmed>| place.filter(|board| now < board.expires);
+        let own_place = self
+            .unconfirmed
+            .iter()
+            .position(|place| current(place).is_some_and(|board| board.unique_id == unique_id));
+        let index = own_place.or_else(|| {
+            let mut places = self.unconfirmed.iter();
+            places.position(|place| current(place).is_none())
+        })?;
+        let known = self.unconfirmed[index].filter(|_| own_place.is_some());
+        let node = known
+            .map(|board| board.node)
+            .filter(is_free)
+            .or_else(|| self.pick(now, unique_id, preferred, roster))?;
+        let expires = known.map_or(now + UNCONFIRMED_FOR.get(), |board| board.expires);
+        self.unconfirmed[index] = Some(Unconfirmed {
+            unique_id,
+            node,
+            expires,
+        });
+        Some(node)
+    }
+
+    /// Whether `node` can be the id of `unique_id`: nobody else has it, or is to be heard on it.
+    fn is_free(&self, now: u64, unique_id: UniqueId, node: NodeId, roster: &Roster<N>) -> bool {
+        let index = node.0.0 as usize;
+        index != 0
+            && index < N
+            && node != self.own
+            && !self.hosts.contains(&Some(node))
+            && self.owners[index].is_none_or(|owner| owner == unique_id)
+            && !self
+                .waiting(now)
+                .any(|board| board.node == node && board.unique_id != unique_id)
+            && roster.get(node).is_none_or(|member| {
+                !member.online || member.heartbeat.uid_hash == unique_id.hash()
+            })
+    }
+
+    /// An id for a board that gets another one than the table's.
+    fn pick(
+        &self,
+        now: u64,
+        unique_id: UniqueId,
+        preferred: Option<NodeId>,
+        roster: &Roster<N>,
+    ) -> Option<NodeId> {
+        let is_free = |node: &NodeId| self.is_free(now, unique_id, *node, roster);
         let highest = |also: &dyn Fn(NodeId) -> bool| {
             (1..N).rev().map(node_id).find(|node| {
-                free_for(*node) && self.owners[node.0.0 as usize].is_none() && also(*node)
+                is_free(node) && self.owners[node.0.0 as usize].is_none() && also(*node)
             })
         };
-        self.node_of(unique_id)
-            .filter(|node| free_for(*node))
-            .or(preferred.filter(|node| free_for(*node)))
+        preferred
+            .filter(is_free)
             .or_else(|| highest(&|node| roster.get(node).is_none()))
             .or_else(|| highest(&|_| true))
     }

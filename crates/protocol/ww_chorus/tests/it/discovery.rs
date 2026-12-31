@@ -714,17 +714,26 @@ fn the_lower_uid_hash_keeps_the_id() {
             Source::Node(node(5)),
             &heartbeat_from(high.hash(), false)
         ),
-        None
+        Some(Event::OwnIdHeard(node(5)))
     );
     assert_eq!(keeper.node(), Some(node(5)));
     let (source, _, bytes) = sent(&mut keeper, now).expect("a heartbeat at once");
     assert_eq!(source, Source::Node(node(5)));
     assert_eq!(heartbeat_of(&bytes).uid_hash, low.hash());
 
+    // the first one makes it speak up, which a keeper that is there answers at once
+    let first = handle(&mut loser, now, Source::Node(node(5)), &bytes);
+    assert_eq!(first, Some(Event::OwnIdHeard(node(5))));
+    assert_eq!(loser.node(), Some(node(5)));
+    let (source, _, own) = sent(&mut loser, now).expect("a heartbeat at once");
+    assert_eq!(source, Source::Node(node(5)));
+    handle(&mut keeper, now, source, &own);
+    let (_, _, again) = sent(&mut keeper, now).expect("a heartbeat at once");
     assert_eq!(
-        handle(&mut loser, now, Source::Node(node(5)), &bytes),
+        handle(&mut loser, now, Source::Node(node(5)), &again),
         Some(Event::NodeId(None))
     );
+    assert_eq!(keeper.node(), Some(node(5)));
     assert_eq!(loser.node(), None);
     assert!(matches!(loser.source(), Source::Anonymous(_)));
     let retry = loser.poll_at();
@@ -806,12 +815,17 @@ fn a_newcomer_with_a_fixed_id_in_use_reports_it_and_sends_nothing_else() {
         let mut d = NodeDiscovery::new(config(uid), kept, None, 7);
         assert_eq!(sent(&mut d, ms(0)), None);
         let there = heartbeat_from(hash, true);
+        // it listens on after the first, whose second comes a period later
         let event = handle(&mut d, ms(700), Source::Node(node(5)), &there);
+        assert_eq!((event, d.node(), d.conflict()), (None, None, None));
+        assert!(d.poll_at() > ms(1700), "{:?}", d.poll_at());
+        assert_eq!(sent(&mut d, ms(1700)), None);
+        let event = handle(&mut d, ms(1700), Source::Node(node(5)), &there);
         assert_eq!(event, Some(Event::IdConflict(node(5))));
         assert_eq!((d.node(), d.conflict()), (None, Some(node(5))));
 
         // reported at once and again, from an anonymous source to the allocator
-        let mut last = ms(700);
+        let mut last = ms(1700);
         for wait in [0..=65_535, 1_000_000..=2_048_575, 1_000_000..=2_048_575] {
             let at = d.poll_at();
             assert!(wait.contains(&(at.raw() - last.raw())), "{at:?}");
@@ -861,8 +875,12 @@ fn of_two_fixed_ids_in_use_the_lower_uid_hash_keeps_it() {
     let (mut d, now) = settled(uid);
     let higher = UidHash(uid.hash().0 + 1);
     let event = handle(&mut d, now, at_five, &heartbeat_from(higher, true));
-    assert_eq!((event, d.poll_at()), (None, now), "a heartbeat at once");
+    let heard = Some(Event::OwnIdHeard(node(5)));
+    assert_eq!((event, d.poll_at()), (heard, now), "a heartbeat at once");
     let lower = UidHash(uid.hash().0 - 1);
+    let event = handle(&mut d, now, at_five, &heartbeat_from(lower, true));
+    assert_eq!((event, d.poll_at()), (heard, now), "a heartbeat at once");
+    assert_eq!(d.node(), Some(node(5)));
     let event = handle(&mut d, now, at_five, &heartbeat_from(lower, true));
     assert_eq!(event, Some(Event::IdConflict(node(5))));
     assert_eq!((d.node(), d.conflict()), (None, Some(node(5))));
@@ -871,6 +889,69 @@ fn of_two_fixed_ids_in_use_the_lower_uid_hash_keeps_it() {
     let (mut d, now) = settled(uid);
     let event = handle(&mut d, now, at_five, &heartbeat_from(uid.hash(), true));
     assert_eq!(event, None);
+    assert_eq!(d.node(), Some(node(5)));
+    assert_eq!(d.own_id_heard().get(), 1, "counted all the same");
+}
+
+/// What one false or stray heartbeat, or several of different boards, can do to a node that uses its id: nothing.
+#[test]
+fn a_single_heartbeat_from_its_own_id_takes_no_node_s_id() {
+    let uid = unique_id(22);
+    let at_five = Source::Node(node(5));
+    for origin in [IdOrigin::Set, IdOrigin::Allocated] {
+        let kept = KeptId {
+            node: node(5),
+            origin,
+        };
+        let mut d = NodeDiscovery::new(config(uid), Some(kept), None, 7);
+        all_sent(&mut d, ms(0));
+        all_sent(&mut d, ms(1_800));
+        let heard = Some(Event::OwnIdHeard(node(5)));
+        let mut now = 2_000;
+        for hash in [0, 1, 0] {
+            // another board's in between starts it over
+            let event = handle(
+                &mut d,
+                ms(now),
+                at_five,
+                &heartbeat_from(UidHash(hash), true),
+            );
+            assert_eq!(event, heard);
+            assert_eq!((d.node(), d.conflict()), (Some(node(5)), None));
+            let beats = all_sent(&mut d, ms(now));
+            assert_eq!(beats.len(), 1, "it tells the other board");
+            now += 1_000;
+        }
+        now += 3_600;
+        let event = handle(&mut d, ms(now), at_five, &heartbeat_from(UidHash(0), true));
+        assert_eq!(event, heard);
+        assert_eq!(d.node(), Some(node(5)));
+        assert_eq!(d.own_id_heard().get(), 4);
+        // the second within 3.5 periods takes it
+        let event = handle(
+            &mut d,
+            ms(now + 3_500),
+            at_five,
+            &heartbeat_from(UidHash(0), true),
+        );
+        let lost = match origin {
+            IdOrigin::Allocated => Event::NodeId(None),
+            _ => Event::IdConflict(node(5)),
+        };
+        assert_eq!(event, Some(lost));
+    }
+}
+
+/// A node that listens takes its fixed id after one heartbeat from it that never comes again.
+#[test]
+fn a_single_heartbeat_keeps_no_listening_node_from_its_fixed_id() {
+    let uid = unique_id(23);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::set(node(5))), None, 7);
+    assert_eq!(sent(&mut d, ms(0)), None);
+    let there = heartbeat_from(UidHash(0), true);
+    assert_eq!(handle(&mut d, ms(700), Source::Node(node(5)), &there), None);
+    let now = listened(&mut d, ms(700), uid);
+    assert_eq!(all_sent(&mut d, now).len(), 1);
     assert_eq!(d.node(), Some(node(5)));
 }
 
@@ -882,7 +963,8 @@ fn a_fixed_id_beats_a_movable_one_whatever_the_hashes() {
         // in use
         let (mut d, now) = settled(uid);
         let movable = heartbeat_from(hash, false);
-        assert_eq!(handle(&mut d, now, at_five, &movable), None);
+        let heard = Some(Event::OwnIdHeard(node(5)));
+        assert_eq!(handle(&mut d, now, at_five, &movable), heard);
         assert_eq!((d.node(), d.poll_at()), (Some(node(5)), now));
 
         // while it listens: it takes the id at once
@@ -899,7 +981,8 @@ fn a_fixed_id_beats_a_movable_one_whatever_the_hashes() {
         let mut d = NodeDiscovery::new(config(uid), kept, None, 7);
         all_sent(&mut d, ms(0));
         let fixed = heartbeat_from(hash, true);
-        let event = handle(&mut d, ms(300), at_five, &fixed);
+        assert_eq!(handle(&mut d, ms(300), at_five, &fixed), heard);
+        let event = handle(&mut d, ms(301), at_five, &fixed);
         assert_eq!(event, Some(Event::NodeId(None)));
         assert_eq!((d.node(), d.conflict()), (None, None));
     }
@@ -922,7 +1005,9 @@ fn a_setting_overrides_who_gave_the_id() {
         // past the listening: 1.5 s and up to 262 ms
         all_sent(&mut d, ms(1_800));
         let fixed = heartbeat_from(UidHash(0), true);
-        handle(&mut d, ms(1_900), Source::Node(node(5)), &fixed)
+        let first = handle(&mut d, ms(1_900), Source::Node(node(5)), &fixed);
+        assert_eq!(first, Some(Event::OwnIdHeard(node(5))));
+        handle(&mut d, ms(1_901), Source::Node(node(5)), &fixed)
     };
     let moves = Some(Event::NodeId(None));
     let stays = Some(Event::IdConflict(node(5)));

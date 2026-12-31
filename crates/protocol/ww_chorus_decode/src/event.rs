@@ -222,6 +222,8 @@ pub enum Action {
     Refuse,
     /// Tells that a node is there and how it is doing.
     Heartbeat,
+    /// Tells that a host is there and which roles it has.
+    Host,
     /// Tells the bus's shared time.
     TimeSync,
     /// Is part of a bulk transfer.
@@ -259,6 +261,7 @@ impl fmt::Display for Message {
             Action::Reply => write!(f, "reply {subject}: {detail}")?,
             Action::Refuse => write!(f, "refuse {subject}: {detail}")?,
             Action::Heartbeat => write!(f, "heartbeat: {detail}")?,
+            Action::Host => write!(f, "host: {detail}")?,
             Action::TimeSync => write!(f, "time sync: {detail}")?,
             Action::Bulk => write!(f, "bulk {detail}")?,
             Action::Unreadable => write!(f, "unreadable: {detail}")?,

@@ -10,6 +10,11 @@
 //! [BusDiscovery::watch_liveliness] follows what the nodes publish too (CBUS-10): a node that is online, and doesn't
 //! publish a role within the period the bus API declares, is flagged with [DiscoveryEvent::PublishMissed].
 //!
+//! A host with another role than [Role::Listener] announces itself once a second (CBUS-27). It listens to who is there
+//! for 1.5 to 1.8 s first, and takes neither the role of the allocator from another host that has it nor its node id:
+//! [BusDiscovery::hosts], [DiscoveryEvent::Allocates], [DiscoveryEvent::OwnNodeMoved]. All discoveries on one [CanBus]
+//! are one host.
+//!
 //! On a bus the ww hub shares ([CanBus::open_shared]) the hub reads the infos and serves the allocator, once for all
 //! programs that ask for it by their [Role]; each program's discovery follows the heartbeats itself.
 //!
@@ -27,13 +32,16 @@ use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::shrink_wrap::prelude::*;
 use ww_chorus::ChorusMessage;
-use ww_chorus::discovery::allocator::IdAllocator;
+use ww_chorus::discovery::allocator::{IdAllocator, UNCONFIRMED_MAX, allocation};
 use ww_chorus::discovery::bit_rate::{BitRateSwitch, HostStep, LEAD_MIN};
 pub use ww_chorus::discovery::bit_rate::{CallOff, SwitchOutcome};
+pub use ww_chorus::discovery::host::OtherHost;
 pub use ww_chorus::discovery::roster::{LongUptime, Member, SilentBoard};
 use ww_chorus::discovery::roster::{Roster, RosterEvent};
 use ww_chorus::discovery::{Destination, PseudoId, Source, Transmit, request};
-pub use ww_chorus::ww_chorus_api::{BusBitRates, IdOrigin, NodeId, NodeInfoOwned, UniqueId};
+pub use ww_chorus::ww_chorus_api::{
+    BusBitRates, HostId, IdOrigin, NodeId, NodeInfoOwned, UniqueId,
+};
 use ww_si::Millis;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_version::GlobalTypeId;
@@ -41,6 +49,7 @@ use ww_version::GlobalTypeId;
 use liveliness::Liveliness;
 pub use liveliness::{PublishMiss, RoleLiveliness};
 
+use super::presence::Membership;
 use super::{ALL, ALLOCATOR, CanBus, ChorusPort, ChorusRecvError, SourceId, random_below};
 
 #[cfg(feature = "hub")]
@@ -48,7 +57,7 @@ mod follow;
 mod liveliness;
 
 /// One past the highest node id of CAN, the size of the roster and the allocator's table.
-const NODES: usize = ww_link::can::LAST_NODE as usize + 1;
+pub(super) const NODES: usize = ww_link::can::LAST_NODE as usize + 1;
 
 /// Room for any message discovery sends.
 const MESSAGE_MAX: usize = 128;
@@ -60,7 +69,7 @@ const EVENTS_MAX: usize = 256;
 const ROLL_CALL_ANSWERS_WAIT: Duration = Duration::from_millis(1500);
 
 /// The priority of discovery's messages.
-const PRIORITY: Priority = Priority::NORMAL;
+pub(super) const PRIORITY: Priority = Priority::NORMAL;
 
 /// How often [BusDiscovery::keep_bit_rate] sends its message: a lost copy costs nothing.
 pub const KEEP_COPIES: u32 = 3;
@@ -84,7 +93,7 @@ pub enum Role {
     Listener,
     /// Reads the info of each node that joins.
     Host,
-    /// The host that also serves the allocator role.
+    /// The host that also serves the allocator role, once no other host on the bus does.
     Allocator,
 }
 
@@ -144,8 +153,8 @@ impl DiscoveryConfig {
         self
     }
 
-    /// The host serves the allocator role. One allocator per bus: a node with the role and the host would both
-    /// answer.
+    /// The host serves the allocator role, once it listened whether another host does ([DiscoveryEvent::Allocates]). A
+    /// node with the role doesn't announce it: the node and the host would both answer.
     pub const fn allocator(mut self, allocator: bool) -> Self {
         self.allocator = allocator;
         self
@@ -201,6 +210,19 @@ pub enum DiscoveryEvent {
         /// How long it did not, from [PublishMiss::since] on.
         quiet_for: Duration,
     },
+    /// Another host is on the bus.
+    HostHeard(OtherHost),
+    /// Another host has other roles or another node id than before.
+    HostChanged(OtherHost),
+    /// Another host was silent for 3 and a half periods.
+    HostLeft(OtherHost),
+    /// This host hands out the node ids from now on, or not any more: another host does.
+    Allocates(bool),
+    /// Another host or a board has this host's node id, so this host took a free one. Its connections to nodes through
+    /// the bus ended.
+    OwnNodeMoved { from: NodeId, to: NodeId },
+    /// Another host or a board has this host's node id, and no other id is free: both use it.
+    OwnNodeShared(NodeId),
 }
 
 /// What [listen] heard of one node.
@@ -221,6 +243,10 @@ pub struct Heard {
     pub conflicts: Vec<(NodeId, [UniqueId; 2])>,
     /// Boards that stay silent, because another board uses their fixed node id.
     pub silent: Vec<SilentBoard>,
+    /// The other hosts on the bus. One that only listens, or of an earlier version, doesn't tell.
+    pub hosts: Vec<OtherHost>,
+    /// This host's node id before and now, when another host or a board turned out to have the first one.
+    pub moved: Option<(NodeId, NodeId)>,
     /// Why the bus closed before the listening was over: what is heard may lack nodes. `None` when it stayed open.
     pub closed: Option<String>,
 }
@@ -233,6 +259,7 @@ pub struct Heard {
 ///
 /// Outside of a tokio runtime.
 pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
+    let own = bus.own();
     let (discovery, mut events) =
         BusDiscovery::start_with_events(bus, DiscoveryConfig::new().listen_only(true));
     let mut heard = Heard::default();
@@ -245,6 +272,9 @@ pub async fn listen(bus: &CanBus, window: Duration, roll_call: bool) -> Heard {
     }
     heard.closed = (!is_open).then(|| discovery.stop_reason());
     heard.silent = discovery.silent();
+    heard.hosts = discovery.hosts();
+    let own = [own, bus.own()].map(|own| node_id(own.get()));
+    heard.moved = (own[0] != own[1]).then_some((own[0], own[1]));
     heard.nodes = discovery
         .roster()
         .into_iter()
@@ -319,6 +349,12 @@ struct State {
     role: Role,
     /// Since the host first had the role: its table stays while the host has another
     allocator: Option<IdAllocator<NODES>>,
+    /// The host hands out the node ids: no other host does
+    allocates: bool,
+    /// Requests for node ids heard before the host knew whether another one answers them, one per board
+    waiting: Vec<(UniqueId, Vec<u8>)>,
+    /// The other hosts, by their programs
+    hosts: BTreeMap<HostId, OtherHost>,
     switch: Option<BitRateSwitch<NODES>>,
     /// The last info of each board, by its node id: one per node id at most
     infos: BTreeMap<NodeId, NodeInfoOwned>,
@@ -330,11 +366,63 @@ impl State {
         self.role = role;
         self.roster.set_reads_info(role != Role::Listener);
         if role == Role::Allocator && self.allocator.is_none() {
-            self.allocator = Some(IdAllocator::new(self.roster.own()));
+            let mut allocator = IdAllocator::new(self.roster.own());
+            allocator.set_hosts(self.hosts.values().map(|other| other.node));
+            self.allocator = Some(allocator);
+        }
+        if role != Role::Allocator {
+            self.waiting.clear();
         }
     }
 
-    /// The allocator while the host has its role.
+    /// Follows the host's node id.
+    fn set_own(&mut self, own: NodeId) {
+        if self.roster.own() == own {
+            return;
+        }
+        self.roster.set_own(own);
+        if let Some(allocator) = &mut self.allocator {
+            allocator.set_own(own);
+        }
+    }
+
+    /// Takes what is known of the other hosts and of this host among them.
+    fn take_host(&mut self, event: &DiscoveryEvent) {
+        match event {
+            DiscoveryEvent::HostHeard(other) | DiscoveryEvent::HostChanged(other) => {
+                self.hosts.insert(other.host, *other);
+                if other.allocator {
+                    // it answers them
+                    self.waiting.clear();
+                }
+            }
+            DiscoveryEvent::HostLeft(other) => {
+                self.hosts.remove(&other.host);
+            }
+            DiscoveryEvent::Allocates(allocates) => self.allocates = *allocates,
+            _ => return,
+        }
+        if let Some(allocator) = &mut self.allocator {
+            allocator.set_hosts(self.hosts.values().map(|other| other.node));
+        }
+    }
+
+    /// Keeps a request for a node id that the host may answer later. Without room its board asks again.
+    fn keep_waiting(&mut self, chorus: &ChorusMessage<'_>, bytes: &[u8]) {
+        let is_answered = self.hosts.values().any(|other| other.allocator);
+        if self.role != Role::Allocator || is_answered {
+            return;
+        }
+        let Some(unique_id) = allocation(chorus).map(|args| args.unique_id) else {
+            return;
+        };
+        let is_known = self.waiting.iter().any(|(known, _)| *known == unique_id);
+        if !is_known && self.waiting.len() < UNCONFIRMED_MAX {
+            self.waiting.push((unique_id, bytes.to_vec()));
+        }
+    }
+
+    /// The allocator while the host is asked to serve its role.
     fn serving(&self) -> Option<&IdAllocator<NODES>> {
         self.allocator
             .as_ref()
@@ -348,7 +436,7 @@ impl State {
     }
 }
 
-struct Shared {
+pub(super) struct Shared {
     state: Mutex<State>,
     /// The sender is the task's: the receivers end with it
     events: broadcast::WeakSender<DiscoveryEvent>,
@@ -366,6 +454,8 @@ struct Shared {
 pub struct BusDiscovery {
     bus: CanBus,
     shared: Arc<Shared>,
+    /// Its part in the host of the bus
+    membership: Membership,
     task: tokio::task::AbortHandle,
     /// Its part in the discovery of the hub the bus goes through
     #[cfg(feature = "hub")]
@@ -407,16 +497,20 @@ impl BusDiscovery {
             roster,
             role: Role::Listener,
             allocator: None,
+            allocates: false,
+            waiting: Vec::new(),
+            hosts: BTreeMap::new(),
             switch: None,
             infos: BTreeMap::new(),
             liveliness: Liveliness::default(),
         };
         // through the hub, the hub has the role
-        state.set_role(if bus.shared.has_interface() {
+        let role = if bus.shared.has_interface() {
             config.role()
         } else {
             Role::Listener
-        });
+        };
+        state.set_role(role);
         #[cfg(feature = "hub")]
         let hub = bus.shared.hub.clone();
         let shared = Arc::new(Shared {
@@ -433,7 +527,9 @@ impl BusDiscovery {
         #[cfg(feature = "hub")]
         let follow = hub.map(|hub| follow::Follow::start(&hub, shared.clone(), config.role()));
         let task = tokio::spawn(run(bus.chorus(), shared.clone(), events)).abort_handle();
+        let membership = Membership::join(bus, role, config.heartbeat_period, &shared);
         let discovery = BusDiscovery {
+            membership,
             #[cfg(feature = "hub")]
             follow,
             bus: bus.clone(),
@@ -457,7 +553,20 @@ impl BusDiscovery {
             .lock()
             .expect("not poisoned")
             .set_role(role);
+        self.membership.set_role(role);
         self.shared.wake.notify_one();
+    }
+
+    /// The other hosts on the bus, by node id. Hosts that only listen, those of earlier versions and programs that
+    /// run no discovery don't tell.
+    pub fn hosts(&self) -> Vec<OtherHost> {
+        self.bus.shared.presence.hosts()
+    }
+
+    /// Whether this host hands out the node ids now: it was asked to ([Role::Allocator]), and no other host does.
+    /// `false` on a bus the ww hub shares, whose hub does.
+    pub fn allocates(&self) -> bool {
+        self.shared.state.lock().expect("not poisoned").allocates
     }
 
     /// Every node heard since the start, online or not, by node id.
@@ -797,11 +906,11 @@ async fn back(bus: &CanBus, old: BusBitRates) -> Result<(), String> {
     switched.map_err(|e| format!("the host's interface did not switch back to {old:?}: {e}"))
 }
 
-fn node_id(id: u8) -> NodeId {
+pub(super) fn node_id(id: u8) -> NodeId {
     NodeId(UNib32(u32::from(id)))
 }
 
-fn source_of(source: SourceId) -> Source {
+pub(super) fn source_of(source: SourceId) -> Source {
     match source {
         SourceId::Node(node) => Source::Node(node_id(node.get())),
         SourceId::Anonymous(pseudo) => Source::Anonymous(PseudoId(u32::from(pseudo.get()))),
@@ -826,6 +935,36 @@ impl Shared {
     #[cfg(not(feature = "hub"))]
     fn known_info(&self, _node: NodeId) -> Option<NodeInfoOwned> {
         None
+    }
+
+    /// Takes what the host of the bus learned about itself and the others.
+    pub(super) fn take_host(&self, event: DiscoveryEvent) {
+        // discovery stopped with its bus
+        let Some(events) = self.events.upgrade() else {
+            return;
+        };
+        self.state.lock().expect("not poisoned").take_host(&event);
+        // requests that waited are answered, and what was held back goes out from the new node id
+        self.wake.notify_one();
+        emit(&events, event);
+    }
+
+    /// Has the task look at what is due again.
+    pub(super) fn wake(&self) {
+        self.wake.notify_one();
+    }
+
+    /// The node ids of the allocator's table and those it gave a moment ago.
+    pub(super) fn given(&self) -> Vec<NodeId> {
+        let now = self.now();
+        let state = self.state.lock().expect("not poisoned");
+        let allocator = state.allocator.iter();
+        allocator
+            .flat_map(|allocator| {
+                let ids = (1..NODES).map(|id| NodeId(UNib32(id as u32)));
+                ids.filter(|id| allocator.is_given(now, *id))
+            })
+            .collect()
     }
 
     fn now(&self) -> DeviceMicros<u64> {
@@ -898,8 +1037,18 @@ async fn run(mut port: ChorusPort, shared: Arc<Shared>, events: broadcast::Sende
     let mut buf = [0u8; MESSAGE_MAX];
     loop {
         let now = shared.now();
+        let own = node_id(port.bus().own().get());
+        // another host has the node id: what is due waits for a free one
+        let is_held =
+            port.bus().shared.has_interface() && port.bus().shared.presence.is_contested();
         let (outgoing, wake_at) = {
             let mut state = shared.state.lock().expect("not poisoned");
+            state.set_own(own);
+            let mut outgoing = if state.allocates && !is_held {
+                answer_waiting(&mut state, &events, now)
+            } else {
+                Vec::new()
+            };
             let State {
                 roster, liveliness, ..
             } = &mut *state;
@@ -908,11 +1057,14 @@ async fn run(mut port: ChorusPort, shared: Arc<Shared>, events: broadcast::Sende
                 tell_liveliness(liveliness, roster, &event);
                 emit(&events, event);
             }
-            let mut outgoing = Vec::new();
-            while let Some(transmit) = roster.poll_transmit(now, &mut buf) {
+            while !is_held && let Some(transmit) = roster.poll_transmit(now, &mut buf) {
                 outgoing.push(owned(transmit));
             }
-            let roster_at = shared.instant(roster.poll_at());
+            let roster_at = shared.instant(if is_held {
+                DeviceMicros::from_raw(u64::MAX)
+            } else {
+                roster.poll_at()
+            });
             let wake_at = liveliness
                 .poll_at()
                 .map_or(roster_at, |at| at.min(roster_at));
@@ -981,11 +1133,20 @@ fn take(
         roster,
         role,
         allocator,
+        allocates,
         switch,
         infos,
         liveliness,
+        ..
     } = &mut *state;
-    let mut allocator = allocator.as_mut().filter(|_| *role == Role::Allocator);
+    let mut allocator = allocator
+        .as_mut()
+        .filter(|_| *role == Role::Allocator && *allocates);
+    if let (Source::Node(node), ChorusMessage::Heartbeat(heartbeat)) = (source, chorus)
+        && let Some(allocator) = allocator.as_mut()
+    {
+        allocator.heard(now, node, heartbeat);
+    }
     if let Some(switch) = switch
         && switch.handle(source, chorus)
     {
@@ -995,7 +1156,7 @@ fn take(
         Some(RosterEvent::Conflict { node, unique_ids }) => {
             emit(events, DiscoveryEvent::Conflict { node, unique_ids });
             if let Some(allocator) = allocator.as_mut()
-                && let Some(transmit) = allocator.resolve(node, unique_ids, roster, &mut buf)
+                && let Some(transmit) = allocator.resolve(now, node, unique_ids, roster, &mut buf)
             {
                 answers.push(allocated(events, transmit));
             }
@@ -1039,11 +1200,33 @@ fn take(
     {
         emit(events, event);
     }
-    if message.destination == ALLOCATOR
-        && let Some(allocator) = allocator
-        && let Some(transmit) = allocator.handle(chorus, roster, &mut buf)
-    {
-        answers.push(allocated(events, transmit));
+    if message.destination == ALLOCATOR {
+        if let Some(allocator) = allocator {
+            if let Some(transmit) = allocator.handle(now, chorus, roster, &mut buf) {
+                answers.push(allocated(events, transmit));
+            }
+        } else {
+            state.keep_waiting(chorus, &message.bytes);
+        }
+    }
+    answers
+}
+
+/// Answers the requests for node ids heard before the host had the role.
+fn answer_waiting(
+    state: &mut State,
+    events: &broadcast::Sender<DiscoveryEvent>,
+    now: DeviceMicros<u64>,
+) -> Vec<(u8, Vec<u8>)> {
+    let mut buf = [0u8; MESSAGE_MAX];
+    let mut answers = Vec::new();
+    for (_, bytes) in std::mem::take(&mut state.waiting) {
+        if let Ok(chorus) = ChorusMessage::from_ww_bytes(&bytes)
+            && let Some(allocator) = &mut state.allocator
+            && let Some(transmit) = allocator.handle(now, &chorus, &mut state.roster, &mut buf)
+        {
+            answers.push((ALL, allocated(events, transmit)));
+        }
     }
     answers
 }

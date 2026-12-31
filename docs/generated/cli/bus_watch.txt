@@ -2,7 +2,8 @@ Nodes that join, restart, go offline or change their mode or health, a line each
 
 Each node that joins is asked for its node info. Every line starts with the time since the start. With --api, a node
 that doesn't publish a role within the period the bus API declares (liveliness!) has a line too, and another when it
-publishes again. Stop it with q or Ctrl+C.
+publishes again. Another host on the bus has a line when it comes, changes what it does and leaves. Stop it with q or
+Ctrl+C.
 
 Examples:
 

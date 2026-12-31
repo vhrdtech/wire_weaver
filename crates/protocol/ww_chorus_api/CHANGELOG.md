@@ -11,6 +11,7 @@
 ### Features
 
 - `BusNode::switch_bit_rate` has the effect `reset` beside `edit`: it drops the link (CBUS-26).
+- `HostHeartbeat` and `HostId`: the announcement of a host with its roles (CBUS-27).
 - `SlotSchedule`: an optional trait for a node's schedule hash, sending state and slot counts (CBUS-23).
 - `ScheduleHash`: the type a node serves the hash of its schedule with (CBUS-23).
 - `TxWaits`: an optional trait that shows how long a node's CAN frames wait, for each priority (TR-50).

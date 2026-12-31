@@ -1132,7 +1132,7 @@ impl Contested {
         }
     }
 
-    /// The other board says that the id is its own, with the hash that wins.
+    /// The other board says that the id is its own, with the hash that wins: once changes nothing, twice does.
     async fn lose_id(&self) {
         let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
             fixed: true,
@@ -1143,10 +1143,14 @@ impl Contested {
             api_hash: ApiHashBits(0),
         });
         let mut other = Host::new(&self.bus, 5);
+        let node = ww_chorus::ww_chorus_api::NodeId(UNib32(5));
+        other.send(ALL, heartbeat.clone()).await;
+        self.bus.sleep(Duration::from_millis(5)).await;
+        assert_eq!(self.events.borrow()[..], [Event::OwnIdHeard(node)]);
         other.send(ALL, heartbeat).await;
         self.bus.sleep(Duration::from_millis(5)).await;
-        let lost = Event::IdConflict(ww_chorus::ww_chorus_api::NodeId(UNib32(5)));
-        assert_eq!(self.events.borrow()[..], [lost]);
+        let lost = [Event::OwnIdHeard(node), Event::IdConflict(node)];
+        assert_eq!(self.events.borrow()[..], lost);
     }
 
     /// Frames to the host on the bus since the last call, from node ids and anonymous addresses alike.

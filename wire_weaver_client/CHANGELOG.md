@@ -2,7 +2,7 @@
 
 ### Features
 
-- `hub::replace_running_older` replaces an older running hub without connecting to a device (SRV-30).
+- `hub::replace_running_older` replaces an older running hub on request, starting none (SRV-30).
 
 ### Breaking
 

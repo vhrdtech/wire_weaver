@@ -19,7 +19,7 @@ use tracing::{debug, info};
 use ww_byte_stream::Target;
 use ww_local_socket::files::{HUB_LOCK, HUB_LOG, HUB_SOCKET, HUB_START_LOCK};
 
-use super::{EXE_ENV, HANDOVER_ENV, HubMode, SERVE_ENV, VERSION_ARG};
+use super::{EXE_ENV, HANDOVER_ENV, SERVE_ENV, VERSION_ARG};
 
 /// How long a started hub has to answer on its socket: a hang detector, not the happy-path speed (an early exit of
 /// the child is caught at once, whatever this is; a loaded PC can still take real wall-clock time to spawn a
@@ -190,11 +190,10 @@ pub async fn ensure_running(start: bool) -> Result<PathBuf, HubUnavailable> {
     ready.map(|_| socket)
 }
 
-/// Replaces a running hub that is older than this program's own (SRV-30), starting none: for a program that talks to
-/// the hub's own API only, which [ensure_running] doesn't reach. The old and new versions when it did. Not with
-/// [HubMode::Direct] (`WW_HUB=off`).
+/// Replaces a running hub that is older than this program's own (SRV-30), starting none: what `ww hub replace` does,
+/// for [ensure_running] does it only when a program connects to a device. The old and new versions when it did.
 pub async fn replace_running_older() -> Option<(String, String)> {
-    if HubMode::from_env() == HubMode::Direct || !hub_running() {
+    if !hub_running() {
         return None;
     }
     let dir = ww_local_socket::runtime_dir().ok()?;

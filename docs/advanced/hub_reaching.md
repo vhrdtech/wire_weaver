@@ -109,7 +109,7 @@ reaches the device through the hub from its first call. `DEVICE` is a [[device k
 
 ## The `ww hub` command
 
-`ww hub` is a [[client]] of the [[hub]]'s API, with five subcommands ([reference](../reference/cli/hub.md)):
+`ww hub` is a [[client]] of the [[hub]]'s API, with six subcommands ([reference](../reference/cli/hub.md)):
 
 | Subcommand | What it does |
 |---|---|
@@ -117,6 +117,7 @@ reaches the device through the hub from its first call. `DEVICE` is a [[device k
 | `who` | who holds each device, also without a hub, see [Who holds a device](hub_captures.md#who-holds-a-device) |
 | `keep SECONDS` | holds the hub up for a while; `forever` is the largest value, `off` ends it |
 | `stop` | ends the hub |
+| `replace` | hands the hub over to a newer one, see [Handover](hub_handover.md#handover-to-a-newer-hub) |
 | `serve` | runs a hub in the foreground |
 
 `ww list` answers from the hub when one runs. The hub's device list carries the location, label and API hash.

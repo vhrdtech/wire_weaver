@@ -42,6 +42,13 @@ pub(crate) enum HubCommand {
     Status,
     /// Stop the running hub: programs connected through it see their devices go, devices are released
     Stop,
+    /// Hand the running hub over to this `ww`'s newer one: programs connected through it lose their link for a moment
+    /// and connect again. A level armed or held through the hub stays so while its time lasts
+    Replace {
+        /// Replace even while a program has a level armed or holds one through the hub
+        #[arg(long)]
+        force: bool,
+    },
     /// Who holds each device: the hub, a ww program using it directly, or another program (Linux only, from /proc)
     Who {
         /// Only this device: its key, serial, label or product
@@ -141,6 +148,7 @@ pub(crate) async fn hub(cmd: HubCommand) -> Result<()> {
         }
         HubCommand::Status => return status().await,
         HubCommand::Stop => stop().await?,
+        HubCommand::Replace { force } => replace(force).await?,
         HubCommand::Who { device } => who(device.as_deref()).await?,
         HubCommand::Keep { duration } => keep(&duration).await?,
         HubCommand::Armed { device } => list_armed(device.as_deref()).await?,
@@ -299,7 +307,7 @@ where
             .enable_all()
             .build()
             .ok()?;
-        let listed = async { list(connect_hub().await.ok()??).await.ok() };
+        let listed = async { list(running_hub().await.ok()??).await.ok() };
         runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(2), listed)
                 .await
@@ -399,20 +407,48 @@ async fn device_key(device: &str) -> Result<String> {
     }
 }
 
-/// Replaces a running hub older than `ww` (SRV-30) and says so.
-pub(crate) async fn replace_older_hub() {
-    if let Some((old, new)) = wire_weaver_client::hub::replace_running_older().await {
-        eprintln!("replaced the older ww hub {old} with {new}");
+/// Says on stderr that the running hub is older than `ww`: a command that only looks leaves it, since a handover
+/// (SRV-30) takes every program's link for a moment.
+pub(crate) async fn warn_older_hub() {
+    let Ok(Some(hub)) = running_hub().await else {
+        return;
+    };
+    if let Ok(info) = hub.info().call().await {
+        warn_if_older(&info.hub_version);
     }
 }
 
-/// A client of the running hub's API, `None` when no hub runs. An older hub is replaced first.
-pub(crate) async fn connect_hub() -> Result<Option<HubClient>> {
-    replace_older_hub().await;
-    running_hub().await
+fn warn_if_older(running: &str) {
+    if older_than_ww(running) {
+        eprintln!(
+            "{} the ww hub {} is older than this ww ({}): `ww hub replace` replaces it",
+            style("warning:").yellow(),
+            escape(running),
+            ww_hub::HUB_VERSION
+        );
+    }
 }
 
-/// [connect_hub] to the hub that runs, whatever its version.
+fn older_than_ww(running: &str) -> bool {
+    let ours = semver::Version::parse(ww_hub::HUB_VERSION);
+    match (ours, semver::Version::parse(running)) {
+        (Ok(ours), Ok(running)) => running < ours,
+        _ => false,
+    }
+}
+
+/// A client of the running hub's API, `None` when no hub runs. Says so when the hub is older than `ww`.
+pub(crate) async fn connect_hub() -> Result<Option<HubClient>> {
+    let hub = running_hub().await?;
+    if let Some(hub) = &hub
+        && let Ok(info) = hub.info().call().await
+    {
+        warn_if_older(&info.hub_version);
+    }
+    Ok(hub)
+}
+
+/// [connect_hub] without the warning.
 async fn running_hub() -> Result<Option<HubClient>> {
     if !hub_running() {
         return Ok(None);
@@ -609,6 +645,51 @@ async fn stop() -> Result<()> {
         ),
         Stopped::StillRuns => bail!("the hub was asked to stop but still runs after 3 s"),
     }
+    Ok(())
+}
+
+async fn replace(force: bool) -> Result<()> {
+    let Some(hub) = running_hub().await? else {
+        println!("no hub running");
+        return Ok(());
+    };
+    let info = hub.info().call().await?;
+    if !older_than_ww(&info.hub_version) {
+        println!(
+            "the ww hub {} (pid {}) is not older than this ww's {}: nothing to replace",
+            escape(&info.hub_version),
+            info.pid,
+            ww_hub::HUB_VERSION
+        );
+        return Ok(());
+    }
+    if !force {
+        let found = hub_holds::in_charge(&hub, &ClientConfig::new)
+            .await
+            .context(
+                "the hub can't say which levels are armed or held: --force replaces it anyway",
+            )?;
+        if !found.is_empty() {
+            bail!(
+                "a handover takes these programs' links for a moment, --force replaces the hub anyway:\n  {}",
+                found.join("\n  ")
+            );
+        }
+    }
+    drop(hub);
+    let Some((old, new)) = wire_weaver_client::hub::replace_running_older().await else {
+        bail!("the ww hub was not replaced, see hub.log in the runtime dir");
+    };
+    let new_pid = match running_hub().await? {
+        Some(hub) => hub.info().call().await?.pid,
+        None => bail!("the ww hub {new} took over from {old} and is gone"),
+    };
+    println!(
+        "{} ww hub {} (pid {}) with {new} (pid {new_pid})",
+        style("replaced").green(),
+        escape(&old),
+        info.pid
+    );
     Ok(())
 }
 

@@ -1,0 +1,9 @@
+Hand the running hub over to this `ww`'s newer one: programs connected through it lose their link for a moment and
+connect again. A level armed or held through the hub stays so while its time lasts
+
+Usage: ww hub replace [OPTIONS]
+
+Options:
+      --force    Replace even while a program has a level armed or holds one through the hub
+  -h, --help     Print help
+  -V, --version  Print version

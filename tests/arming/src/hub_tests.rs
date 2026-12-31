@@ -568,6 +568,31 @@ async fn ww_hub_disarms_only_after_a_yes() {
     bench.stop().await;
 }
 
+/// What `ww hub replace` refuses over, naming who has the level.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ww_names_who_a_replaced_hub_would_disturb() {
+    use wire_weaver_cli::cmd::hub_holds::in_charge;
+    let mut bench = Bench::start("ww-replace");
+    let program = bench.program("bench").await;
+    let hub = hub(bench.socket()).await;
+    let config = || ClientConfig::new().resolver(tests_common::resolver());
+    assert!(in_charge(&hub, &config).await.unwrap().is_empty());
+    let armed = program.motor().arm("program").without_claim().send().await;
+    let armed = armed.unwrap();
+    let found = in_charge(&hub, &config).await.unwrap();
+    let [line] = &found[..] else {
+        panic!("{found:?} instead of one level");
+    };
+    assert!(
+        line.contains("motor") && line.contains("program") && line.contains(&bench.key),
+        "{line}"
+    );
+    armed.disarm(End::Closed).send().await.unwrap();
+    assert_eq!(bench.call().await, "arm");
+    assert_eq!(bench.call().await, "disarm Closed");
+    bench.stop().await;
+}
+
 /// What `ww arm DEVICE motor -- CMD` is for: CMD writes the level it is protected on, which has `#[claim]`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_program_under_ww_arm_writes_a_claimed_level() {

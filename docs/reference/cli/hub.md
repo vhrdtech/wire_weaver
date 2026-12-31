@@ -75,6 +75,15 @@ text.
 --8<-- "docs/generated/cli/hub_stop.txt"
 ```
 
+## `replace`
+
+`ww hub replace` hands the running hub over to this `ww`'s newer one, see
+[Handover](../../advanced/hub_handover.md#handover-to-a-newer-hub).
+
+```text title="ww hub replace --help"
+--8<-- "docs/generated/cli/hub_replace.txt"
+```
+
 ## `who`
 
 ```text title="ww hub who --help"

@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- `ww` replaces an older hub from any hub command (SRV-30). See `wire_weaver_cli`.
+- `ww hub replace` hands over to a newer hub; other commands only warn (SRV-30). See `wire_weaver_cli`.
 - `ww` takes every key `ww list` shows as a device (TOOL-50). See `wire_weaver_cli`.
 
 ## [0.29.0] - 2026-12-31

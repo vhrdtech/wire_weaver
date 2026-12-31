@@ -95,29 +95,42 @@ async fn ww_takes_the_keys_the_hub_holds_devices_under() {
         .expect("the hub exits");
 }
 
-/// A hub older than `ww` is running: any `ww` command that talks to it replaces it (SRV-30), `ww hub stop` excepted.
+/// A hub older than `ww` is running: a command that only looks says so and leaves it, `ww hub replace` replaces it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn ww_replaces_an_older_hub() {
+async fn ww_replaces_an_older_hub_only_when_told() {
     let Some(dir) = hub_reconnect::in_child_with_env(
-        "ww_replaces_an_older_hub",
+        "ww_replaces_an_older_hub_only_when_told",
         "ww-replace",
         &[(ww_hub::IDLE_EXIT_ENV, "5")],
     ) else {
         return;
     };
-    for command in [&["hub", "status"][..], &["list"][..]] {
-        let older = older_hub(&dir).await;
+    let older = older_hub(&dir).await;
+    for command in [&["hub", "status"][..], &["list"], &["hub", "holds"]] {
         let out = ww(command).await;
-        assert!(out.status.success(), "{} {:?}", out.status, text(&out));
-        let status = text(&ww(&["hub", "status"]).await).0;
+        let (_, err) = text(&out);
+        assert!(out.status.success(), "{command:?}: {err}");
         assert!(
-            status.contains(ww_hub::HUB_VERSION),
-            "{command:?}: {status}"
+            err.contains("0.0.1") && err.contains("ww hub replace"),
+            "{command:?}: {err}"
         );
-        assert_eq!(older.await.unwrap(), ww_hub::Exit::Handover, "{command:?}");
-        let stopped = text(&ww(&["hub", "stop"]).await).0;
-        assert!(stopped.contains("hub stopped"), "{stopped}");
+        assert!(!older.is_finished(), "{command:?} replaced the hub");
     }
+    let replaced = ww(&["hub", "replace"]).await;
+    let (out, err) = text(&replaced);
+    assert!(replaced.status.success(), "{err}");
+    let old = format!("0.0.1 (pid {})", std::process::id());
+    assert!(
+        out.contains(&old) && out.contains(ww_hub::HUB_VERSION),
+        "{out}"
+    );
+    assert_eq!(older.await.unwrap(), ww_hub::Exit::Handover);
+    let (again, err) = text(&ww(&["hub", "replace"]).await);
+    assert!(again.contains("nothing to replace"), "{again}{err}");
+    let status = text(&ww(&["hub", "status"]).await);
+    assert!(!status.1.contains("ww hub replace"), "{}", status.1);
+    let stopped = text(&ww(&["hub", "stop"]).await).0;
+    assert!(stopped.contains("hub stopped"), "{stopped}");
     // `ww hub stop` stops the older hub itself
     let older = older_hub(&dir).await;
     let stopped = ww(&["hub", "stop"]).await;

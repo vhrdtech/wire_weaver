@@ -383,7 +383,7 @@ impl HostPresence {
                 self.contested.get_or_insert(now);
             }
             Hearing::First => {
-                let until = now + self.timeout();
+                let until = now + self.timeout().get();
                 self.id_doubt = Some(Doubt {
                     rival,
                     uptime,
@@ -404,7 +404,7 @@ impl HostPresence {
                     return;
                 }
                 Hearing::First => {
-                    let until = now + self.timeout();
+                    let until = now + self.timeout().get();
                     self.role_doubt = Some(Doubt {
                         rival,
                         uptime,
@@ -424,7 +424,7 @@ impl HostPresence {
 
     /// What changed by `now`, one event each call: `None` when nothing else did.
     pub fn poll(&mut self, now: DeviceMicros<u64>) -> Option<HostEvent> {
-        let (now, timeout) = (now.raw(), self.timeout());
+        let (now, timeout) = (now.raw(), self.timeout().get());
         if let Some(displaced) = self.displaced.take() {
             return Some(HostEvent::Left(displaced));
         }
@@ -475,7 +475,7 @@ impl HostPresence {
         if !self.speaks() || now < self.next_at {
             return None;
         }
-        self.next_at = now + self.half_periods::<2>();
+        self.next_at = now + self.half_periods(2).get();
         self.sent_at = Some(now);
         self.announced_at.get_or_insert(now);
         let seconds = now.saturating_sub(self.started_at) / 1_000_000;
@@ -501,7 +501,7 @@ impl HostPresence {
         if self.role_lost || self.displaced.is_some() || self.asks_for_ids() {
             return DeviceMicros::from_raw(0);
         }
-        let timeout = self.timeout();
+        let timeout = self.timeout().get();
         let mut next = self
             .hosts()
             .map(|other| other.heard_at.raw() + timeout + 1)
@@ -533,15 +533,15 @@ impl HostPresence {
     }
 
     fn settles_at(&self) -> u64 {
-        self.started_at + self.half_periods::<3>() + u64::from(self.host.0 >> 14)
+        self.started_at + self.half_periods(3).get() + u64::from(self.host.0 >> 14)
     }
 
     /// Silence after which a host has left, as a node is offline: 3 periods and a half.
-    fn timeout(&self) -> u64 {
-        self.half_periods::<{ 2 * OFFLINE_AFTER + 1 }>()
+    fn timeout(&self) -> Micros<u64> {
+        self.half_periods(2 * OFFLINE_AFTER + 1)
     }
 
-    fn half_periods<const N: u64>(&self) -> u64 {
-        N * u64::from(self.period.get()) * 500
+    fn half_periods(&self, count: u64) -> Micros<u64> {
+        Micros::new(count * u64::from(self.period.get()) * 500)
     }
 }

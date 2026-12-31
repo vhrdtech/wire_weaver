@@ -2199,14 +2199,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   generated bus client, `ww bus watch --api`; tests in `wire_weaver_client` (`can::tests::discovery`). Missing: the
   first check of the workspace, and a run on boards. Left out: a node outside the role's groups that never published is
   not known to have the role. [Docs](docs/api/chorus.md#nodes-that-stop-publishing).
-- 🚧 **CBUS-25 Limits on the bus's time and trials of a node's bit rate** — `NodeTime::set_leaders` lists the time
+- ✅ **CBUS-25 Limits on the bus's time and trials of a node's bit rate** — `NodeTime::set_leaders` lists the time
   leaders a node may follow, and `set_step_max` limits the step it takes while it follows one (feature `time-limits` of
   `ww_device`, both allow all by default). A refused leader or step is told by `refused_leader` and `refused_step`.
   After a real takeover, or when the node was away, any time is taken. `BusNode::set_bit_rate` is on trial like a
   switch of the whole bus: without `keep_bit_rate`, or after a restart, the node is back at its old bit rates
   (EVO-121). Flash of the limits on a Cortex-M0+: 1120 B at `fw-z`, 1672 B at `fw-3`, and 136 B of static memory. The
-  trial of a node's bit rate is in every node with discovery: about 0.3 KB at `fw-z`. Missing: the check of the
-  workspace. Left out: a list for the host (`BusTime`), a refusal that the node reports on the bus by itself. Tests:
+  trial of a node's bit rate is in every node with discovery: about 0.3 KB at `fw-z`. Left out: a list for the host (`BusTime`), a refusal that the node reports on the bus by itself. Tests:
   `ww_chorus` (`time`, `bit_rate`, `discovery`), `tests/chorus` (`time`, `bus`).
   [Docs](docs/transport/can.md#whose-time-a-node-takes).
 - 🧪 **CBUS-27 One owner per role and node id** — A host announces itself once a second with its roles, allocator and time
@@ -2221,10 +2220,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `BusDiscovery` and of a node with the allocator's role; forged messages that repeat.
   [Docs](docs/transport/can.md#several-hosts-on-one-bus).
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
-- 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
-  change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in
-  `docs/transport/can.md#who-may-re-address-a-node`, then the access control it asks for.
-- 🚧 **CBUS-26 Lock of a node** — A locked device refuses items that leave a lasting change with `Denied`, by their effects,
+- 🧪 **CBUS-12 Who may re-address a node** — Protection against mistakes and mix-ups, without cryptography: the lock of a
+  node (CBUS-26), one owner per role and node id (CBUS-27), limits on the bus's time and trials of a node's bit rate
+  (CBUS-25). Against an attacker who forges frames it does not protect. Missing: a run with two PCs on a real bus.
+  [Docs](docs/transport/can.md#who-may-re-address-a-node).
+- ✅ **CBUS-26 Lock of a node** — A locked device refuses items that leave a lasting change with `Denied`, by their effects,
   until a person opens its lock with a button or by power-on; reads, streams, daily control and stops stay free. Off by
   default. `wire_weaver::lock::NodeLock`, `ww_codegen!(.., lock = true)`, `NodeDiscovery::with_lock`, `ww api scaffold
   --lock`; tests in `tests/chorus` (`lock`), `tests/arming` (`lock_tests`) and `ww_chorus` (`discovery`). In both modes a
@@ -2485,10 +2485,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   nothing in the crate names, still needs a new wire line, unless `[package.metadata.wire_weaver.removed_with]` says
   that it left with the variant, as an answer does. [Rules](docs/evolution/rules.md#unsized-types), tests
   `wire_weaver_evolution` `tests::removed_types`.
-- 🚧 **EVO-121 A node's bit rate set on trial** — Wire break of CBUS-25: `BusNode::set_bit_rate` no longer stores the bit
+- ✅ **EVO-121 A node's bit rate set on trial** — Wire break of CBUS-25: `BusNode::set_bit_rate` no longer stores the bit
   rates, the new item 5, `keep_bit_rate`, does. An older node stores them at once and ignores `keep_bit_rate`; a newer
-  node with an older host returns after 4 s. The bytes of all other items stay. Missing: the snapshot of
-  `ww_chorus_api`. [Docs](docs/transport/can.md#the-bit-rate-of-one-node).
+  node with an older host returns after 4 s. The bytes of all other items stay. [Docs](docs/transport/can.md#the-bit-rate-of-one-node).
 - ✅ **EVO-122 The announcement of a host on a bus** · `v0.5.x` — `ChorusMessage` gets the kind 13, `Host` (CBUS-27).
   Older nodes and hosts skip it as an unknown message, so old and new ones work on one bus; an older host announces
   nothing, so a newer one doesn't see it. Conformance case `chorus.host`.

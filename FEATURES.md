@@ -2321,7 +2321,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   hashes; hosts find the bundle by hash (`Resolver::device_bundle`) in `bundles/` files named
   `<crate>_<x>_<y>_<z>.<hash>.swb`: embedded sets (`snapshot_set!`), named directories, the cache (codegen and
   downloads write it), a crate's `api_snapshots/bundles/` in Cargo's sources or a fetched archive. Every read checks
-  the bytes against the hash. Replaces the RON registry files. Tests `introspect_by_hash`, `ww_snapshots`
+  the bytes against the hash. A connection asks the device before the `CARGO_HOME` scan and the fetch
+  (`Resolver::device_bundle_nearby`). Replaces the RON registry files. Tests `introspect_by_hash`, `ww_snapshots`
   (`bundles`, `a_device_bundle_is_found_by_hash_through_the_chain`, `the_crates_checked_bundles_are_kept`).
   [Introspection data](docs/api/introspection.md#api-hashes-and-the-cache).
 - ✅ **INT-25 Clock text for times** — A quantity of seconds in `ww_json` reads `3:31:15`, `3:31:15.250` and `31:15`

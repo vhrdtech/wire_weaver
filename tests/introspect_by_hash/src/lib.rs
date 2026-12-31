@@ -10,7 +10,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
     use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
-    use wire_weaver_client::snapshots::{Dir, Origin, Resolver, Set, bundles, cache};
+    use wire_weaver_client::snapshots::{CargoScan, Dir, Origin, Resolver, Set, bundles, cache};
     use wire_weaver_client::{ClientConfig, DynClient, DynResource};
     use ww_self::ApiBundleOwned;
 
@@ -83,6 +83,80 @@ mod tests {
                 method_model = "_=immediate",
                 property_model = "_=get_set",
                 introspect = "disabled",
+            );
+        }
+    }
+
+    /// The same device with its introspection data sent.
+    mod sending {
+        use introspect_compressed_api::ChannelId;
+        use wire_weaver::prelude::*;
+
+        #[derive(Default)]
+        pub struct Server {
+            on: [bool; 4],
+            enabled: bool,
+        }
+
+        impl Server {
+            fn toggle(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                channel: ChannelId,
+            ) -> RpcResult<bool> {
+                let on = self.on.get_mut(usize::from(channel.0));
+                Ready(
+                    on.map(|on| {
+                        *on = !*on;
+                        *on
+                    }) == Some(true),
+                )
+            }
+
+            fn all_off(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) -> RpcResult<()> {
+                self.on = [false; 4];
+                Ready(())
+            }
+
+            fn set_enabled(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                value: bool,
+            ) -> SetResult<CommonError<'_>> {
+                self.enabled = value;
+                SetResult::Set
+            }
+
+            fn get_enabled(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+            ) -> GetResult<bool, CommonError<'_>> {
+                Value(self.enabled)
+            }
+        }
+
+        impl tests_common::TestProcessEvents for Server {
+            type Medium = ();
+
+            fn process_request_from<'a>(
+                &mut self,
+                origin: &wire_weaver::CallContext,
+                bytes: &[u8],
+                scratch: &'a mut [u8],
+                out: &mut impl BlockingEventOut,
+                medium: (),
+            ) -> Result<&'a [u8], ShrinkWrapError> {
+                self.process_request_from(origin, bytes, scratch, out, medium)
+            }
+        }
+
+        pub mod api_impl {
+            wire_weaver::ww_codegen!(
+                introspect_compressed_api :: IntrospectCompressed for super::Server,
+                server = true, no_alloc = true, use_async = false,
+                method_model = "_=immediate",
+                property_model = "_=get_set",
+                introspect = "with_docs",
             );
         }
     }
@@ -245,5 +319,83 @@ mod tests {
         wire_weaver_client::cache_introspection(resolver, bytes, &hash).unwrap();
         connect_and_call("introspect_by_hash/cache", resolver).await;
         fs::remove_dir_all(&home).unwrap();
+    }
+
+    /// A made-up `CARGO_HOME` of many crates, one of them with the device's bundle, and a host that knows no other
+    /// source than it and its own cache: what an unlocked scan of a PC's `~/.cargo` is.
+    fn many_crates(name: &str) -> (PathBuf, &'static Resolver) {
+        let root = scratch(name);
+        let registry = root.join("cargo/registry/src/index.crates.io-0000000000000000");
+        for i in 0..200 {
+            fs::create_dir_all(registry.join(format!("other_{i}-0.1.0/api_snapshots"))).unwrap();
+        }
+        let version = INTROSPECT_COMPRESSED_FULL_GID.make_owned();
+        let v = &version.version;
+        let found = registry.join(format!(
+            "{}-{}.{}.{}",
+            version.crate_id, v.major.0, v.minor.0, v.patch.0
+        ));
+        let dir = Dir::of_crate(&found).bundles_dir();
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(found.join("Cargo.toml"), "").unwrap();
+        fs::write(dir.join(file_name()), device_bytes().0).unwrap();
+        let resolver = Box::leak(Box::new(
+            Resolver::new()
+                .with_embedded()
+                .with_cache(&root.join("home"))
+                .with_cargo_scan(CargoScan {
+                    workspace: None,
+                    cargo_home: Some(root.join("cargo")),
+                    unlocked: true,
+                }),
+        ));
+        (root, resolver)
+    }
+
+    /// A device of an API the host does not know sends its introspection data: the connection takes that and never
+    /// waits on the search of Cargo's sources.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_unknown_api_is_asked_of_the_device_before_cargo_is_searched() {
+        let (root, resolver) = many_crates("asked");
+        let device = tests_common::start_device(
+            "introspect_by_hash/asked",
+            sending::Server::default(),
+            INTROSPECT_COMPRESSED_FULL_GID,
+            INTROSPECT_COMPRESSED_WIRE_VERSION,
+            tests_common::api!(sending::api_impl),
+        );
+        let client = DynClient::from_config(
+            ClientConfig::new()
+                .in_process_path(device.path())
+                .resolver(resolver),
+        )
+        .connect()
+        .await
+        .expect("connect");
+        assert!(client.device_introspect().is_some());
+        let read = resolver.files_read();
+        assert!(
+            !read.iter().any(|f| f.starts_with(root.join("cargo"))),
+            "{read:?}"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A device that sends nothing is still found in Cargo's sources, after it was asked.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn from_a_crate_only_cargo_has() {
+        let (root, resolver) = many_crates("cargo");
+        connect_and_call("introspect_by_hash/cargo", resolver).await;
+        assert!(matches!(
+            resolver
+                .device_bundle(
+                    Some(&INTROSPECT_COMPRESSED_FULL_GID.make_owned()),
+                    &device_bytes().1
+                )
+                .unwrap()
+                .origin,
+            Origin::Cargo(_) | Origin::Cache
+        ));
+        fs::remove_dir_all(&root).unwrap();
     }
 }

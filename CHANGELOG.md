@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A connect no longer waits on the search of Cargo's folders (INT-22). See `wire_weaver_client`.
+
 ## [0.29.0] - 2026-12-31
 
 - `ww call` into a mount slot reached the device's own item with the same id (TOOL-41). See `wire_weaver_cli`.

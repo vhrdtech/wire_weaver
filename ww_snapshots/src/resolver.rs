@@ -466,10 +466,30 @@ impl Resolver {
         version: Option<&FullVersionOwned>,
         hash: &bundles::Hash,
     ) -> Option<&DeviceBundle> {
+        self.device_bundle_within(version, hash, false)
+    }
+
+    /// [Self::device_bundle] without the slow sources: neither the scan of the whole of `CARGO_HOME` for a crate the
+    /// `Cargo.lock` doesn't place nor the fetch. For a host that can ask the device instead of waiting for them: the
+    /// scan takes tens of seconds on a PC with many crates and a cold disk cache.
+    pub fn device_bundle_nearby(
+        &self,
+        version: Option<&FullVersionOwned>,
+        hash: &bundles::Hash,
+    ) -> Option<&DeviceBundle> {
+        self.device_bundle_within(version, hash, true)
+    }
+
+    fn device_bundle_within(
+        &self,
+        version: Option<&FullVersionOwned>,
+        hash: &bundles::Hash,
+        nearby: bool,
+    ) -> Option<&DeviceBundle> {
         if let Some(found) = self.bundles.get(hash) {
             return Some(found);
         }
-        let found = self.find_device_bundle(version, hash)?;
+        let found = self.find_device_bundle(version, hash, nearby)?;
         debug!("device bundle {} from {:?}", found.file_name, found.origin);
         Some(self.bundles.insert(*hash, Box::new(found)))
     }
@@ -478,7 +498,13 @@ impl Resolver {
         &self,
         version: Option<&FullVersionOwned>,
         hash: &bundles::Hash,
+        nearby: bool,
     ) -> Option<DeviceBundle> {
+        let asked = if nearby {
+            Reach::Locked
+        } else {
+            Reach::Unlocked
+        };
         let version = version.filter(|v| file::is_plain_crate_name(&v.crate_id));
         let found = |origin, (file_name, bytes)| DeviceBundle {
             origin,
@@ -502,7 +528,7 @@ impl Resolver {
                         .map(|hit| found(origin, hit))
                 }
                 Place::Cargo(scan) => version.and_then(|version| {
-                    self.cargo_dirs(index, scan, version, self.reach(version, Reach::Unlocked))
+                    self.cargo_dirs(index, scan, version, self.reach(version, asked))
                         .into_iter()
                         .find_map(|crate_dir| {
                             let hit =
@@ -512,9 +538,12 @@ impl Resolver {
                 }),
                 #[cfg(feature = "fetch")]
                 Place::Fetch(fetcher) => version
+                    .filter(|_| !nearby)
                     .and_then(|version| fetcher.bundle(version, hash))
                     .map(|hit| found(Origin::Fetched, hit)),
-                Place::Fallback(resolver) => resolver.device_bundle(version, hash).cloned(),
+                Place::Fallback(resolver) => resolver
+                    .device_bundle_within(version, hash, nearby)
+                    .cloned(),
             };
             if let Some(hit) = hit {
                 if past_cache && !matches!(hit.origin, Origin::Cache | Origin::Fetched) {
@@ -1231,6 +1260,42 @@ mod tests {
             .with_crate_dirs([&crate_dir]);
         let found = resolver.device_bundle(Some(&version), &hash).unwrap();
         assert!(matches!(found.origin, Origin::Dir(_)), "{:?}", found.origin);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// The near lookup leaves the scan of `CARGO_HOME` alone; the full one finds the bundle there.
+    #[test]
+    fn a_nearby_lookup_does_not_scan_cargo_home() {
+        let root = scratch("nearby");
+        let version = FullVersionOwned::new("dev_api".into(), VersionOwned::new(0, 2, 0));
+        let bytes = b"the device bundle".to_vec();
+        let hash = bundles::hash_of(&bytes);
+        let crate_dir = root.join("registry/src/index-0/dev_api-0.2.0");
+        bundles::store(&Dir::of_crate(&crate_dir).bundles_dir(), &version, &bytes).unwrap();
+        fs::write(crate_dir.join("Cargo.toml"), "").unwrap();
+        let resolver = Resolver::new().with_cargo_scan(CargoScan {
+            workspace: None,
+            cargo_home: Some(root.clone()),
+            unlocked: true,
+        });
+        assert!(
+            resolver
+                .device_bundle_nearby(Some(&version), &hash)
+                .is_none()
+        );
+        assert!(resolver.fetched.locked().is_empty(), "scanned");
+        let found = resolver.device_bundle(Some(&version), &hash).unwrap();
+        assert!(
+            matches!(found.origin, Origin::Cargo(_)),
+            "{:?}",
+            found.origin
+        );
+        assert!(
+            resolver
+                .device_bundle_nearby(Some(&version), &hash)
+                .is_some(),
+            "found once, known from then on"
+        );
         fs::remove_dir_all(&root).unwrap();
     }
 

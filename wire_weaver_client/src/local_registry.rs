@@ -15,18 +15,28 @@ use ww_snapshots::Resolver;
 use ww_snapshots::bundles::Hash;
 use ww_version::{ApiHashOwned, ApiHashPairOwned, FullVersionOwned};
 
+/// Which sources of the resolver a lookup asks.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Search {
+    /// The quick ones ([Resolver::device_bundle_nearby]): what is asked before the device
+    Nearby,
+    /// All of them, also the scan of `CARGO_HOME` and the fetch: for a device that did not send its data
+    Everywhere,
+}
+
 /// A bundle matching the hash pair, preferring the one with doc strings, and its size as sent (uncompressed).
 /// `version` is the one the device reports. A file that does not decode is logged and treated as a miss.
 pub(crate) fn load(
     resolver: &Resolver,
     version: Option<&FullVersionOwned>,
     hash: &ApiHashPairOwned,
+    search: Search,
 ) -> Option<(ApiBundleOwned, usize)> {
-    if let Some(found) = load_one(resolver, version, &hash.with_docs) {
+    if let Some(found) = load_one(resolver, version, &hash.with_docs, search) {
         store_no_docs(resolver, &found.0, hash);
         return Some(found);
     }
-    let plain = load_one(resolver, version, &hash.no_docs)?;
+    let plain = load_one(resolver, version, &hash.no_docs, search)?;
     Some(stored_with_docs(resolver, &plain.0, hash).unwrap_or(plain))
 }
 
@@ -35,8 +45,13 @@ fn load_one(
     resolver: &Resolver,
     version: Option<&FullVersionOwned>,
     hash: &ApiHashOwned,
+    search: Search,
 ) -> Option<(ApiBundleOwned, usize)> {
-    let found = resolver.device_bundle(version, &as_hash(hash)?)?;
+    let hash = as_hash(hash)?;
+    let found = match search {
+        Search::Nearby => resolver.device_bundle_nearby(version, &hash),
+        Search::Everywhere => resolver.device_bundle(version, &hash),
+    }?;
     match ApiBundleOwned::from_ww_bytes_owned(&found.bytes) {
         Ok(bundle) => {
             debug!("API bundle {} from {:?}", found.file_name, found.origin);
@@ -59,7 +74,7 @@ fn stored_with_docs(
     let api_crate = plain.crate_version(plain.root.crate_idx.0).ok()?;
     let file = bundle_file(resolver, api_crate, &as_hash(&hash.with_docs)?)?;
     file.exists()
-        .then(|| load_one(resolver, Some(api_crate), &hash.with_docs))?
+        .then(|| load_one(resolver, Some(api_crate), &hash.with_docs, Search::Nearby))?
 }
 
 /// Where the cache of `resolver` keeps the bundle of `hash`, `None` without a cache.
@@ -71,7 +86,7 @@ fn bundle_file(resolver: &Resolver, version: &FullVersionOwned, hash: &Hash) -> 
 /// The bundle of hash pair `hash` that `resolver` finds by hash alone (its sets, cache and directories), preferring
 /// the one with doc strings; a file that does not decode is logged and treated as a miss.
 pub fn load_by_hash(resolver: &Resolver, hash: &ApiHashPairOwned) -> Option<ApiBundleOwned> {
-    load(resolver, None, hash).map(|(bundle, _)| bundle)
+    load(resolver, None, hash, Search::Everywhere).map(|(bundle, _)| bundle)
 }
 
 /// The product name of the API with hash `no_docs` (its hash without doc strings, what a CAN node's info carries):
@@ -242,7 +257,7 @@ mod tests {
         let other = FullVersionOwned::new("reported_api".into(), VersionOwned::new(0, 3, 0));
         for version in [Some(root_crate), Some(&other), None] {
             let resolver = Resolver::new().with_cache(&root);
-            let (found, size) = load(&resolver, version, &reported).unwrap();
+            let (found, size) = load(&resolver, version, &reported, Search::Everywhere).unwrap();
             assert_eq!(found.to_ww_bytes_owned().unwrap(), bytes);
             assert_eq!(size, bytes.len());
         }
@@ -307,7 +322,7 @@ mod tests {
             .unwrap();
         resolver.store_device_bundle(api_crate, &with_docs).unwrap();
         assert_eq!(product(&root), None);
-        assert!(load(&resolver, None, &reported).is_some());
+        assert!(load(&resolver, None, &reported, Search::Everywhere).is_some());
         assert_eq!(product(&root).as_deref(), Some("test_api"));
         fs::remove_dir_all(&root).unwrap();
 
@@ -330,7 +345,7 @@ mod tests {
         learn(&documented, &with_docs);
         assert_eq!(product(&root).as_deref(), Some("test_api"));
         let resolver = Resolver::new().with_cache(&root);
-        let (found, _) = load(&resolver, None, &reported).unwrap();
+        let (found, _) = load(&resolver, None, &reported, Search::Everywhere).unwrap();
         assert_eq!(found.to_ww_bytes_owned().unwrap(), with_docs);
         // both forms stored after a lookup missed the one with docs, and before it looked for the other
         let (found, _) = stored_with_docs(&resolver, &plain, &reported).unwrap();

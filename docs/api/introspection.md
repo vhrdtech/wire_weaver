@@ -65,6 +65,10 @@ docs, as a device would send it uncompressed. A device reports them at link setu
 [[client]] looks the bundle up by these hashes, the one with docs first. `Introspect::get` and the connection's own
 lookup do this, while `download` and `download_promise` always ask the device and store what they got.
 
+That first look asks only the quick sources (`Resolver::device_bundle_nearby`): sources 1-3 below and the crates the
+`Cargo.lock` places. The scan of the whole of `CARGO_HOME` and the fetch can take tens of seconds, so a connection
+asks the device first and uses them only when the device sends nothing, or the download fails.
+
 A bundle is kept as a file of its bytes, named after its root crate, its version and its hash, for example
 `blinky_api_0_1_2.44f8762679cf4380.swb`. The resolver of `ww_snapshots` (`Resolver::device_bundle`) looks for the
 file in the `bundles/` directory of every source of its [chain](../evolution/snapshots.md#the-chain), in the same

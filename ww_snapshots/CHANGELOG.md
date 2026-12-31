@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Resolver::device_bundle_nearby`: a bundle lookup without the `CARGO_HOME` scan and the fetch (INT-22).
 - Reads snapshots of model format 0.18.0, which have no `BusApi::schedule` (CBUS-23).
 - Reads snapshots of model format 0.17.0, which have no `Meta::lifecycle` and `Meta::safe` (API-85).
 - Superseded definitions are cached, fetched, embedded and loaded with the catch-alls and markers recorded beside them (EVO-111).

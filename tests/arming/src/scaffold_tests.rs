@@ -14,6 +14,7 @@ fn scaffold(omit: &[&str]) -> String {
         const_model: String::new(),
         medium: None,
         omit: omit.iter().map(|path| path.to_string()).collect(),
+        not_observed: vec![],
         observe_cells: vec![],
         observe_samples: true,
         holds: true,

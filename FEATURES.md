@@ -692,6 +692,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   forwarder would hold the commit until the next link is set up, and refuse it only when that link names another session
   or none. No backend known keeps staged values past a link, so the refusal is the safe answer until one does. After
   SRV-129.
+- ✅ **SRV-132 A server that doesn't observe a property** — `ww_codegen!(.., not_observed = ["status", "bus"])` leaves
+  `+observe` properties out of a server, by their path or their trait's: no slot, no code that sends them, observing one
+  is refused with `NotObservable`, and the API and its hash stay. With all left out no `observe_state()` is needed and no
+  observe code is linked. A server without `observe_state()` gets a compile error naming both fixes. `ww api scaffold
+  --not-observed`. [Leaving properties out](docs/advanced/observe_device.md#leaving-properties-out), tests
+  `tests/observe_gained`, `tests/derive_compile_fail` `observe_state_missing`, `tests/python_module`.
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:

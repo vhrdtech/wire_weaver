@@ -65,6 +65,10 @@ pub struct GenServerConfig {
     pub medium: Option<String>,
     /// `#[optional]` items to leave out (API-16): no dispatch arm, no handler, a call answers `Unimplemented`.
     pub omit: Vec<Omit>,
+    /// `+observe` properties this server doesn't observe (SRV-132), by their path from the API root (`"bus.errors"`)
+    /// or their trait's (`"bus"`), `not_observed = [..]`: no state for them, observing them is refused with
+    /// `NotObservable`.
+    pub not_observed: Vec<String>,
     /// Samples per batch of each `+batched` property (API-39), `observe_batch = N`; None:
     /// `ww_stream::batch::DEFAULT_BATCH` (32).
     pub observe_batch: Option<usize>,
@@ -204,6 +208,10 @@ pub struct GenServerConfigRaw {
     pub medium: Option<Path>,
     /// `#[optional]` items to leave out (API-16): no dispatch arm, no handler, a call answers `Unimplemented`.
     pub omit: Vec<Omit>,
+    /// `+observe` properties this server doesn't observe (SRV-132), by their path from the API root (`"bus.errors"`)
+    /// or their trait's (`"bus"`), `not_observed = [..]`: no state for them, observing them is refused with
+    /// `NotObservable`.
+    pub not_observed: Vec<String>,
     /// Samples per batch of each `+batched` property (API-39), `observe_batch = N`; None:
     /// `ww_stream::batch::DEFAULT_BATCH` (32).
     pub observe_batch: Option<usize>,
@@ -271,6 +279,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             multi_req: config.multi_req,
             medium: config.medium.as_deref().map(super::util::str_to_path),
             omit: config.omit,
+            not_observed: config.not_observed,
             observe_batch: config.observe_batch,
             observe_outbox: config.observe_outbox,
             observe_elements: config.observe_elements,
@@ -367,6 +376,9 @@ pub fn gen_server(
         config.observe_elements,
         config.observe_watches && config.use_async,
     );
+    if let Err(e) = observe.leave_out(&config.not_observed) {
+        return quote! { compile_error!(#e); };
+    }
     let cells_errors = if config.observe_samples {
         observe.use_cells(&config.observe_cells)
     } else {
@@ -4961,6 +4973,7 @@ pub(crate) mod tests {
             multi_req: true,
             medium: None,
             omit: vec![],
+            not_observed: vec![],
             observe_batch: None,
             observe_outbox: None,
             observe_elements: None,

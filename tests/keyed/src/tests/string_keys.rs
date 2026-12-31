@@ -184,6 +184,7 @@ fn scaffold_names_the_key_form() {
             const_model: String::new(),
             medium: None,
             omit: vec![],
+            not_observed: vec![],
             observe_cells: vec![],
             observe_samples: true,
             holds: true,

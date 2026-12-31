@@ -510,6 +510,7 @@ mod tests {
             const_model: String::new(),
             medium: None,
             omit: vec!["reset".into(), "i2c.pullups".into()],
+            not_observed: vec![],
             observe_cells: vec![],
             observe_samples: true,
             holds: true,
@@ -536,6 +537,7 @@ mod tests {
 
         let config = wire_weaver_core::ServerScaffoldConfig {
             omit: vec!["i2c.i2c_write".into()],
+            not_observed: vec![],
             observe_cells: vec![],
             observe_samples: true,
             holds: true,

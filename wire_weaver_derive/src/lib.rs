@@ -116,6 +116,9 @@ mod ww_trait;
 ///   `docs/api/chorus.md`): generates `CHORUS`, the table `ww_chorus::Node` serves the bus's roles from, and a const
 ///   per `group!` (`CHORUS_LEG`). A bus with a `schedule!` adds `CHORUS_SCHEDULE`, its slots (CBUS-23). Needs
 ///   `server = true`.
+/// * not_observed = ["status", "bus"] - `+observe` properties, or traits with them, this server doesn't observe
+///   (SRV-132, `docs/advanced/observe_device.md`), by their path from the API root: no state for them, observing one is
+///   refused with `NotObservable`. With all of them named, no `observe_state()` is needed.
 /// * medium = "crate::Medium" - type (usually an enum) telling handlers which medium (USB, CAN, ...) a request came from,
 ///   `()` if absent. Every handler gets `cx: &mut wire_weaver::Context<'_, impl EventOut, Medium>` (`BlockingEventOut`
 ///   if `use_async = false`) as the first argument, with request seq, medium and a way to send stream updates.

@@ -396,6 +396,7 @@ fn scaffold_leaves_out_omitted_traits() {
         const_model: String::new(),
         medium: None,
         omit: vec![],
+        not_observed: vec![],
         observe_cells: vec![],
         observe_samples: true,
         holds: true,

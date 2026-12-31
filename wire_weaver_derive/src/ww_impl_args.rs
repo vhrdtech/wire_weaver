@@ -143,6 +143,11 @@ pub(crate) struct ImplExtArgs {
     #[darling(skip)]
     pub(crate) omit: Vec<Omit>,
 
+    /// `not_observed = ["status", "bus"]` (SRV-132): `+observe` properties, or traits with them, that this server
+    /// doesn't observe. Parsed before darling.
+    #[darling(skip)]
+    pub(crate) not_observed: Vec<String>,
+
     /// `sub_levels = [ww_indication::Indication => crate::IndicationClient, ..]` (CLT-68), parsed before darling.
     #[darling(skip)]
     pub(crate) sub_levels: Vec<SharedSubLevel>,
@@ -202,6 +207,7 @@ impl Parse for ImplExtArgs {
         let ts: TokenStream = input.parse()?;
         let mut rest = TokenStream::new();
         let mut omit = vec![];
+        let mut not_observed = vec![];
         let mut sub_levels = vec![];
         let mut chorus = None;
         for arg in split_args(ts) {
@@ -211,6 +217,10 @@ impl Parse for ImplExtArgs {
             }
             if let Some(bus) = parse_chorus(&arg)? {
                 chorus = Some(bus);
+                continue;
+            }
+            if let Some(names) = parse_not_observed(&arg)? {
+                not_observed.extend(names);
                 continue;
             }
             match parse_omit(&arg)? {
@@ -224,6 +234,7 @@ impl Parse for ImplExtArgs {
         let attr_args = NestedMeta::parse_meta_list(rest)?;
         let mut ext_args = ImplExtArgs::from_list(&attr_args)?;
         ext_args.omit = omit;
+        ext_args.not_observed = not_observed;
         ext_args.sub_levels = sub_levels;
         ext_args.chorus = chorus;
         Ok(ext_args)
@@ -365,9 +376,34 @@ fn parse_omit(arg: &[TokenTree]) -> Result<Option<Vec<Omit>>> {
         }
         _ => return Ok(None),
     };
-    let value: TokenStream = value.iter().cloned().collect();
-    let array: ExprArray = syn::parse2(value)?;
-    let mut omit = vec![];
+    let paths = string_array(value, "\"trait_item.item\" or \"trait_item.group\"")?;
+    let omit = paths.into_iter().map(|path| Omit {
+        path,
+        cfg: cfg.clone(),
+    });
+    Ok(Some(omit.collect()))
+}
+
+/// `not_observed = ["trait_item.property", "trait_item", ..]` (SRV-132), `None` for any other argument.
+fn parse_not_observed(arg: &[TokenTree]) -> Result<Option<Vec<String>>> {
+    match arg {
+        [TokenTree::Ident(ident), TokenTree::Punct(eq), value @ ..]
+            if ident == "not_observed" && eq.as_char() == '=' =>
+        {
+            string_array(value, "\"trait_item.property\" or \"trait_item\"").map(Some)
+        }
+        [TokenTree::Ident(ident), ..] if ident == "not_observed" => Err(Error::new(
+            ident.span(),
+            "expected not_observed = [\"trait_item.property\", \"trait_item\", ..]",
+        )),
+        _ => Ok(None),
+    }
+}
+
+/// The strings of `["a.b", ..]`; `expected` says what they are, for the error.
+fn string_array(value: &[TokenTree], expected: &str) -> Result<Vec<String>> {
+    let array: ExprArray = syn::parse2(value.iter().cloned().collect())?;
+    let mut strings = vec![];
     for elem in array.elems {
         let syn::Expr::Lit(syn::ExprLit {
             lit: syn::Lit::Str(path),
@@ -376,13 +412,10 @@ fn parse_omit(arg: &[TokenTree]) -> Result<Option<Vec<Omit>>> {
         else {
             return Err(Error::new_spanned(
                 elem,
-                "expected a string, \"trait_item.item\" or \"trait_item.group\"",
+                format!("expected a string, {expected}"),
             ));
         };
-        omit.push(Omit {
-            path: path.value(),
-            cfg: cfg.clone(),
-        });
+        strings.push(path.value());
     }
-    Ok(Some(omit))
+    Ok(strings)
 }

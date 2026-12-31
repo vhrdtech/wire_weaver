@@ -1653,11 +1653,14 @@ dependencies = [
  "cfg_variants_api",
  "cfg_variants_narrow_api",
  "lifecycle_api",
+ "observe_gained_api",
  "trybuild",
  "wire_weaver",
  "ww_api",
  "ww_client_server",
  "ww_settings",
+ "ww_si",
+ "ww_stream",
 ]
 
 [[package]]

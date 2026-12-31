@@ -85,6 +85,7 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
             ("receiver_model", !args.ext.receiver_model.is_empty()),
             ("method_model", !args.ext.method_model.is_empty()),
             ("property_model", !args.ext.property_model.is_empty()),
+            ("not_observed", !args.ext.not_observed.is_empty()),
         ];
         if let Some((name, _)) = models.iter().find(|(_, set)| *set) {
             return Err(format!(
@@ -213,6 +214,7 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
                 multi_req: args.ext.multi_req,
                 medium: medium.clone(),
                 omit: args.ext.omit.clone(),
+                not_observed: args.ext.not_observed.clone(),
                 observe_batch: (args.ext.observe_batch != 0).then_some(args.ext.observe_batch),
                 observe_outbox: (args.ext.observe_outbox != 0).then_some(args.ext.observe_outbox),
                 observe_elements: (args.ext.observe_elements != 0)

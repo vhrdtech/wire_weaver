@@ -224,16 +224,7 @@ impl Observe {
             None,
             false,
         );
-        // arrays without anything observable under them need no `element_removed_*`
-        let levels = &observe.levels;
-        observe.arrays.retain(|a| {
-            levels.iter().any(|l| {
-                !l.props.is_empty()
-                    && l.elements
-                        .as_ref()
-                        .is_some_and(|e| e.arrays.contains(&a.name))
-            })
-        });
+        observe.drop_unobserved_arrays();
         observe
     }
 
@@ -403,6 +394,81 @@ impl Observe {
             }
         }
         errors
+    }
+
+    /// Takes the properties named in `not_observed` out (SRV-132): by their path from the API root (`bus.errors`), or
+    /// all of a trait by the trait item's (`bus`). An error for a name with nothing observed at it.
+    pub(crate) fn leave_out(&mut self, names: &[String]) -> Result<(), String> {
+        for name in names {
+            let is_named = |prop: &Prop| {
+                let rest = prop.dotted.strip_prefix(name.as_str());
+                rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+            };
+            if !self.levels.iter().any(|l| l.props.iter().any(is_named)) {
+                let left = self.names();
+                return Err(format!(
+                    "not_observed \"{name}\": no +observe property at this path is served and observed; left to name: {}",
+                    if left.is_empty() { "none" } else { &left }
+                ));
+            }
+            for level in &mut self.levels {
+                level.props.retain(|prop| !is_named(prop));
+            }
+        }
+        self.drop_unobserved_arrays();
+        Ok(())
+    }
+
+    /// Arrays without anything observable under them need no `element_removed_*`.
+    fn drop_unobserved_arrays(&mut self) {
+        let levels = &self.levels;
+        self.arrays.retain(|a| {
+            levels.iter().any(|l| {
+                !l.props.is_empty()
+                    && l.elements
+                        .as_ref()
+                        .is_some_and(|e| e.arrays.contains(&a.name))
+            })
+        });
+    }
+
+    /// Paths of the observed properties from the API root, as `not_observed` takes them.
+    fn names(&self) -> String {
+        let props = self.levels.iter().flat_map(|l| &l.props);
+        let names: Vec<_> = props.map(|p| format!("\"{}\"", p.dotted)).collect();
+        names.join(", ")
+    }
+
+    /// What a server without `observe_state()` meets instead of a bare "no method" (SRV-132): an own method goes
+    /// before a trait's, so this one is found only by a server that has none, and its bound says what to do.
+    fn state_missing(&self, state_ty: &TokenStream, state_impl: &TokenStream) -> TokenStream {
+        let message = format!(
+            "`{{Self}}` has no `observe_state()`, and its API has properties to observe: {}",
+            self.names()
+        );
+        let label = "add `observe_state()`, or `not_observed = [..]` to this call";
+        let serve = "to serve them, keep an `ObserveState` in the server, return it from `fn observe_state(&mut self) \
+             -> &mut ObserveState` and call `poll_properties` in its loop: `ww api scaffold` prints both";
+        let leave_out = format!(
+            "to leave them out, add `not_observed = [{}]`: they are still read, observing them is refused",
+            self.names()
+        );
+        quote! {
+            #[diagnostic::on_unimplemented(message = #message, label = #label, note = #serve, note = #leave_out)]
+            trait HasObserveState {}
+
+            #[allow(dead_code)]
+            trait ObserveStateMissing {
+                fn observe_state #state_impl (&mut self) -> &mut ObserveState #state_ty
+                where
+                    Self: HasObserveState,
+                {
+                    unreachable!("no type implements HasObserveState")
+                }
+            }
+
+            impl<T: ?Sized> ObserveStateMissing for T {}
+        }
     }
 
     /// `ObserveState` fields of the levels with `+batched` properties: what `observe_cells` can name.
@@ -671,6 +737,7 @@ impl Observe {
             quote! {}
         };
         let signal_items = self.signal_items(&state_impl, &state_ty);
+        let state_missing = self.state_missing(&state_ty, &state_impl);
         quote! {
             /// What the server keeps about observed properties (SRV-18): one table per trait level with `+observe`
             /// properties, and the limits every `Observe` request is clamped to. The server struct holds it and
@@ -761,6 +828,7 @@ impl Observe {
             #updates
             #batch_items
             #signal_items
+            #state_missing
         }
     }
 

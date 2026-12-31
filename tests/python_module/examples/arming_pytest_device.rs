@@ -63,15 +63,19 @@ impl Server {
     }
 }
 
+// --8<-- [start:not_observed]
 mod api_impl {
     wire_weaver::ww_codegen!(
         python_arming_api :: Bench for super::Server,
         server = true, no_alloc = true, use_async = true,
         handler_model = "_=sync",
         property_model = "_=get_set",
+        // who watches the output is only read here (SRV-132)
+        not_observed = ["output.arming"],
         introspect = "with_docs",
     );
 }
+// --8<-- [end:not_observed]
 
 impl TestProcessEventsAsync for Server {
     type Medium = ();

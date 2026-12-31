@@ -124,6 +124,12 @@ pub enum ApiCommand {
         #[arg(long, value_delimiter = ',', value_name = "TRAIT_ITEM.ITEM")]
         omit: Vec<String>,
 
+        /// `+observe` properties, or traits with them, this firmware doesn't observe (`status`, `bus.errors`, `bus`):
+        /// `not_observed = [..]` in ww_codegen!, no state for them; observing them is refused with `NotObservable`.
+        /// Repeat or separate with commas
+        #[arg(long, value_delimiter = ',', value_name = "TRAIT_ITEM.PROPERTY")]
+        not_observed: Vec<String>,
+
         /// Levels with `+batched` properties to sample through observe cells (API-50), by their `ObserveState`
         /// field (`root_foc`): a static `<Level>Cells` per level and `observe_cells = ".."` in ww_codegen!.
         /// Repeat or separate with commas
@@ -340,6 +346,7 @@ pub(crate) fn api(cmd: ApiCommand) -> Result<()> {
             const_model,
             medium,
             omit,
+            not_observed,
             observe_cells,
             no_observe_samples,
             no_holds,
@@ -361,6 +368,7 @@ pub(crate) fn api(cmd: ApiCommand) -> Result<()> {
                 const_model,
                 medium,
                 omit,
+                not_observed,
                 observe_cells,
                 observe_samples: !no_observe_samples,
                 holds: !no_holds,

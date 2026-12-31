@@ -75,6 +75,31 @@ fn refused(names: &[&str]) -> Vec<(String, ObserveRefusal)> {
         .collect()
 }
 
+/// A client that goes by the API the device at `path` sends, and that API's root.
+async fn connect_dynamic(path: &str) -> (DynClient, DynResource) {
+    let config = ClientConfig::new()
+        .in_process_path(path.to_owned())
+        .resolver(tests_common::resolver());
+    let client = DynClient::from_config(config).connect().await;
+    let client = client.expect("connect");
+    let device = client.device_introspect().expect("the device sends it");
+    let root = DynResource::root(device.api_bundle.clone());
+    (client, root)
+}
+
+/// What [DynResource::observe] takes to observe the properties `names` of `level` on change.
+fn modes(level: &DynResource, names: &[&str]) -> BTreeMap<u32, ObserveMode> {
+    let properties = level.observable_properties().expect("a level");
+    let index = |name: &&str| {
+        let property = properties.iter().find(|property| property.1 == **name);
+        property.expect("an observable property").0
+    };
+    names
+        .iter()
+        .map(|name| (index(name), on_change(MS)))
+        .collect()
+}
+
 /// Every property of the API is read, whatever the device observes.
 async fn reads_work(client: &client::gained::Client) {
     client.read_ticks().read().await.expect("ticks");
@@ -214,20 +239,10 @@ async fn a_dynamic_client_on_a_device_that_observes_nothing() {
         let newer = generated.cmd.client_introspect().expect("a generated one");
         let newer = DynResource::root(newer.api_bundle.clone());
         drop(generated);
-        let config = ClientConfig::new()
-            .in_process_path(PATH.to_owned())
-            .resolver(tests_common::resolver());
-        let client = DynClient::from_config(config).connect().await;
-        let client = client.expect("connect");
-        let device = client.device_introspect().expect("the device sends it");
-        let level = DynResource::root(device.api_bundle.clone());
+        let (client, level) = connect_dynamic(PATH).await;
         assert_eq!(level.observable_properties().expect("a level"), []);
 
-        let properties = newer.observable_properties().expect("a level");
-        let entries: BTreeMap<u32, ObserveMode> = properties
-            .iter()
-            .map(|(index, ..)| (*index, on_change(MS)))
-            .collect();
+        let entries = modes(&newer, &["ticks", "status", "load"]);
         let observer = newer.observe(client.cmd(), entries).await;
         assert_not_observed(observer, "ticks, status, load");
     })
@@ -305,4 +320,67 @@ async fn kept_observers_meet_older_firmware() {
         drop(device);
     })
     .await
+}
+
+/// A server that leaves the gained properties out (SRV-132) refuses them by name, as an older device does, though its
+/// API describes them as observable: to a generated client and to one that goes by the device's API, as `ww observe`
+/// and Python do.
+#[tokio::test(start_paused = true)]
+async fn a_server_leaves_properties_out() {
+    run(async {
+        const PATH: &str = "observe_gained/kept";
+        let _device = start!(kept, 1, PATH);
+        let client = connect!(gained, PATH);
+        reads_work(&client).await;
+        let observe = client.observe(everything()).subscribe();
+        let mut level = observe.await.expect("ticks is observed");
+        assert_eq!(level.refusals(), refused(&["status", "load"]));
+        ticks_count_up(&mut level).await;
+        let state = client.bus().observe_state(on_change(MS)).subscribe().await;
+        assert_not_observed(state, "state");
+        // a write marks nothing changed
+        let write = client.write_status(4).write().await;
+        write.expect("status is written");
+        drop((level, client));
+
+        let (client, device) = connect_dynamic(PATH).await;
+        let status = device.observe(client.cmd(), modes(&device, &["status"]));
+        assert_not_observed(status.await, "status");
+        let both = device.observe(client.cmd(), modes(&device, &["ticks", "status"]));
+        let mut both = both.await.expect("ticks is observed");
+        assert_eq!(both.refusals(), refused(&["status"]));
+        both.recv().await.expect("an update");
+    })
+    .await
+}
+
+/// A server that leaves every property out has no `observe_state()`, and answers like one without any.
+#[tokio::test(start_paused = true)]
+async fn a_server_leaves_everything_out() {
+    run(async {
+        const PATH: &str = "observe_gained/silent";
+        let _device = start!(silent, 1, PATH);
+        let client = connect!(gained, PATH);
+        reads_work(&client).await;
+        let level = client.observe(everything()).subscribe().await;
+        assert_not_observed(level, "ticks, status, load");
+        drop(client);
+
+        let (client, device) = connect_dynamic(PATH).await;
+        let status = device.observe(client.cmd(), modes(&device, &["status"]));
+        assert_not_observed(status.await, "status");
+    })
+    .await
+}
+
+/// What a server observes is its own choice: the API it describes, and so its hash, stay. A property left out has no
+/// slot in the state.
+#[test]
+fn the_api_stays_and_the_state_shrinks() {
+    let state = size_of::<server::gained::api_impl::ObserveState>();
+    assert!(size_of::<server::kept::api_impl::ObserveState>() < state);
+    let hash = |hash: &[u8]| hash.to_vec();
+    let gained = hash(&server::gained::api_impl::API_HASH_NO_DOCS);
+    assert_eq!(hash(&server::kept::api_impl::API_HASH_NO_DOCS), gained);
+    assert_eq!(hash(&server::silent::api_impl::API_HASH_NO_DOCS), gained);
 }

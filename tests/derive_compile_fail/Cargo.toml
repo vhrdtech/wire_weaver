@@ -18,9 +18,12 @@ bounded_api = { workspace = true, features = ["std"] }
 cfg_variants_api = { workspace = true, features = ["std"] }
 cfg_variants_narrow_api.workspace = true
 lifecycle_api = { workspace = true, features = ["std"] }
+observe_gained_api.workspace = true
 trybuild.workspace = true
 wire_weaver.workspace = true
 ww_client_server = { workspace = true, features = ["std"] }
+ww_si = { workspace = true, features = ["counting"] }
+ww_stream.workspace = true
 
 [lints]
 workspace = true

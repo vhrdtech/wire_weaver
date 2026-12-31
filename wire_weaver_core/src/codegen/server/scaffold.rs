@@ -44,6 +44,9 @@ pub struct ServerScaffoldConfig {
     /// `#[optional]` items or groups to leave out, `"i2c.pullups"` (API-16): no stubs for them, passed on to
     /// `ww_codegen!(.., omit = [..])`.
     pub omit: Vec<String>,
+    /// `+observe` properties or traits this server doesn't observe (SRV-132), `"bus.errors"`, `"bus"`: nothing to
+    /// observe them with, passed on to `ww_codegen!(.., not_observed = [..])`.
+    pub not_observed: Vec<String>,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`): passed on to
     /// `ww_codegen!(.., observe_cells = "..")`, with a `static` `<Level>Cells` each.
     pub observe_cells: Vec<String>,
@@ -111,6 +114,9 @@ pub fn gen_server_scaffold(
         None,
         false,
     );
+    observed
+        .leave_out(&config.not_observed)
+        .map_err(|e| anyhow!(e))?;
     if !config.observe_samples && !config.observe_cells.is_empty() {
         return Err(anyhow!(
             "--observe-cells has nothing to do with --no-observe-samples: no batches are generated"
@@ -256,6 +262,11 @@ pub fn gen_server_scaffold(
         String::new()
     } else {
         format!("omit = {:?},\n", config.omit)
+    };
+    let not_observed = if config.not_observed.is_empty() {
+        String::new()
+    } else {
+        format!("not_observed = {:?},\n", config.not_observed)
     };
     let const_model = if config.const_model.is_empty() {
         String::new()
@@ -431,7 +442,7 @@ pub fn gen_server_scaffold(
          server = true, no_alloc = {}, use_async = {},\n\
          {handler_model}{receiver_model}method_model = {method_model_str:?},\n\
          property_model = {property_model_str:?},\n\
-         {const_model}{omit}{medium}{observe_batch}{observe_cells}{observe_samples}{holds}{introspect});\n\
+         {const_model}{omit}{not_observed}{medium}{observe_batch}{observe_cells}{observe_samples}{holds}{introspect});\n\
          }}",
         config.no_alloc, config.use_async
     )?;
@@ -1317,6 +1328,7 @@ mod tests {
             const_model: String::new(),
             medium: None,
             omit: vec![],
+            not_observed: vec![],
             observe_cells: observe_cells.iter().map(|s| s.to_string()).collect(),
             observe_samples: true,
             holds: true,
@@ -1630,6 +1642,44 @@ mod tests {
             ..config(&["root"])
         };
         assert!(gen_server_scaffold(&bundle, &cells, &CratePaths::default()).is_err());
+    }
+
+    /// `--not-observed` (SRV-132): the argument in `ww_codegen!`, and nothing to observe with once nothing is left. A
+    /// name without an observed property is an error that lists the ones there are.
+    #[test]
+    fn not_observed() {
+        let crate_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/observe_gained_api");
+        let bundle = crate::load(&crate_path, Some("gained::Bench".into()), false).unwrap();
+        let scaffold = |names: &[&str]| {
+            let config = ServerScaffoldConfig {
+                not_observed: names.iter().map(|name| name.to_string()).collect(),
+                ..config(&[])
+            };
+            gen_server_scaffold(&bundle, &config, &CratePaths::default())
+        };
+        let some = scaffold(&["status", "bus"]).unwrap();
+        assert!(
+            some.contains(r#"not_observed = ["status", "bus"],"#),
+            "{some}"
+        );
+        assert!(some.contains("fn observe_state"), "{some}");
+        let none = scaffold(&["ticks", "status", "load", "bus"]).unwrap();
+        for absent in ["fn observe_state", "ObserveState", "observe_batch ="] {
+            assert!(!none.contains(absent), "{absent}\n{none}");
+        }
+        assert!(none.contains("fn get_bus_errors"), "{none}");
+        for (names, wrong) in [
+            (&["speed"][..], "speed"),
+            (&["bus", "bus.state"][..], "bus.state"),
+            (&["stat"][..], "stat"),
+        ] {
+            let error = scaffold(names).unwrap_err().to_string();
+            assert!(
+                error.contains(&format!("not_observed \"{wrong}\"")),
+                "{error}"
+            );
+            assert!(error.contains("\"load\""), "{error}");
+        }
     }
 
     /// `observe_cells` (API-50): a static ring per level, its reader in `ObserveBatches::new`, the argument in

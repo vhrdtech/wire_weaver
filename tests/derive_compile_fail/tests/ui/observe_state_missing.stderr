@@ -1,0 +1,36 @@
+error[E0277]: `Server` has no `observe_state()`, and its API has properties to observe: "ticks"
+  --> tests/ui/observe_state_missing.rs:20:5
+   |
+20 | /     wire_weaver::ww_codegen!(
+21 | |         observe_gained_api :: some :: Bench for super::Server,
+22 | |         server = true, no_alloc = true, use_async = false,
+23 | |         property_model = "_=value_on_changed",
+24 | |     );
+   | |_____^ add `observe_state()`, or `not_observed = [..]` to this call
+   |
+help: the trait `HasObserveState` is not implemented for `Server`
+  --> tests/ui/observe_state_missing.rs:7:1
+   |
+ 7 | pub struct Server {
+   | ^^^^^^^^^^^^^^^^^
+   = note: to serve them, keep an `ObserveState` in the server, return it from `fn observe_state(&mut self) -> &mut ObserveState` and call `poll_properties` in its loop: `ww api scaffold` prints both
+   = note: to leave them out, add `not_observed = ["ticks"]`: they are still read, observing them is refused
+help: this trait has no implementations, consider adding one
+  --> tests/ui/observe_state_missing.rs:20:5
+   |
+20 | /     wire_weaver::ww_codegen!(
+21 | |         observe_gained_api :: some :: Bench for super::Server,
+22 | |         server = true, no_alloc = true, use_async = false,
+23 | |         property_model = "_=value_on_changed",
+24 | |     );
+   | |_____^
+note: required by a bound in `ObserveStateMissing::observe_state`
+  --> tests/ui/observe_state_missing.rs:20:5
+   |
+20 | /     wire_weaver::ww_codegen!(
+21 | |         observe_gained_api :: some :: Bench for super::Server,
+22 | |         server = true, no_alloc = true, use_async = false,
+23 | |         property_model = "_=value_on_changed",
+24 | |     );
+   | |_____^ required by this bound in `ObserveStateMissing::observe_state`
+   = note: this error originates in the macro `wire_weaver::ww_codegen` (in Nightly builds, run with -Z macro-backtrace for more info)

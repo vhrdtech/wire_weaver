@@ -377,6 +377,7 @@ mod tests {
             const_model: "SERIAL|GAIN=fn".into(),
             medium: None,
             omit: vec![],
+            not_observed: vec![],
             observe_cells: vec![],
             observe_samples: true,
             holds: true,

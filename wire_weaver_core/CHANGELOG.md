@@ -3,10 +3,13 @@
 ### Breaking
 
 - `cmd` of a generated level's client is a `Cow<Commander>`: fill it with `cmd.for_level()` where you build one (SRV-129).
+- `GenServerConfig` and `ServerScaffoldConfig` have a field `not_observed`; `vec![]` keeps what they did (SRV-132).
 - `GenServerConfig` and `ServerScaffoldConfig` have a field `holds`; `true` keeps what they did (SRV-118).
 
 ### Features
 
+- `not_observed` in `GenServerConfig` and `ServerScaffoldConfig` leaves `+observe` properties out of a server (SRV-132).
+- A server without `observe_state()` gets a compile error that names the fixes (SRV-132).
 - Servers take the API's tag off a request into a mount slot: `MountRequest::api`; a tag elsewhere is refused (SRV-129).
 - `<Root>ByPath` passes a request with `PathOp::in_mount` to the slot's view for that API (SRV-129).
 - Servers answer `MountAnswer::Changed` of a slot's handler with `MountChanged`, or `Unavailable` without the feature `mounts` (SRV-129).

@@ -67,7 +67,8 @@ The signatures of the handlers depend on the options of the code generator, so p
 `ww_codegen!` call uses. [Sync and async handlers](../../api/handlers.md) explains `--handler-model`,
 [shared and exclusive handlers](../../api/shared_handlers.md) `--receiver-model`, [methods](../../api/methods.md)
 `--method-model`, [properties](../../api/properties.md) `--property-model`, [constants](../../api/constants.md)
-`--const-model`, and [optional items](../../api/optional_items.md) `--omit`. With `--alloc`, handlers take and return
+`--const-model`, and [optional items](../../api/optional_items.md) `--omit`, and [properties left
+out of observing](../../advanced/observe_device.md#leaving-properties-out) `--not-observed`. With `--alloc`, handlers take and return
 [[owned]] types, such as `String` instead of `&str` ([servers on a PC](../../advanced/hub_sharing.md#servers-on-a-pc)).
 
 ```sh

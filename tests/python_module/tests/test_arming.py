@@ -189,3 +189,12 @@ def test_a_level_that_is_armed_takes_no_hold(rig):
 def test_a_level_that_only_has_holds_is_not_armed(bench):
     with pytest.raises(ww.WireWeaverError, match=r"use hold\(who\)"):
         bench.motor.arm("bench")
+
+
+def test_a_property_the_device_does_not_observe(rig):
+    """The device's API describes `state` as observable, its firmware leaves that out of one level (SRV-132)."""
+    with rig.motor.arming.observe({"state": None}) as seen:
+        assert "state" in seen.recv(timeout=20)["values"]
+    with pytest.raises(ww.WireWeaverError, match="doesn't observe state .*read instead"):
+        rig.output.arming.observe({"state": None})
+    assert state(rig.output) == state(rig.motor)

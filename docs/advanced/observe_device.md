@@ -144,6 +144,28 @@ server.
 stops everything, for example when a new host connects. A host that reconnects asks again in any case, as
 [Observing a whole level](observe_levels.md#when-the-link-goes-down) explains.
 
+## Leaving properties out
+
+An API says which [[properties]] can be [[observed]], and a firmware may observe fewer. Most often a trait from another
+crate gained [`+observe`](../evolution/rules_api.md#streams-and-properties) on a property, and the firmware has no reason to
+send its changes. `not_observed` in the server's `ww_codegen!` names what this firmware leaves out. This device has two
+levels that a program can arm, and it doesn't send who has the second one:
+
+```rust
+--8<-- "tests/python_module/examples/arming_pytest_device.rs:not_observed"
+```
+
+A name is a property's path from the API root, without [[array]] indices, or the path of a trait item, which stands for all
+properties below it. A name without an observed property is a compile error that lists the ones there are.
+
+A property left out has no slot in `ObserveState`, no `mark_changed_<name>()` and no code that sends it. When none is
+left, the server needs neither `observe_state()` nor `poll_properties`, and no observe code is linked. Reads and writes
+stay, and so do the [[introspection]] data and the API hash. A host that asks to [[observe]] the property is refused with
+`NotObservable`, as by [an older device](observe_budget.md#asking-for-too-much).
+
+A server without `observe_state()` doesn't compile while its API has properties to observe, and the error names both
+ways out. `ww api scaffold --not-observed output.arming` prints a server that leaves them out.
+
 ## What observing costs a firmware without it
 
 Nothing to speak of. Codegen emits the code that decodes an [[observe]] [[request]] and writes updates only for an API

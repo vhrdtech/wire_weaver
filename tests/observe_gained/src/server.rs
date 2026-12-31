@@ -7,10 +7,10 @@ use ww_si::units::Item;
 pub type Ticks = Fixed<Item, One, u32>;
 pub type Load = Fixed<Item, One, u16>;
 
-/// The server of revision `$module` with `$args` of its `ww_codegen!` call; `$observe` is what a server that observes
+/// The server `$module` of revision `$rev` with `$args` of its `ww_codegen!` call; `$observe` is what a server that observes
 /// has beside its handlers, `$poll` its part of the event loop.
 macro_rules! server {
-    ($module:ident, [$($args:tt)*], { $($field:ident: $ty:ty = $init:expr,)* }, { $($observe:tt)* }, |$server:ident, $out:ident, $now:ident| $poll:expr) => {
+    ($module:ident: $rev:ident, [$($args:tt)*], { $($field:ident: $ty:ty = $init:expr,)* }, { $($observe:tt)* }, |$server:ident, $out:ident, $now:ident| $poll:expr) => {
         pub mod $module {
             use super::*;
             use wire_weaver::prelude::*;
@@ -56,7 +56,7 @@ macro_rules! server {
 
             pub mod api_impl {
                 wire_weaver::ww_codegen!(
-                    observe_gained_api :: $module :: Bench for super::Server,
+                    observe_gained_api :: $rev :: Bench for super::Server,
                     server = true, no_alloc = true, use_async = true,
                     handler_model = "_=sync",
                     property_model = "_=get_set",
@@ -91,8 +91,8 @@ macro_rules! server {
 
 /// A server that observes, see [server].
 macro_rules! observing_server {
-    ($module:ident, [$($args:tt)*]) => {
-        server!($module, [$($args)*], { observe: api_impl::ObserveState = api_impl::ObserveState::new(Default::default()), }, {
+    ($module:ident: $rev:ident, [$($args:tt)*]) => {
+        server!($module: $rev, [$($args)*], { observe: api_impl::ObserveState = api_impl::ObserveState::new(Default::default()), }, {
             fn observe_state(&mut self) -> &mut api_impl::ObserveState {
                 &mut self.observe
             }
@@ -104,6 +104,10 @@ macro_rules! observing_server {
     };
 }
 
-server!(none, [], {}, {}, |_server, _out, _now| {});
-observing_server!(some, []);
-observing_server!(gained, [observe_samples = false,]);
+server!(none: none, [], {}, {}, |_server, _out, _now| {});
+observing_server!(some: some, []);
+observing_server!(gained: gained, [observe_samples = false,]);
+// built for the new revision, and observing no more than before (SRV-132): by a property's path and by a trait's
+observing_server!(kept: gained, [not_observed = ["status", "load", "bus"],]);
+// without `observe_state()`, as `none`
+server!(silent: gained, [not_observed = ["ticks", "status", "load", "bus.state", "bus.errors"],], {}, {}, |_server, _out, _now| {});

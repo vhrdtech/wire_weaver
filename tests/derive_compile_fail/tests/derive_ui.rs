@@ -1,6 +1,6 @@
 //! What `wire_version!`, `source_bundle!`, `own_snapshot!` (EVO-91), `type_bundle!` (EVO-114),
 //! `#[derive(Settings)]` (EVO-99), `#[ww_api_root(..)]` (API-80), `ww_codegen!(.., slot_len = "auto")` (CLT-117),
-//! a server without the driver of a level's steps (SRV-118) and a constant answer (SRV-121) refuse at compile time,
+//! a server without the driver of a level's steps (SRV-118) or without `observe_state()` (SRV-132) and a constant answer (SRV-121) refuse at compile time,
 //! and what a wrong `#[safe]` value says (API-85).
 //!
 //! trybuild builds each case in a project of its own, whose generated `Cargo.toml` has no

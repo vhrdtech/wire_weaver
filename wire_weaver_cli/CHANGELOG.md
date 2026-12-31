@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Features
+
+- `ww api scaffold --not-observed` prints a server that leaves `+observe` properties out (SRV-132).
+
 ### Fixes
 
 - `ww hub stop` reports a hub restarted meanwhile; looking commands warn of an older hub (SRV-30).

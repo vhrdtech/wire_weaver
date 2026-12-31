@@ -4,10 +4,12 @@
 
 ### Breaking
 
+- `Received` has the variant `SessionRestarted`: call `LinkTx::greet_again` on it where you match every variant (CLT-124).
 - The feature `lifecycle` is gone: `signs` alone gives `Feeding` (SRV-118).
 
 ### Fixes
 
+- `LinkRx` tells when a late older hello restarted the device's session, `LinkTx` greets again, five times at most (CLT-124).
 - `LinkRx::on_bytes`: a long answer still coming in is a sign of life (SRV-120).
 - A device that never says it is ready ends link setup at the deadline, whatever the peer timeout (CLT-124).
 

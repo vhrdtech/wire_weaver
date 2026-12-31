@@ -1482,6 +1482,21 @@ impl TxCore {
                 });
                 self.send_link_messages()?;
             }
+            ToTx::GreetAgain => {
+                if !self.link.greet_again(now) {
+                    debug!(
+                        "the device restarted the session in {:?}, ignoring",
+                        self.phase
+                    );
+                    return Ok(Flow::Continue);
+                }
+                info!(
+                    "{}: an older hello restarted the device's session, greeting it again",
+                    self.device
+                );
+                self.phase = Phase::Hello;
+                self.send_link_messages()?;
+            }
             ToTx::LinkReady => {
                 if !self.link.link_ready(now) {
                     warn!("unexpected LinkReady in {:?}, ignoring", self.phase);

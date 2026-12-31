@@ -228,6 +228,11 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
                     self.device = Some(device);
                 }
             }
+            Ok(Received::SessionRestarted) => {
+                if self.tx.greet_again(now) {
+                    debug!("an older hello restarted the device's session, greeting it again");
+                }
+            }
             Ok(Received::LinkReady) => {
                 if self.tx.link_ready(now) {
                     self.setup_by = None;
@@ -528,3 +533,6 @@ pub(super) fn write_request(
         }),
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -12,6 +12,8 @@ use crate::{GENERATIONS, host_hello};
 pub const PEER_TIMEOUT: Millis<u32> = Millis::new(ww_link::PEER_TIMEOUT_MS as u32);
 /// Messages that fail to decode, probably of an earlier session, before the link is given up.
 const MALFORMED_MAX: u8 = 10;
+/// How often link setup starts over because the device answers another hello, before only its deadline is left.
+const GREETINGS_AGAIN_MAX: u8 = 5;
 
 /// The answer to a hello, read as far as a host needs it.
 pub trait DeviceAnswer<'m>: Sized {
@@ -68,6 +70,9 @@ pub enum Received<'m, I> {
     DeviceInfo(I),
     /// Link setup is done: pass it to [LinkTx::link_ready](crate::LinkTx::link_ready).
     LinkReady,
+    /// The device answered another hello after this link's one: an older hello reached it late and restarted its
+    /// session, so that it ignores this link's setup. Call [LinkTx::greet_again](crate::LinkTx::greet_again).
+    SessionRestarted,
     /// A `ww_client_server` event, never empty.
     Data(&'m [u8]),
     /// The echo of a [loopback message](ww_link::Message::Loopback).
@@ -186,6 +191,7 @@ enum State {
 pub struct LinkRx<T: Time> {
     state: State,
     malformed_left: u8,
+    greetings_left: u8,
     token: u64,
     last_rx_at: Option<T>,
     /// None: silence never ends the link
@@ -204,6 +210,7 @@ impl<T: Time> LinkRx<T> {
         Self {
             state: State::Idle,
             malformed_left: MALFORMED_MAX,
+            greetings_left: GREETINGS_AGAIN_MAX,
             token: 0,
             last_rx_at: None,
             peer_timeout: Some(PEER_TIMEOUT),
@@ -227,6 +234,7 @@ impl<T: Time> LinkRx<T> {
         *self = Self {
             state: State::Hello,
             malformed_left: MALFORMED_MAX,
+            greetings_left: GREETINGS_AGAIN_MAX,
             token,
             last_rx_at: Some(now),
             peer_timeout: self.peer_timeout,
@@ -238,6 +246,7 @@ impl<T: Time> LinkRx<T> {
         *self = Self {
             state: State::Up,
             malformed_left: MALFORMED_MAX,
+            greetings_left: GREETINGS_AGAIN_MAX,
             token,
             last_rx_at: Some(now.before(last_rx_ago)),
             peer_timeout: self.peer_timeout,
@@ -403,6 +412,17 @@ impl<T: Time> LinkRx<T> {
             return Ok(Received::Dropped(Dropped::EarlierSession(Kind::DeviceInfo)));
         }
         let is_ours = info.token() == self.token;
+        if self.state == State::Ready
+            && !is_ours
+            && let Some(left) = self.greetings_left.checked_sub(1)
+        {
+            // The device answers in the order of the hellos, and its answer to this link's one is here: it took
+            // another hello after it. A copy of the own answer never gets here, and what else is on the way from
+            // before the restart is dropped until the device's next hello with this link's token.
+            self.greetings_left = left;
+            self.state = State::Hello;
+            return Ok(Received::SessionRestarted);
+        }
         if self.state != State::Info {
             return Ok(Received::Dropped(if is_ours {
                 Dropped::Repeated(Kind::DeviceInfo)

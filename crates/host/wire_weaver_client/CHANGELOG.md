@@ -10,6 +10,7 @@
 
 ### Fixes
 
+- A client connects when a late older hello restarts the device's session: it greets again, five times at most (CLT-124).
 - Ending an old arming never ends a new one of the same level that another thread takes meanwhile (SRV-122).
 - Connections made in the hub's own process go through that hub, so its CAN adapters are shared (CBUS-22).
 - A program waits up to 15 s for the hub to open a CAN bus, instead of opening it itself after 1 s (CBUS-22).

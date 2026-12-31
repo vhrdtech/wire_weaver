@@ -77,6 +77,8 @@ const TIMER_TOLERANCE: Duration = Duration::from_micros(10);
 pub(crate) enum ToTx {
     /// DeviceInfo received and accepted, tx should reply with LinkSetup.
     DeviceInfo(Box<DeviceInfoOwned>),
+    /// An older hello restarted the device's session before LinkReady: tx greets the device again.
+    GreetAgain,
     /// LinkReady received, data can flow.
     LinkReady,
     /// Request with this seq completed, timed out or was cancelled.
@@ -761,6 +763,7 @@ pub(crate) mod tests {
     //! Both cores driven together through an in-test bridge, no runtime, hand-advanced time.
 
     mod device_overrun;
+    mod greet_again;
     mod held_level;
     mod late_forward;
     mod request_window;

@@ -316,3 +316,147 @@ fn paused_link_goes_on() {
     assert_eq!(p.tx.ping_in(), 3000 * MS);
     assert!(!p.tx.pause(p.now));
 }
+
+/// Another host session's token, as an older hello has it.
+const OLDER: u64 = 1;
+
+/// Link setup up to this side's `LinkSetup`.
+fn waiting_for_link_ready() -> Pair {
+    let mut p = Pair::new();
+    p.start();
+    p.sent();
+    answer_greeting(&mut p);
+    p
+}
+
+/// The device answers the hello, and `LinkSetup` goes out.
+fn answer_greeting(p: &mut Pair) {
+    assert_eq!(p.receive(&hello()), "Alive");
+    assert_eq!(p.receive(&device_info()), "DeviceInfo");
+    assert_eq!(
+        p.sent(),
+        [Transmit::LinkSetup { token: TOKEN }, Transmit::Flush]
+    );
+}
+
+/// The device took an older hello: its `DeviceInfo` has that one's token.
+fn older_info(token: u64) -> Message<'static> {
+    device_info_of(token, "test", None)
+}
+
+#[test]
+fn own_hello_then_older_hello_then_link_setup_greets_again_and_connects() {
+    let mut p = waiting_for_link_ready();
+    assert_eq!(
+        p.receive(&Message::Hello(device_hello(OLDER))),
+        "dropped unexpected hello"
+    );
+    assert_eq!(p.receive(&older_info(OLDER)), "SessionRestarted");
+    assert_eq!(p.sent(), HELLO);
+    assert_eq!(
+        p.receive(&Message::LinkReady { token: OLDER }),
+        "dropped LinkReady of an earlier session"
+    );
+
+    // that hello is repeated like the first one
+    assert_eq!(p.next_timeout_in(), Some(50 * MS));
+    p.wait(50 * MS);
+    assert_eq!(p.timeout(), Ok(Timed::HelloAgain { late: None }));
+    assert_eq!(p.sent(), HELLO);
+
+    answer_greeting(&mut p);
+    assert_eq!(p.receive(&Message::LinkReady { token: TOKEN }), "LinkReady");
+    assert!(p.rx.is_up());
+    assert_eq!(p.sent(), []);
+}
+
+#[test]
+fn own_device_info_again_after_link_setup_sends_nothing() {
+    let mut p = waiting_for_link_ready();
+    for _ in 0..100 {
+        assert_eq!(
+            p.receive(&hello()),
+            "dropped Hello answering a repeated hello"
+        );
+        assert_eq!(
+            p.receive(&device_info()),
+            "dropped DeviceInfo answering a repeated hello"
+        );
+    }
+    assert_eq!(p.sent(), []);
+    assert_eq!(p.next_timeout_in(), Some(SETUP_TIMEOUT));
+    assert_eq!(p.receive(&Message::LinkReady { token: TOKEN }), "LinkReady");
+}
+
+#[test]
+fn two_older_device_infos_in_a_row_greet_again_once() {
+    let mut p = waiting_for_link_ready();
+    assert_eq!(p.receive(&older_info(OLDER)), "SessionRestarted");
+    assert_eq!(p.sent(), HELLO);
+    assert_eq!(
+        p.receive(&older_info(OLDER + 1)),
+        "dropped DeviceInfo of an earlier session"
+    );
+    assert_eq!(p.sent(), []);
+    answer_greeting(&mut p);
+    assert_eq!(p.receive(&Message::LinkReady { token: TOKEN }), "LinkReady");
+}
+
+#[test]
+fn older_device_info_after_each_of_two_link_setups_greets_again_twice() {
+    let mut p = waiting_for_link_ready();
+    for older in [OLDER, OLDER + 1] {
+        assert_eq!(p.receive(&older_info(older)), "SessionRestarted");
+        assert_eq!(p.sent(), HELLO);
+        answer_greeting(&mut p);
+    }
+    assert_eq!(p.receive(&Message::LinkReady { token: TOKEN }), "LinkReady");
+}
+
+#[test]
+fn older_device_info_after_every_link_setup_greets_again_five_times_until_the_deadline() {
+    let mut p = waiting_for_link_ready();
+    for _ in 0..5 {
+        p.wait(10 * MS);
+        assert_eq!(p.receive(&older_info(OLDER)), "SessionRestarted");
+        assert_eq!(p.sent(), HELLO);
+        answer_greeting(&mut p);
+    }
+    assert_eq!(
+        p.receive(&older_info(OLDER)),
+        "dropped unexpected DeviceInfo"
+    );
+    assert_eq!(p.sent(), []);
+    let left = SETUP_TIMEOUT - 50 * MS;
+    assert_eq!(p.next_timeout_in(), Some(left), "the first hello's");
+    p.wait(left);
+    assert_eq!(p.timeout(), Err(SetupTimeout));
+
+    // the next connection counts from the start
+    p.start();
+    p.sent();
+    answer_greeting(&mut p);
+    assert_eq!(p.receive(&older_info(OLDER)), "SessionRestarted");
+}
+
+#[test]
+fn older_device_info_right_before_the_deadline_does_not_put_it_off() {
+    let mut p = waiting_for_link_ready();
+    p.wait(SETUP_TIMEOUT - 20 * MS);
+    assert_eq!(p.receive(&older_info(OLDER)), "SessionRestarted");
+    assert_eq!(p.sent(), HELLO);
+    assert_eq!(p.next_timeout_in(), Some(20 * MS));
+    p.wait(20 * MS);
+    assert_eq!(p.timeout(), Err(SetupTimeout));
+}
+
+#[test]
+fn older_device_info_after_link_ready_is_dropped() {
+    let mut p = Pair::connected();
+    assert_eq!(
+        p.receive(&older_info(OLDER)),
+        "dropped unexpected DeviceInfo"
+    );
+    assert!(p.rx.is_up());
+    assert_eq!(p.sent(), []);
+}

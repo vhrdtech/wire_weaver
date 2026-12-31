@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The `sketch_rp2` example has a USB serial number and a `bootloader` call (SRV-125). See `ww_sketch`.
+
 ## [0.31.0] - 2026-12-31
 
 - A type that leaves with a removed enum variant needs no new wire line any more (EVO-120). See `wire_weaver_evolution`.

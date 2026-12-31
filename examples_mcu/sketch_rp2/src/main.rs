@@ -9,12 +9,13 @@ mod board;
 mod usb;
 
 // --8<-- [start:sketch]
-use ww_sketch::{Cell, Sketch, Stream, units::Celsius};
+use ww_sketch::{Cell, Sketch, Stream, Trigger, units::Celsius};
 
 // what the loop below and the PC share
 static SETPOINT: Cell<Celsius> = Cell::new(30.0);
 static HEATER: Cell<bool> = Cell::new(false);
 static TEMPERATURE: Stream<Celsius, 32> = Stream::new();
+static BOOTLOADER: Trigger = Trigger::new();
 
 #[cortex_m_rt::entry]
 fn main() -> ! {
@@ -25,6 +26,8 @@ fn main() -> ! {
     app.property("heater", &HEATER).read_only();
     app.plot("temperature", &TEMPERATURE);
     app.method("reset", || SETPOINT.set(30.0));
+    // the next image needs no debug probe and no BOOTSEL button
+    app.trigger("bootloader", &BOOTLOADER);
     let app = app.start(cable);
     app.blink_error(|on| board.set_led(on));
 
@@ -34,6 +37,10 @@ fn main() -> ! {
         HEATER.set(temperature < SETPOINT.get());
         board.set_led(HEATER.get());
         app.delay_ms(20);
+        if BOOTLOADER.take() {
+            app.delay_ms(50); // the reply leaves first
+            board::enter_bootloader();
+        }
     }
 }
 // --8<-- [end:sketch]

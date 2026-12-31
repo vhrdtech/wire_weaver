@@ -161,6 +161,7 @@ pub enum UsbError {
 pub struct UsbPort {
     /// Until the start.
     usb: Option<Peri<'static, USB>>,
+    serial_number: &'static str,
     /// As the last [is_connected](Port::is_connected) saw it.
     link: Link,
     /// What it answered.
@@ -168,9 +169,10 @@ pub struct UsbPort {
 }
 
 impl UsbPort {
-    pub fn new(usb: Peri<'static, USB>) -> Self {
+    pub fn new(usb: Peri<'static, USB>, serial_number: &'static str) -> Self {
         UsbPort {
             usb: Some(usb),
+            serial_number,
             link: Link::now(),
             is_connected: false,
         }
@@ -218,7 +220,9 @@ impl Port for UsbPort {
         interrupt::SWI_IRQ_0.set_priority(Priority::P2);
         interrupt::SWI_IRQ_1.set_priority(Priority::P3);
         let usb_tasks = USB_TASKS.start(interrupt::SWI_IRQ_0);
-        usb_tasks.spawn(serve_usb(usb, version, api_id).expect("it is spawned once"));
+        usb_tasks.spawn(
+            serve_usb(usb, self.serial_number, version, api_id).expect("it is spawned once"),
+        );
         let poll_task = POLL_TASK.start(interrupt::SWI_IRQ_1);
         poll_task.spawn(poll_sketch().expect("it is spawned once"));
     }
@@ -262,7 +266,12 @@ async fn poll_sketch() {
 
 /// The USB device: its descriptors, its control requests and its packets.
 #[embassy_executor::task]
-async fn serve_usb(usb: Peri<'static, USB>, version: FullVersion<'static>, api_id: &'static str) {
+async fn serve_usb(
+    usb: Peri<'static, USB>,
+    serial_number: &'static str,
+    version: FullVersion<'static>,
+    api_id: &'static str,
+) {
     static CONFIG_DESCRIPTOR: ConstStaticCell<[u8; 96]> = ConstStaticCell::new([0; 96]);
     static BOS_DESCRIPTOR: ConstStaticCell<[u8; 40]> = ConstStaticCell::new([0; 40]);
     static MSOS_DESCRIPTOR: ConstStaticCell<[u8; 330]> = ConstStaticCell::new([0; 330]);
@@ -274,6 +283,7 @@ async fn serve_usb(usb: Peri<'static, USB>, version: FullVersion<'static>, api_i
     let mut config = Config::new(TEST_USB_ID.vid, TEST_USB_ID.pid);
     config.manufacturer = Some("WireWeaver");
     config.product = Some(version.crate_id);
+    config.serial_number = Some(serial_number);
     // one device of several functions, which Windows needs to find the driver by itself
     config.device_class = 0xEF;
     config.device_sub_class = 0x02;

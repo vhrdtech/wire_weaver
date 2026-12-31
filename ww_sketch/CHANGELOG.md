@@ -4,6 +4,7 @@
 
 ### Features
 
+- The example `sketch_rp2` has the chip ID as its USB serial number and a `bootloader` call (SRV-125).
 - `RttPort`, with the feature `rtt`: a debug probe is the cable of a sketch (SRV-125).
 - `Sketch::plot`: numbers the loop pushes reach clients as a line, with their unit (SRV-125).
 - `Sketch::stream` sends numbers from a loop or an interrupt, and clients observe the cells of a sketch (SRV-124).

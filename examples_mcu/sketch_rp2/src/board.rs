@@ -1,8 +1,17 @@
-//! What the sketch uses of a Pico or a Pico 2: the LED, the temperature sensor in the chip, and the cable to the PC.
+//! What the sketch uses of a Pico or a Pico 2: the LED, the temperature sensor in the chip, the cable to the PC, the
+//! serial number of the chip, and the way back to the boot loader.
 
 use embassy_rp::adc::{self, Adc, Blocking};
 use embassy_rp::gpio::{Level, Output};
+#[cfg(all(feature = "usb", feature = "pico"))]
+use embassy_rp::{
+    Peri,
+    flash::{Blocking as BlockingFlash, Flash},
+    peripherals::FLASH,
+};
 use panic_probe as _;
+#[cfg(feature = "usb")]
+use static_cell::ConstStaticCell;
 use ww_device::Instant;
 
 #[cfg(not(any(feature = "pico", feature = "pico2")))]
@@ -44,11 +53,53 @@ pub fn init() -> (Board, Cable) {
         adc: Adc::new_blocking(p.ADC, adc::Config::default()),
         sensor: adc::Channel::new_temp_sensor(p.ADC_TEMP_SENSOR),
     };
-    #[cfg(feature = "usb")]
-    let cable = Cable::new(p.USB);
+    #[cfg(all(feature = "usb", feature = "pico2"))]
+    let cable = Cable::new(p.USB, serial_number(chip_id()));
+    #[cfg(all(feature = "usb", feature = "pico"))]
+    let cable = Cable::new(p.USB, serial_number(flash_id(p.FLASH)));
     #[cfg(not(feature = "usb"))]
     let cable = Cable::init(now);
     (board, cable)
+}
+
+/// The ID of the chip, as the boot ROM of the RP2350 puts it into its USB serial number (datasheet 5.7.2: "uppercase hex
+/// string of the device_id ; first 4 rows of OTP"), so a PC knows the same board before and after a restart into it.
+/// A board with a white-label serial number in its OTP has that one in the boot ROM instead.
+#[cfg(all(feature = "usb", feature = "pico2"))]
+fn chip_id() -> u64 {
+    embassy_rp::otp::get_chipid().expect("the rows of the chip ID are always readable")
+}
+
+/// The ID of the flash chip, which the Pico SDK uses as the ID of a Pico: the RP2040 has none, and its boot ROM shows
+/// the same serial number on every board.
+#[cfg(all(feature = "usb", feature = "pico"))]
+fn flash_id(flash: Peri<'static, FLASH>) -> u64 {
+    let mut id = [0; 8];
+    // the size bounds reads and writes of the flash, the ID needs none
+    Flash::<_, BlockingFlash, { 2 * 1024 * 1024 }>::new_blocking(flash)
+        .blocking_unique_id(&mut id)
+        .expect("the flash answers with its ID");
+    u64::from_be_bytes(id)
+}
+
+/// `id` as 16 uppercase hex digits. Call it once.
+#[cfg(feature = "usb")]
+fn serial_number(id: u64) -> &'static str {
+    static TEXT: ConstStaticCell<[u8; 16]> = ConstStaticCell::new([0; 16]);
+    let text = TEXT.take();
+    for (i, digit) in text.iter_mut().rev().enumerate() {
+        let nibble = (id >> (4 * i)) as u8 & 0xF;
+        *digit = b"0123456789ABCDEF"[usize::from(nibble)];
+    }
+    core::str::from_utf8(text).expect("hex digits are ASCII")
+}
+
+/// Restart into the USB boot loader of the boot ROM, as the BOOTSEL button does: it takes the next image.
+///
+/// embassy-rp asks the RP2350 to restart in 10 ms, so RP2350-E30 "reboot() API fails to reboot for delay_ms == 0" (A2 to
+/// A4) doesn't apply.
+pub fn enter_bootloader() {
+    embassy_rp::rom_data::reset_to_usb_boot(0, 0);
 }
 
 /// The time since the start.

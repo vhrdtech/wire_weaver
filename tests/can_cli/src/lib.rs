@@ -67,7 +67,7 @@ struct WireFrame {
     data: Vec<u8>,
 }
 
-/// Set for an interface that takes [SLOW_OPEN] to open, as a board another program has to let go of first.
+/// Set for an interface that takes `SLOW_OPEN` to open, as a board another program has to let go of first.
 pub const SLOW_OPEN_ENV: &str = "WW_LOOP_SLOW_OPEN";
 /// Longer than the timeout of a request, 1 s.
 const SLOW_OPEN: Duration = Duration::from_millis(1200);

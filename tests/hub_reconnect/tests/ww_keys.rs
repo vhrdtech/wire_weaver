@@ -12,9 +12,18 @@ const HUB_DEV: &str = env!("CARGO_BIN_EXE_hub_dev");
 const WW: &str = env!("CARGO_BIN_EXE_ww_keys");
 
 async fn ww(args: &[&str]) -> Output {
+    ww_logging(args, None).await
+}
+
+async fn ww_logging(args: &[&str], rust_log: Option<&'static str>) -> Output {
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     tokio::task::spawn_blocking(move || {
-        Command::new(WW)
+        let mut command = Command::new(WW);
+        match rust_log {
+            Some(filter) => command.env("RUST_LOG", filter),
+            None => command.env_remove("RUST_LOG"),
+        };
+        command
             .args(args)
             .env_remove("WW_SERIAL")
             .env("WW_NO_CONFIG", "true")
@@ -148,6 +157,98 @@ async fn ww_replaces_an_older_hub_only_when_told() {
     let stopped = ww(&["hub", "stop"]).await;
     assert!(stopped.status.success(), "{}", text(&stopped).1);
     assert_eq!(older.await.unwrap(), ww_hub::Exit::Shutdown);
+}
+
+/// Log lines go with `-v` and `RUST_LOG` only: a hub command prints its answer and what a person has to know.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ww_hub_commands_print_no_log_lines() {
+    let Some(dir) = hub_reconnect::in_child_with_env(
+        "ww_hub_commands_print_no_log_lines",
+        "ww-quiet",
+        &[(hub::EXE_ENV, HUB_DEV), (ww_hub::IDLE_EXIT_ENV, "5")],
+    ) else {
+        return;
+    };
+    let socket = dir.join("ipc.sock");
+    let (_device, _seen) = hub_reconnect::start_device_ipc(&socket);
+    let key = format!("ipc:{}", socket.display());
+    let older = older_hub(&dir).await;
+
+    // `replace` first, against an older hub; `stop` last
+    let commands: &[&[&str]] = &[
+        &["replace"],
+        &["take", &key],
+        &["status"],
+        &["who"],
+        &["keep", "1m"],
+        &["armed"],
+        &["armed", &key],
+        &["holds"],
+        &["holds", &key],
+        &["disarm", &key, "1", "--yes"],
+        &["end-hold", &key, "1", "--yes"],
+        &["lend", &key, "--", "true"],
+        &["stop"],
+    ];
+    // every command there is; `serve` runs the hub, whose log is its output
+    let help = text(&ww(&["hub", "--help"]).await).0;
+    let listed: Vec<&str> = help
+        .lines()
+        .skip_while(|line| !line.ends_with("Commands:"))
+        .skip(1)
+        .take_while(|line| !line.is_empty())
+        .filter_map(|line| line.strip_prefix("  "))
+        .filter(|line| !line.starts_with(' '))
+        .filter_map(|line| line.split_whitespace().next())
+        .filter(|name| !["serve", "help"].contains(name))
+        .collect();
+    assert!(!listed.is_empty(), "{help}");
+    for name in listed {
+        assert!(
+            commands.iter().any(|c| c[0] == name),
+            "`ww hub {name}` is not tested here"
+        );
+    }
+
+    let mut logged = vec![];
+    for command in commands {
+        let out = ww(&[&["hub"], *command].concat()).await;
+        let (out_text, err) = text(&out);
+        // nothing is armed or held: these two have nothing to end
+        let ends = ["disarm", "end-hold"].contains(&command[0]);
+        assert_eq!(out.status.success(), !ends, "{command:?}: {out_text}{err}");
+        let lines = out_text.lines().chain(err.lines());
+        logged.extend(
+            lines
+                .filter(|l| is_log_line(l))
+                .map(|l| format!("{command:?}: {l}")),
+        );
+    }
+    assert!(logged.is_empty(), "{}", logged.join("\n"));
+    assert_eq!(older.await.unwrap(), ww_hub::Exit::Handover);
+
+    hub::take(&key).await.expect("a new hub opens the device");
+    for (args, rust_log) in [
+        (&["hub", "-v", "holds"][..], None),
+        (&["hub", "holds", "--verbose"], None),
+        (&["hub", "holds"], Some("info")),
+    ] {
+        let out = ww_logging(args, rust_log).await;
+        let (out, err) = text(&out);
+        assert!(
+            out.lines().any(is_log_line),
+            "{args:?} {rust_log:?}: {out}{err}"
+        );
+    }
+    let stopped = ww(&["hub", "stop"]).await;
+    assert!(stopped.status.success(), "{}", text(&stopped).1);
+}
+
+/// A line of the log, as the subscriber writes one (colours between the words or not).
+fn is_log_line(line: &str) -> bool {
+    ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"]
+        .iter()
+        .any(|level| line.contains(level))
 }
 
 async fn older_hub(dir: &Path) -> tokio::task::JoinHandle<ww_hub::Exit> {

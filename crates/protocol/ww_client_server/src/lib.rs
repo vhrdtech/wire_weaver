@@ -201,6 +201,38 @@ macro_rules! __ww_require_lifecycle {
     };
 }
 
+/// Called by a server generated with `lock = true` (CBUS-26): a compile error that says what to turn on when this crate
+/// is built without its `lock` feature.
+#[cfg(feature = "lock")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_require_lock {
+    () => {};
+}
+
+#[cfg(not(feature = "lock"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_require_lock {
+    () => {
+        compile_error!(
+            "`lock = true` needs the `lock` feature of ww_client_server: add `features = [\"lock\"]` to the \
+             firmware's ww_device dependency (it turns on the other; hosts have it through `std`)"
+        );
+    };
+}
+
+/// What a locked device answers a request that would leave a lasting change (CBUS-26).
+#[cfg(feature = "lock")]
+pub const fn locked() -> Error<'static> {
+    Error {
+        err_seq: UNib32(err_seq::REQUEST_DENIED),
+        kind: ErrorKind::Denied {
+            reason: Some("the device is locked: open its lock at the device"),
+        },
+    }
+}
+
 /// Version of this protocol itself, exchanged and checked during the link setup phase with a remote device.
 pub const FULL_VERSION: FullVersion = full_version!();
 pub const COMPACT_VERSION: CompactVersion = CompactVersion::new(
@@ -775,9 +807,9 @@ pub enum ErrorKind<'i> {
     Overloaded,
     /// A host server refused the request for who sent it (SRV-46): the policy or the authorization hook said no.
     /// Sent only to a client whose model knows it ([KINDS_SINCE](ErrorKind::KINDS_SINCE)), an older one gets
-    /// [ErrorKind::UserStr] with the same text ([ErrorKind::fallback]); so are the three below. Feature `std`, as
-    /// a device never sends it.
-    #[cfg(feature = "std")]
+    /// [ErrorKind::UserStr] with the same text ([ErrorKind::fallback]); so are the three below. Or a locked device
+    /// refused a lasting change ([locked]), whatever the client's model. Features `std` and `lock`.
+    #[cfg(any(feature = "std", feature = "lock"))]
     Denied {
         /// Why, as the hook said it (SRV-94): at most `wire_weaver::authorize::DENY_REASON_BYTES_MAX` bytes, a line
         /// for the person or agent that asked. A client of w2.1 skips it.
@@ -785,7 +817,7 @@ pub enum ErrorKind<'i> {
         reason: Option<&'i str>,
     } = 19,
     /// The request's deadline ([RequestContext::deadline]) ran out before it was answered: a host server dropped
-    /// it, queued or running (SRV-47).
+    /// it, queued or running (SRV-47). Feature `std`, as a device never sends it; so are the two below.
     #[cfg(feature = "std")]
     DeadlineExceeded = 20,
     /// The client cancelled the request ([RequestKind::Cancel]) before it was answered (SRV-47).
@@ -1032,7 +1064,7 @@ impl ErrorKindOwned {
             K::StreamNoSession => "no stream to resume: open it again",
             K::StreamStoreFailed => "the device's store of the stream failed",
             K::Overloaded => "too many requests at once: nothing ran, try again later",
-            K::Denied { .. } => "refused for who sent it",
+            K::Denied { .. } => "refused for who sent it, or the device is locked",
             K::DeadlineExceeded => "the deadline ran out before the answer",
             K::Cancelled => "cancelled before the answer",
             K::Internal => "a bug in the server or a handler",

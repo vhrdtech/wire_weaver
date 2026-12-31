@@ -39,6 +39,7 @@
 
 ### Features
 
+- Feature `lock`: a server generated with `lock = true` can refuse lasting changes (CBUS-26).
 - `with_arming` serves an API without `ww_arming::Arming` too: its safe values are written at the start and before a restart (SRV-122).
 - `LinkTable::is_gone` and `ModuleSlot::connection_lost`: tell and end what a gone client left open (SRV-81).
 - `ModuleSlot` counts its loads in its presence, and refused requests in `ModuleCounters::stale` (SRV-129).

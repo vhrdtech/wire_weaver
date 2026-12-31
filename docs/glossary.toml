@@ -619,6 +619,12 @@ short = "A node's 7-bit address on a CAN bus, 1 to 63, which the bus link puts i
 chapter = "../transport/can/"
 
 [[term]]
+name = "node lock"
+forms = ["node locks"]
+short = "A device's own protection of what leaves a lasting change: in the mode `Locked` such a request is refused until a person at the device opens the lock."
+chapter = "../advanced/lock/"
+
+[[term]]
 name = "observe"
 forms = ["observes", "observing", "observed"]
 short = "To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled."

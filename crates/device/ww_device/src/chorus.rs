@@ -996,7 +996,11 @@ mod node {
                 priority: addressed.priority,
                 message,
             };
-            let answer = self.node.receive(&received, &self.shared, out)?;
+            let answer = if from.is_node() {
+                self.node.receive(&received, &self.shared, out)
+            } else {
+                self.node.receive_anonymous(&received, &self.shared, out)
+            }?;
             self.reply(answer)
         }
 

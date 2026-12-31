@@ -65,6 +65,8 @@ Who reads them:
   `outbound` or `destructive` call until a person approves it
   ([Waiting for an answer](../advanced/service_access.md#waiting-for-an-answer)), and read the call's arguments as
   text first ([What a request carries](../advanced/service_access.md#what-a-request-carries)).
+- A device with a [lock](../advanced/lock.md) refuses an item with `persist`, `destructive`, `permanent` or `reset` until a
+  person at the device opens it.
 - `ww info --effects` lists the device's items that change something, by effect; `ww api tree` shows the attribute
   in front of each item, rustdoc of a `#[ww_trait]` notes it.
 

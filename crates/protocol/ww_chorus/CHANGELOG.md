@@ -4,6 +4,9 @@
 
 ### Breaking
 
+- `Role` gains `lasting`: set it to `&[]` in a table written by hand (CBUS-26).
+- A node ignores a lasting change sent to it alone that nobody waits for: ask for a reply (CBUS-26).
+- `set_node_id` and `set_bit_rate` need a sender with a node id and a `seq` other than 0 (CBUS-26).
 - `time`: the time master is the time leader, `TimeMaster` is `TimeLeader`, `Mastership` is `Leadership` (STD-51).
 - `NodeConfig` gains `serial`: set it to the text of the board's USB serial number, or `None`.
 - `NodeTime` and `TimeLeader` take a `Candidate`, was a `NodeId`, and `poll_at` only the time (STD-51).
@@ -17,6 +20,8 @@
 
 ### Features
 
+- `Node::receive_anonymous` takes a message whose sender has no node id (CBUS-26).
+- `NodeDiscovery::with_lock`, feature `lock`: a locked node keeps its node id and bit rate (CBUS-26).
 - `BoundedClock::read` tells the bus's time also in a node with a time of its own; `BusClock::overhear` (TR-51).
 - `time::Divisor`: exact division by a fixed number without a division; reading the shared clock uses it (CBUS-23).
 - `time::BoundedClock`: a shared clock that tells how far it may be from the bus's time (CBUS-23).

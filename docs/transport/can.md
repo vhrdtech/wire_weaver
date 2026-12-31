@@ -570,21 +570,43 @@ and [`ww bus assign`](../reference/cli/bus.md#ww-bus-assign) gives a board anoth
 
 ### Who may re-address a node
 
-Discovery has no access control yet (CBUS-12): any sender on the bus can re-address a node or change its bit rate,
-the same as any sender can call a node's methods. A security review of discovery looks at these:
+A node takes another node id or another bit rate for itself (`BusNode::set_node_id`, `BusNode::set_bit_rate`) only from a
+sender that has a node id and asks for a reply. It ignores the request otherwise, because nobody could be told what became
+of it. One exception is the answer of the allocator to a node that asked for an id.
 
-- `BusNode::set_node_id` and `BusNode::set_bit_rate` from any sender, `BusDiscovery::set_node_id` of the host
-  included: who may send them, and whether a node takes them only in a mode the user chose (commissioning).
+A node with a [lock](../advanced/lock.md) gives it to discovery with `NodeDiscovery::with_lock`. While the node is locked
+and its lock is closed, it answers `Denied` to these two requests and to `BusNode::switch_bit_rate`. One such node
+therefore keeps the whole bus at its bit rate, because the host calls a switch off when a node refuses it. A locked node
+still does what discovery needs:
+
+- It asks the allocator for an id and takes the answer.
+- It gives its id up in a conflict, and reports the conflict if the id is fixed.
+- It returns from a bit rate switch that failed.
+
+A silent board without a node id can't send the refusal of a new id. Open its lock before you give it one.
+
+Give the sender of such a request a `seq` other than 0. The host's `BusDiscovery` does so.
+
+#### What stays open
+
+Neither the lock nor discovery checks who sent a message. A CAN frame carries no proof of its sender, so a program on the
+bus can send from any node id. The unique id of a node is not a secret, since every node tells it to all. These remain
+open (CBUS-12):
+
+- A program that sends from another node's id passes every check above. On an open node it can re-address the node and
+  change its bit rate. `IdOrigin` is a field of the message, so a sender can also claim that a person set the id.
+- `BusNode::set_bit_rate` has no trial: the node stores the bit rates at once.
 - A node that answers in the allocator's place, from its own node id, with node ids it chooses.
 - A flood of `Allocator::allocate` from anonymous addresses that fills the allocator's table.
-- A forged heartbeat on a node's id with a lower unique-id hash, which makes the node drop its id, or become silent if
-  the id is fixed.
+- A forged heartbeat on a node's id with a lower unique-id hash. It makes the node drop its id, or become silent if the
+  id is fixed.
 - A flood of `Allocator::id_conflict` with forged unique ids, which hides a real silent board among them.
-- `BusNode::switch_bit_rate` and `BusNode::switch_step` from any sender, which take the nodes that commit to it off
-  the bus: for 4 seconds, or for good with a `Keep`.
+- `BusNode::switch_bit_rate` from any sender takes the open nodes off the bus: for 4 seconds, or for good with a `Keep`.
+  A `BusNode::switch_step` from any sender also ends or keeps a switch that runs.
 - An info answer with a forged unique id, which makes the allocator move a board off its node id.
-- A forged `TimeSync` with a better quality, 0 being the best, which moves the clock of every node that follows the bus, and so the
-  moment at which a request at a shared time or a bit rate switch happens.
+- A forged `TimeSync` with a better quality, 0 being the best, which moves the clock of every node that follows the bus.
+  This also moves the moment at which a request at a shared time or a bit rate switch happens.
+- Daily control: every sender can move what a node drives, also on a locked node.
 
 ## The time of the bus
 

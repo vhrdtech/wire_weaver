@@ -214,5 +214,7 @@ steps and payload bytes, so one policy covers both; `tests/serve_trait` checks t
 
 ## Where to go next
 
+- [Locking a device](lock.md) protects a device without such a hook, by what a request does.
+
 - [Requests, limits and shutdown](service_requests.md): the order of [[requests]], deadlines and what a [[server]] holds.
 - [Serving a trait](serve_trait.md): the door lock served with every [[handler]] generated.

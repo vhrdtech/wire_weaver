@@ -2203,6 +2203,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
   change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in
   `docs/transport/can.md#who-may-re-address-a-node`, then the access control it asks for.
+- 🚧 **CBUS-26 Lock of a node** — A locked device refuses items that leave a lasting change with `Denied`, by their effects,
+  until a person opens its lock with a button or by power-on; reads, streams, daily control and stops stay free. Off by
+  default. `wire_weaver::lock::NodeLock`, `ww_codegen!(.., lock = true)`, `NodeDiscovery::with_lock`, `ww api scaffold
+  --lock`; tests in `tests/chorus` (`lock`), `tests/arming` (`lock_tests`) and `ww_chorus` (`discovery`). In both modes a
+  lasting change to one node needs a sender with an id that waits for the reply. Missing: flash and RAM measured.
+  [Docs](docs/advanced/lock.md).
 - ✅ **CBUS-13 Chorus on the blocking server** — `ww_device`'s `blocking::Server::on_bus` serves Data1 with the code of
   the async server: `with_chorus`, `with_discovery`, `with_time`, groups, staged steps and bit-rate trials, no heap.
   Left out: link sessions with several hosts or none (`with_sessions`), it holds one at a time. Tests: every scenario

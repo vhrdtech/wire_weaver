@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A device can be locked against lasting changes, off by default (CBUS-26). See `wire_weaver`, `wire_weaver_core`, `ww_chorus`, `ww_device`.
+
 ## [0.32.0] - 2026-12-31
 
 - STM32H7: reading flash through `EccSafeFlash` no longer leaves all interrupts off (SRV-19). See `ww_ecc_flash`.

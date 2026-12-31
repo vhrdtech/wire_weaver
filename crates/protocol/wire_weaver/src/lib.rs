@@ -24,6 +24,7 @@ pub mod grow;
 #[doc(hidden)]
 pub mod handler;
 pub mod lifecycle;
+pub mod lock;
 #[cfg(feature = "std")]
 pub mod observe;
 mod priority;

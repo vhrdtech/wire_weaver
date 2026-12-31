@@ -236,9 +236,10 @@ fn write_err(
         D::Common | D::Unknown(_) => ErrorKind::OperationNotSupported,
         // a host server's own answers (SRV-47), never a dispatcher's
         #[cfg(feature = "std")]
-        D::Denied | D::DeadlineExceeded | D::Cancelled | D::Internal => {
-            ErrorKind::OperationNotSupported
-        }
+        D::DeadlineExceeded | D::Cancelled | D::Internal => ErrorKind::OperationNotSupported,
+        // a locked device's is written with its reason by `write_denied`
+        #[cfg(any(feature = "std", feature = "lock"))]
+        D::Denied => ErrorKind::OperationNotSupported,
     };
     write_error_at(wr, before, &Error::new(err_seq, kind))
 }
@@ -344,6 +345,14 @@ pub fn reply_event(
 #[inline(never)]
 pub fn write_needs_hold(wr: &mut BufWriter<'_>, before: &BufWriterState) -> WrAction {
     write_error_at(wr, before, &crate::needs_hold())
+}
+
+/// Refuses what would leave a lasting change on a device whose lock is closed (CBUS-26): written at `before`.
+#[cfg(feature = "lock")]
+#[cold]
+#[inline(never)]
+pub fn write_denied(wr: &mut BufWriter<'_>, before: &BufWriterState) -> WrAction {
+    write_error_at(wr, before, &crate::locked())
 }
 
 /// The error of a call of `ww_arming::Arming` that is not run as it arrives (SRV-122), or that no table of armed levels

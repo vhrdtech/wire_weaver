@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `GenServerConfig` and `ServerScaffoldConfig` have a field `lock`; `false` keeps what they did (CBUS-26).
 - The scaffold prints `ARMS` with `with_arming` for every API with a `#[lifecycle(..)]`, no `HOLDS` any more (SRV-118).
 - Clients of firmware have no `hold_path()` any more: `arm_path()` is the path that arms the level (SRV-118).
 - Clients have no `hold(who)` any more: mount `ww_arming::Arming` in the level and call `arm(who)` (SRV-118).
@@ -11,6 +12,7 @@
 
 ### Features
 
+- A server with `lock` asks the device's lock before items that leave a lasting change, by their effects (CBUS-26).
 - `removed_with` reads the types that a crate says left with a removed variant (EVO-120).
 - Servers have `ARMING` for an API with safe values and without `ww_arming::Arming`: nobody can arm its levels (SRV-122).
 - `not_observed` in `GenServerConfig` and `ServerScaffoldConfig` leaves `+observe` properties out of a server (SRV-132).

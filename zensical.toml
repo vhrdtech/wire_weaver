@@ -186,6 +186,7 @@ nav = [
                     "advanced/staged.md",
                     "advanced/arming.md",
                     "advanced/lifecycle.md",
+                    "advanced/lock.md",
                     { "Effects and the API model" = "api/metadata.md" },
                     "api/claims.md",
                     "api/tracks.md",

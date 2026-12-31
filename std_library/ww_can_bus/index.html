@@ -16011,9 +16011,8 @@ controller and runs the driver's steps, which here take the controller off the b
 bus, so the API crate declares none. Without <code>steps</code>, the controller stays on the bus and sends what is queued.</p>
 <p>With <code>hold = required</code>, the device refuses <code>set_termination</code> and <code>test_pins</code> until a program has armed the controller.
 It does not refuse <code>configure</code> and <code>tx</code>, because they do not drive an output of the device itself.</p>
-<p>A bridge that mounts <code>Can</code> without such a declaration has no <code>arming</code>, and its firmware does not change. A device that
-already declares a <code>hold</code> for a controller and serves it with the table <code>Holds</code> leaves the trait out with
-<code>omit = ["can.arming"]</code>.</p>
+<p>A bridge that mounts <code>Can</code> without such a declaration has no <code>arming</code>, and its firmware does not change. A device whose
+API declares it can still leave the trait out with <code>omit = ["can.arming"]</code>. No program can arm its controller then.</p>
 <h2 id="a-can-interface-for-the-host">A <abbr title="Controller Area Network">CAN</abbr> interface for the host<a class="headerlink" href="#a-can-interface-for-the-host" title="Permanent link">&para;</a></h2>
 <p><code>ww_can_bridge</code> makes a device that serves <code>ww_can_bus::Can</code> a <abbr title="Controller Area Network">CAN</abbr> interface of the host. A host program then reaches
 the nodes behind it by WireWeaver's <abbr title="Controller Area Network">CAN</abbr> link (<code>ClientConfig::can</code>), and <code>ww</code> does too, because <code>ww_std_cli</code> registers
@@ -16153,7 +16152,7 @@ transceiver, filters and message memory, and time-triggered <abbr title="Control
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798707512">wire_weaver 0.30.1 · e3afa3e · built 2026-12-31 08:58 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

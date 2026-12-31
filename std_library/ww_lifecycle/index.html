@@ -15324,10 +15324,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#who-holds-what" class="md-nav__link">
+  <a href="#who-has-what" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Who holds what
+        Who has what
       </span>
     </span>
   </a>
@@ -15358,10 +15358,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#levels-that-programs-arm" class="md-nav__link">
+  <a href="#moving-a-firmware-from-holds" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Levels that programs arm
+        Moving a firmware from holds
       </span>
     </span>
   </a>
@@ -15463,14 +15463,14 @@
 <h1 id="what-a-device-does-without-its-host">What a device does without its host<a class="headerlink" href="#what-a-device-does-without-its-host" title="Permanent link">&para;</a></h1>
 <p>A program that controls a motor or a supply can crash, and its cable can be unplugged. A device whose API declares it
 brings such a level to its safe state when the program is lost. The chapter
-<a href="../../advanced/lifecycle/">When the host goes away</a> explains how an API declares this and how a program takes a <strong>hold</strong>
-on a level.</p>
+<a href="../../advanced/lifecycle/">When the host goes away</a> explains how an API declares this. A program then <strong>arms</strong> a level,
+which tells the device that the program is in charge of it (<a href="../../advanced/arming/">Arming a level</a>).</p>
 <p><code>ww_lifecycle</code> adds the part that people see. <code>LifecycleInfo</code> is a trait that any device API can include. It answers
-three questions for the whole device: what happened last, who holds which level now, and what each level does when its
-program is lost. A person can change the third one, and the device stores the answer.</p>
+three questions for the whole device: what happened last, which program has which level now, and what each level does
+when its program is lost. A person can change the third one, and the device stores the answer.</p>
 <h2 id="including-it-in-an-api">Including it in an API<a class="headerlink" href="#including-it-in-an-api" title="Permanent link">&para;</a></h2>
-<p><code>LifecycleInfo</code> is a level of its own. The API below has a supply with two channels and a motor that can be held:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// A test bench.</span>
+<p><code>LifecycleInfo</code> is a level of its own. The API below has a supply with two channels and a motor that programs arm:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="sd">/// A test bench whose levels programs arm.</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#[ww_api_root]</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Bench</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">lifecycle</span><span class="p">:</span><span class="w"> </span><span class="n">ww_lifecycle</span><span class="p">::</span><span class="nc">LifecycleInfo</span><span class="p">);</span>
@@ -15480,91 +15480,103 @@ program is lost. A person can change the third one, and the device stores the an
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">motor</span><span class="p">:</span><span class="w"> </span><span class="nc">Motor</span><span class="p">);</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The trait itself has three properties and two methods:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// What the device did with its held levels, who holds them, and what a person chose for them.</span>
+<p>Each of these levels mounts the trait <code>Arming</code>, here for one output of the supply:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="sd">/// One output of a supply.</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="cp">#[ww_trait]</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">LifecycleInfo</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="sd">/// The last time a hold ended or the device went down, whichever level it was. Sent when an action begins and when</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">/// it is over. [`LastAction::Action`]&#39;s `ago` is its age when the value was sent.</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">last_action</span><span class="p">:</span><span class="w"> </span><span class="nc">LastAction</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">);</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="sd">/// The levels that are held now. Sent when a hold is taken or ends, never for a sign of life.</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="cp">#[optional(holds)]</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">open_holds</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">OpenHold</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">);</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="sd">/// What counts for each level that can be held, one entry per element of an array.</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">levels</span><span class="p">:</span><span class="w"> </span><span class="nc">LevelChoices</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">);</span>
-</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>
-</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="sd">/// Stores what a person chose for the level at `level`: both the hold time and what happens without a host.</span>
-</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="sd">///</span>
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="sd">/// The choice is stored before the answer. `without_host` counts at once, for an open hold too. `time` is what a</span>
-</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">    </span><span class="sd">/// program gets that asks for none, from the next hold on. `None` is the author&#39;s time.</span>
-</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
-</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">    </span><span class="cp">#[errors(</span>
-</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="cp">        NoSuchLevel,</span>
-</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="cp">        KeepGoingNotAllowed,</span>
-</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="cp">        TimeOutOfRange,</span>
-</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="cp">        Full,</span>
-</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="cp">        StoreUnreadable,</span>
-</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="cp">        CommonError(Unsupported, Busy, Fault)</span>
-</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="cp">    )]</span>
-</span><span id="__span-1-29"><a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="w">    </span><span class="cp">#[effect(unprotect, persist)]</span>
-</span><span id="__span-1-30"><a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_level</span><span class="p">(</span>
-</span><span id="__span-1-31"><a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="w">        </span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">PathId</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-1-32"><a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="w">        </span><span class="n">time</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">HoldTime</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-1-33"><a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="w">        </span><span class="n">without_host</span><span class="p">:</span><span class="w"> </span><span class="nc">WithoutHost</span><span class="p">,</span>
-</span><span id="__span-1-34"><a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ChoiceError</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a>
-</span><span id="__span-1-36"><a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a><span class="w">    </span><span class="sd">/// Forgets what was chosen for every level, also a store the device can&#39;t read. Every level stops without a host</span>
-</span><span id="__span-1-37"><a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a><span class="w">    </span><span class="sd">/// after this, and has the author&#39;s hold time.</span>
-</span><span id="__span-1-38"><a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
-</span><span id="__span-1-39"><a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a><span class="w">    </span><span class="cp">#[errors(CommonError(Busy, Fault))]</span>
-</span><span id="__span-1-40"><a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a><span class="w">    </span><span class="cp">#[effect(destructive, unprotect, persist)]</span>
-</span><span id="__span-1-41"><a id="__codelineno-1-41" name="__codelineno-1-41" href="#__codelineno-1-41"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">reset_levels</span><span class="p">();</span>
-</span><span id="__span-1-42"><a id="__codelineno-1-42" name="__codelineno-1-42" href="#__codelineno-1-42"></a>
-</span><span id="__span-1-43"><a id="__codelineno-1-43" name="__codelineno-1-43" href="#__codelineno-1-43"></a><span class="w">    </span><span class="sd">/// Stores the hold time a person chose for the level at `level`, and leaves what happens without a host.</span>
-</span><span id="__span-1-44"><a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a><span class="w">    </span><span class="sd">///</span>
-</span><span id="__span-1-45"><a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a><span class="w">    </span><span class="sd">/// It is what a program gets that asks for none, from the next hold on. `None` is the author&#39;s time.</span>
-</span><span id="__span-1-46"><a id="__codelineno-1-46" name="__codelineno-1-46" href="#__codelineno-1-46"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w1.1&quot;</span><span class="cp">]</span>
-</span><span id="__span-1-47"><a id="__codelineno-1-47" name="__codelineno-1-47" href="#__codelineno-1-47"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
-</span><span id="__span-1-48"><a id="__codelineno-1-48" name="__codelineno-1-48" href="#__codelineno-1-48"></a><span class="w">    </span><span class="cp">#[errors(</span>
-</span><span id="__span-1-49"><a id="__codelineno-1-49" name="__codelineno-1-49" href="#__codelineno-1-49"></a><span class="cp">        NoSuchLevel,</span>
-</span><span id="__span-1-50"><a id="__codelineno-1-50" name="__codelineno-1-50" href="#__codelineno-1-50"></a><span class="cp">        TimeOutOfRange,</span>
-</span><span id="__span-1-51"><a id="__codelineno-1-51" name="__codelineno-1-51" href="#__codelineno-1-51"></a><span class="cp">        Full,</span>
-</span><span id="__span-1-52"><a id="__codelineno-1-52" name="__codelineno-1-52" href="#__codelineno-1-52"></a><span class="cp">        StoreUnreadable,</span>
-</span><span id="__span-1-53"><a id="__codelineno-1-53" name="__codelineno-1-53" href="#__codelineno-1-53"></a><span class="cp">        CommonError(Busy, Fault)</span>
-</span><span id="__span-1-54"><a id="__codelineno-1-54" name="__codelineno-1-54" href="#__codelineno-1-54"></a><span class="cp">    )]</span>
-</span><span id="__span-1-55"><a id="__codelineno-1-55" name="__codelineno-1-55" href="#__codelineno-1-55"></a><span class="w">    </span><span class="cp">#[effect(persist)]</span>
-</span><span id="__span-1-56"><a id="__codelineno-1-56" name="__codelineno-1-56" href="#__codelineno-1-56"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_time</span><span class="p">(</span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">PathId</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">time</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">HoldTime</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ChoiceError</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-1-57"><a id="__codelineno-1-57" name="__codelineno-1-57" href="#__codelineno-1-57"></a>
-</span><span id="__span-1-58"><a id="__codelineno-1-58" name="__codelineno-1-58" href="#__codelineno-1-58"></a><span class="w">    </span><span class="sd">/// Stores that the level at `level` goes to its safe state when its holder is lost, and leaves the hold time. It</span>
-</span><span id="__span-1-59"><a id="__codelineno-1-59" name="__codelineno-1-59" href="#__codelineno-1-59"></a><span class="w">    </span><span class="sd">/// counts at once, for an open hold too.</span>
-</span><span id="__span-1-60"><a id="__codelineno-1-60" name="__codelineno-1-60" href="#__codelineno-1-60"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w1.1&quot;</span><span class="cp">]</span>
-</span><span id="__span-1-61"><a id="__codelineno-1-61" name="__codelineno-1-61" href="#__codelineno-1-61"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
-</span><span id="__span-1-62"><a id="__codelineno-1-62" name="__codelineno-1-62" href="#__codelineno-1-62"></a><span class="w">    </span><span class="cp">#[errors(NoSuchLevel, StoreUnreadable, CommonError(Busy, Fault))]</span>
-</span><span id="__span-1-63"><a id="__codelineno-1-63" name="__codelineno-1-63" href="#__codelineno-1-63"></a><span class="w">    </span><span class="cp">#[effect(persist)]</span>
-</span><span id="__span-1-64"><a id="__codelineno-1-64" name="__codelineno-1-64" href="#__codelineno-1-64"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">stop_without_host</span><span class="p">(</span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">PathId</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ChoiceError</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-1-65"><a id="__codelineno-1-65" name="__codelineno-1-65" href="#__codelineno-1-65"></a>
-</span><span id="__span-1-66"><a id="__codelineno-1-66" name="__codelineno-1-66" href="#__codelineno-1-66"></a><span class="w">    </span><span class="sd">/// Stores that the level at `level` keeps its outputs when its holder is lost, and leaves the hold time. It counts</span>
-</span><span id="__span-1-67"><a id="__codelineno-1-67" name="__codelineno-1-67" href="#__codelineno-1-67"></a><span class="w">    </span><span class="sd">/// at once, for an open hold too.</span>
-</span><span id="__span-1-68"><a id="__codelineno-1-68" name="__codelineno-1-68" href="#__codelineno-1-68"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w1.1&quot;</span><span class="cp">]</span>
-</span><span id="__span-1-69"><a id="__codelineno-1-69" name="__codelineno-1-69" href="#__codelineno-1-69"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
-</span><span id="__span-1-70"><a id="__codelineno-1-70" name="__codelineno-1-70" href="#__codelineno-1-70"></a><span class="w">    </span><span class="cp">#[errors(</span>
-</span><span id="__span-1-71"><a id="__codelineno-1-71" name="__codelineno-1-71" href="#__codelineno-1-71"></a><span class="cp">        NoSuchLevel,</span>
-</span><span id="__span-1-72"><a id="__codelineno-1-72" name="__codelineno-1-72" href="#__codelineno-1-72"></a><span class="cp">        KeepGoingNotAllowed,</span>
-</span><span id="__span-1-73"><a id="__codelineno-1-73" name="__codelineno-1-73" href="#__codelineno-1-73"></a><span class="cp">        Full,</span>
-</span><span id="__span-1-74"><a id="__codelineno-1-74" name="__codelineno-1-74" href="#__codelineno-1-74"></a><span class="cp">        StoreUnreadable,</span>
-</span><span id="__span-1-75"><a id="__codelineno-1-75" name="__codelineno-1-75" href="#__codelineno-1-75"></a><span class="cp">        CommonError(Busy, Fault)</span>
-</span><span id="__span-1-76"><a id="__codelineno-1-76" name="__codelineno-1-76" href="#__codelineno-1-76"></a><span class="cp">    )]</span>
-</span><span id="__span-1-77"><a id="__codelineno-1-77" name="__codelineno-1-77" href="#__codelineno-1-77"></a><span class="w">    </span><span class="cp">#[effect(unprotect, persist)]</span>
-</span><span id="__span-1-78"><a id="__codelineno-1-78" name="__codelineno-1-78" href="#__codelineno-1-78"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">keep_going_without_host</span><span class="p">(</span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">PathId</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ChoiceError</span><span class="o">&gt;</span><span class="p">;</span>
-</span><span id="__span-1-79"><a id="__codelineno-1-79" name="__codelineno-1-79" href="#__codelineno-1-79"></a><span class="p">}</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#[effect(actuate)]</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">Supply</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">/// Output voltage</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="cp">#[safe(Voltage::bounded(0))]</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">voltage</span><span class="p">:</span><span class="w"> </span><span class="nc">Voltage</span><span class="p">);</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="sd">/// Who watches it.</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="fm">ww_impl!</span><span class="p">(</span><span class="n">arming</span><span class="p">:</span><span class="w"> </span><span class="n">ww_arming</span><span class="p">::</span><span class="nc">Arming</span><span class="p">);</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>LifecycleInfo</code> has three properties and five methods:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="sd">/// What the device did with its held levels, who holds them, and what a person chose for them.</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">LifecycleInfo</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="sd">/// The last time a hold ended or the device went down, whichever level it was. Sent when an action begins and when</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="sd">/// it is over. [`LastAction::Action`]&#39;s `ago` is its age when the value was sent.</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">last_action</span><span class="p">:</span><span class="w"> </span><span class="nc">LastAction</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">);</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="sd">/// The levels that are held now. Sent when a hold is taken or ends, never for a sign of life.</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">    </span><span class="cp">#[optional(holds)]</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">open_holds</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">OpenHold</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;&gt;</span><span class="p">);</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="sd">/// What counts for each level that can be held, one entry per element of an array.</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">levels</span><span class="p">:</span><span class="w"> </span><span class="nc">LevelChoices</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="o">&gt;</span><span class="p">);</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">    </span><span class="sd">/// Stores what a person chose for the level at `level`: both the hold time and what happens without a host.</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">    </span><span class="sd">///</span>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">    </span><span class="sd">/// The choice is stored before the answer. `without_host` counts at once, for an open hold too. `time` is what a</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">    </span><span class="sd">/// program gets that asks for none, from the next hold on. `None` is the author&#39;s time.</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">    </span><span class="cp">#[errors(</span>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="cp">        NoSuchLevel,</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="cp">        KeepGoingNotAllowed,</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="cp">        TimeOutOfRange,</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a><span class="cp">        Full,</span>
+</span><span id="__span-2-26"><a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a><span class="cp">        StoreUnreadable,</span>
+</span><span id="__span-2-27"><a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="cp">        CommonError(Unsupported, Busy, Fault)</span>
+</span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a><span class="cp">    )]</span>
+</span><span id="__span-2-29"><a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="w">    </span><span class="cp">#[effect(unprotect, persist)]</span>
+</span><span id="__span-2-30"><a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_level</span><span class="p">(</span>
+</span><span id="__span-2-31"><a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a><span class="w">        </span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">PathId</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-2-32"><a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a><span class="w">        </span><span class="n">time</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">HoldTime</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-2-33"><a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a><span class="w">        </span><span class="n">without_host</span><span class="p">:</span><span class="w"> </span><span class="nc">WithoutHost</span><span class="p">,</span>
+</span><span id="__span-2-34"><a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ChoiceError</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-2-35"><a id="__codelineno-2-35" name="__codelineno-2-35" href="#__codelineno-2-35"></a>
+</span><span id="__span-2-36"><a id="__codelineno-2-36" name="__codelineno-2-36" href="#__codelineno-2-36"></a><span class="w">    </span><span class="sd">/// Forgets what was chosen for every level, also a store the device can&#39;t read. Every level stops without a host</span>
+</span><span id="__span-2-37"><a id="__codelineno-2-37" name="__codelineno-2-37" href="#__codelineno-2-37"></a><span class="w">    </span><span class="sd">/// after this, and has the author&#39;s hold time.</span>
+</span><span id="__span-2-38"><a id="__codelineno-2-38" name="__codelineno-2-38" href="#__codelineno-2-38"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
+</span><span id="__span-2-39"><a id="__codelineno-2-39" name="__codelineno-2-39" href="#__codelineno-2-39"></a><span class="w">    </span><span class="cp">#[errors(CommonError(Busy, Fault))]</span>
+</span><span id="__span-2-40"><a id="__codelineno-2-40" name="__codelineno-2-40" href="#__codelineno-2-40"></a><span class="w">    </span><span class="cp">#[effect(destructive, unprotect, persist)]</span>
+</span><span id="__span-2-41"><a id="__codelineno-2-41" name="__codelineno-2-41" href="#__codelineno-2-41"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">reset_levels</span><span class="p">();</span>
+</span><span id="__span-2-42"><a id="__codelineno-2-42" name="__codelineno-2-42" href="#__codelineno-2-42"></a>
+</span><span id="__span-2-43"><a id="__codelineno-2-43" name="__codelineno-2-43" href="#__codelineno-2-43"></a><span class="w">    </span><span class="sd">/// Stores the hold time a person chose for the level at `level`, and leaves what happens without a host.</span>
+</span><span id="__span-2-44"><a id="__codelineno-2-44" name="__codelineno-2-44" href="#__codelineno-2-44"></a><span class="w">    </span><span class="sd">///</span>
+</span><span id="__span-2-45"><a id="__codelineno-2-45" name="__codelineno-2-45" href="#__codelineno-2-45"></a><span class="w">    </span><span class="sd">/// It is what a program gets that asks for none, from the next hold on. `None` is the author&#39;s time.</span>
+</span><span id="__span-2-46"><a id="__codelineno-2-46" name="__codelineno-2-46" href="#__codelineno-2-46"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w1.1&quot;</span><span class="cp">]</span>
+</span><span id="__span-2-47"><a id="__codelineno-2-47" name="__codelineno-2-47" href="#__codelineno-2-47"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
+</span><span id="__span-2-48"><a id="__codelineno-2-48" name="__codelineno-2-48" href="#__codelineno-2-48"></a><span class="w">    </span><span class="cp">#[errors(</span>
+</span><span id="__span-2-49"><a id="__codelineno-2-49" name="__codelineno-2-49" href="#__codelineno-2-49"></a><span class="cp">        NoSuchLevel,</span>
+</span><span id="__span-2-50"><a id="__codelineno-2-50" name="__codelineno-2-50" href="#__codelineno-2-50"></a><span class="cp">        TimeOutOfRange,</span>
+</span><span id="__span-2-51"><a id="__codelineno-2-51" name="__codelineno-2-51" href="#__codelineno-2-51"></a><span class="cp">        Full,</span>
+</span><span id="__span-2-52"><a id="__codelineno-2-52" name="__codelineno-2-52" href="#__codelineno-2-52"></a><span class="cp">        StoreUnreadable,</span>
+</span><span id="__span-2-53"><a id="__codelineno-2-53" name="__codelineno-2-53" href="#__codelineno-2-53"></a><span class="cp">        CommonError(Busy, Fault)</span>
+</span><span id="__span-2-54"><a id="__codelineno-2-54" name="__codelineno-2-54" href="#__codelineno-2-54"></a><span class="cp">    )]</span>
+</span><span id="__span-2-55"><a id="__codelineno-2-55" name="__codelineno-2-55" href="#__codelineno-2-55"></a><span class="w">    </span><span class="cp">#[effect(persist)]</span>
+</span><span id="__span-2-56"><a id="__codelineno-2-56" name="__codelineno-2-56" href="#__codelineno-2-56"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">set_time</span><span class="p">(</span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">PathId</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">time</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">HoldTime</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ChoiceError</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-2-57"><a id="__codelineno-2-57" name="__codelineno-2-57" href="#__codelineno-2-57"></a>
+</span><span id="__span-2-58"><a id="__codelineno-2-58" name="__codelineno-2-58" href="#__codelineno-2-58"></a><span class="w">    </span><span class="sd">/// Stores that the level at `level` goes to its safe state when its holder is lost, and leaves the hold time. It</span>
+</span><span id="__span-2-59"><a id="__codelineno-2-59" name="__codelineno-2-59" href="#__codelineno-2-59"></a><span class="w">    </span><span class="sd">/// counts at once, for an open hold too.</span>
+</span><span id="__span-2-60"><a id="__codelineno-2-60" name="__codelineno-2-60" href="#__codelineno-2-60"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w1.1&quot;</span><span class="cp">]</span>
+</span><span id="__span-2-61"><a id="__codelineno-2-61" name="__codelineno-2-61" href="#__codelineno-2-61"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
+</span><span id="__span-2-62"><a id="__codelineno-2-62" name="__codelineno-2-62" href="#__codelineno-2-62"></a><span class="w">    </span><span class="cp">#[errors(NoSuchLevel, StoreUnreadable, CommonError(Busy, Fault))]</span>
+</span><span id="__span-2-63"><a id="__codelineno-2-63" name="__codelineno-2-63" href="#__codelineno-2-63"></a><span class="w">    </span><span class="cp">#[effect(persist)]</span>
+</span><span id="__span-2-64"><a id="__codelineno-2-64" name="__codelineno-2-64" href="#__codelineno-2-64"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">stop_without_host</span><span class="p">(</span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">PathId</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ChoiceError</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-2-65"><a id="__codelineno-2-65" name="__codelineno-2-65" href="#__codelineno-2-65"></a>
+</span><span id="__span-2-66"><a id="__codelineno-2-66" name="__codelineno-2-66" href="#__codelineno-2-66"></a><span class="w">    </span><span class="sd">/// Stores that the level at `level` keeps its outputs when its holder is lost, and leaves the hold time. It counts</span>
+</span><span id="__span-2-67"><a id="__codelineno-2-67" name="__codelineno-2-67" href="#__codelineno-2-67"></a><span class="w">    </span><span class="sd">/// at once, for an open hold too.</span>
+</span><span id="__span-2-68"><a id="__codelineno-2-68" name="__codelineno-2-68" href="#__codelineno-2-68"></a><span class="w">    </span><span class="cp">#[since = </span><span class="s">&quot;w1.1&quot;</span><span class="cp">]</span>
+</span><span id="__span-2-69"><a id="__codelineno-2-69" name="__codelineno-2-69" href="#__codelineno-2-69"></a><span class="w">    </span><span class="cp">#[optional(choices)]</span>
+</span><span id="__span-2-70"><a id="__codelineno-2-70" name="__codelineno-2-70" href="#__codelineno-2-70"></a><span class="w">    </span><span class="cp">#[errors(</span>
+</span><span id="__span-2-71"><a id="__codelineno-2-71" name="__codelineno-2-71" href="#__codelineno-2-71"></a><span class="cp">        NoSuchLevel,</span>
+</span><span id="__span-2-72"><a id="__codelineno-2-72" name="__codelineno-2-72" href="#__codelineno-2-72"></a><span class="cp">        KeepGoingNotAllowed,</span>
+</span><span id="__span-2-73"><a id="__codelineno-2-73" name="__codelineno-2-73" href="#__codelineno-2-73"></a><span class="cp">        Full,</span>
+</span><span id="__span-2-74"><a id="__codelineno-2-74" name="__codelineno-2-74" href="#__codelineno-2-74"></a><span class="cp">        StoreUnreadable,</span>
+</span><span id="__span-2-75"><a id="__codelineno-2-75" name="__codelineno-2-75" href="#__codelineno-2-75"></a><span class="cp">        CommonError(Busy, Fault)</span>
+</span><span id="__span-2-76"><a id="__codelineno-2-76" name="__codelineno-2-76" href="#__codelineno-2-76"></a><span class="cp">    )]</span>
+</span><span id="__span-2-77"><a id="__codelineno-2-77" name="__codelineno-2-77" href="#__codelineno-2-77"></a><span class="w">    </span><span class="cp">#[effect(unprotect, persist)]</span>
+</span><span id="__span-2-78"><a id="__codelineno-2-78" name="__codelineno-2-78" href="#__codelineno-2-78"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">keep_going_without_host</span><span class="p">(</span><span class="n">level</span><span class="p">:</span><span class="w"> </span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="na">i</span><span class="p">,</span><span class="w"> </span><span class="nc">PathId</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">ChoiceError</span><span class="o">&gt;</span><span class="p">;</span>
+</span><span id="__span-2-79"><a id="__codelineno-2-79" name="__codelineno-2-79" href="#__codelineno-2-79"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>A path such as <code>[1, 0]</code> names a level by the ids of its items from the root, with the index of an array after the id
 of the array. A client that has the API description turns it into a name, such as <code>supply[0]</code>.</p>
 <h2 id="what-happened-last">What happened last<a class="headerlink" href="#what-happened-last" title="Permanent link">&para;</a></h2>
-<p><code>last_action</code> is <code>NothingSinceStart</code> until a hold ends. After that it holds the event, the level, the name of the
+<p><code>last_action</code> is <code>NothingSinceStart</code> until an arming ends. After that it holds the event, the level, the name of the
 program, and how the action went. A user interface can build a sentence from it: "The supply was switched off: the
 program <code>bench</code> was lost".</p>
 <table>
@@ -15577,23 +15589,23 @@ program <code>bench</code> was lost".</p>
 <tbody>
 <tr>
 <td><code>Closed</code></td>
-<td>The program ended its hold.</td>
+<td>The program ended its arming.</td>
 </tr>
 <tr>
 <td><code>Lost</code></td>
-<td>The program is gone. A device with holds says this for every loss.</td>
+<td>The hub or the client library said that the program is gone.</td>
 </tr>
 <tr>
 <td><code>TimeOver</code></td>
-<td>An armed level only: no ping came in time.</td>
+<td>No ping came in time.</td>
 </tr>
 <tr>
 <td><code>Stopped</code></td>
-<td>An armed level only: a person ended the arming.</td>
+<td>A person ended the arming.</td>
 </tr>
 <tr>
 <td><code>Left</code></td>
-<td>The program ended its hold and left the outputs as they were.</td>
+<td>The program ended its arming and left the outputs as they were.</td>
 </tr>
 <tr>
 <td><code>GoingDown</code></td>
@@ -15605,23 +15617,23 @@ program <code>bench</code> was lost".</p>
 </tr>
 </tbody>
 </table>
-<p>The events of an <strong>armed level</strong> come from a device whose levels programs arm through the trait <code>Arming</code>
-(<a href="../../advanced/arming/">Arming a level</a>). <code>LifecycleInfo</code> shows both kinds of levels in the same way. This page says
-"hold" for both where they do not differ.</p>
+<p>Firmware built on <code>ww_lifecycle_device</code> 0.1.1 or older can use holds, an earlier way for a program to be in charge of a
+level. Such a device shows a hold as it would show an arming. It says <code>Lost</code> for every loss, so a tool that reads older
+devices expects <code>Lost</code> where this table has <code>TimeOver</code> or <code>Stopped</code>.</p>
 <p>The field <code>ago</code> is the age of the action when the value was sent. A device does not send it again as time passes, so an
 observer adds the time since it received the value.</p>
 <p><code>outcome</code> is <code>Acting</code> while the device still runs a step or writes a value, and <code>Done</code> afterwards. <code>Kept</code> means that
 the outputs stayed as they were. <code>failed</code> counts the safe values that could not be written.</p>
-<h2 id="who-holds-what">Who holds what<a class="headerlink" href="#who-holds-what" title="Permanent link">&para;</a></h2>
-<p><code>open_holds</code> lists the levels that are held, with the name of the program and how long the device waits for
-its sign of life, the <strong>hold time</strong>. An observer
-gets a new list when a hold is taken or ends. A sign of life changes nothing in the list, so it causes no traffic.</p>
-<p>For an armed level, <code>ago</code> says how long ago the program took it, counted when the value was sent. A device with holds
-does not know this, so <code>ago</code> is <code>None</code> there.</p>
-<p>The list never contains the token of a hold or the id of an arming. These prove who the holder is, and no property,
-error, log, or debug output of this crate shows them.</p>
+<h2 id="who-has-what">Who has what<a class="headerlink" href="#who-has-what" title="Permanent link">&para;</a></h2>
+<p><code>open_holds</code> lists the armed levels, with the name of the program and how long the device waits for its ping, the
+<strong>hold time</strong>. An observer gets a new list when a level is armed or its arming ends. A ping changes nothing in the list,
+so it causes no traffic.</p>
+<p>The field <code>ago</code> says how long ago the program armed the level, counted when the value was sent. It is <code>None</code> from a
+device that uses holds, because such a device does not know it.</p>
+<p>The list never contains the id of an arming. The id proves which program has the level, and no property, error, log, or
+debug output of this crate shows it.</p>
 <h2 id="what-a-person-can-change">What a person can change<a class="headerlink" href="#what-a-person-can-change" title="Permanent link">&para;</a></h2>
-<p><code>levels</code> lists every level that can be held, with the limits of its API and what counts now. <code>set_level</code> changes two
+<p><code>levels</code> lists every level that can be armed, with the limits of its API and what counts now. <code>set_level</code> changes two
 things for one level:</p>
 <ul>
 <li>The hold time counts for a program that asks for no time of its own. A time over the level's <code>time_max</code> is refused with <code>TimeOutOfRange</code>, not shortened.</li>
@@ -15687,72 +15699,65 @@ trait.</p>
   <text x="648" y="224" text-anchor="end" class="soft small">device time</text>
 </svg>
 
-<figcaption>An output of a level whose program is lost. The hold ends one hold time after the last sign of life. Then the output goes to its safe value, or it stays on.</figcaption>
+<figcaption>An output of a level whose program is lost. The arming ends one hold time after the last ping. Then the output goes to its safe value, or it stays on.</figcaption>
 </figure>
 
-<p><code>without_host</code> counts at once, for an open hold too. The hold time counts from the next hold on, and an open hold keeps
-the time it was granted.</p>
+<p><code>without_host</code> counts at once, also for a level that is armed. The hold time counts from the next arming on, and a level
+that is armed keeps the time it was granted.</p>
 <p><code>set_level</code>, <code>keep_going_without_host</code>, and <code>reset_levels</code> have the effect <code>unprotect</code>, so a tool asks a person before
 it calls them. <code>reset_levels</code> forgets every choice.</p>
 <h2 id="serving-it-in-firmware">Serving it in firmware<a class="headerlink" href="#serving-it-in-firmware" title="Permanent link">&para;</a></h2>
-<p><code>ww_lifecycle_device::HeldLevels</code> connects the trait with the <code>Holds</code> table of the device and with its
-<a href="../../basic/settings/">settings store</a>. Load the stored choices before the first server runs, so that they count
-for the first hold:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">levels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">levels</span><span class="p">();</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="n">levels</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">store</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+<p><code>ww_lifecycle_device::ArmedLevels</code> connects the trait with the table <code>Arms</code> of the device and with its
+<a href="../../basic/settings/">settings store</a>. Give it the table that the server gets with <code>with_arming</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">static</span><span class="w"> </span><span class="no">ARMS</span><span class="p">:</span><span class="w"> </span><span class="nc">Arms</span><span class="o">&lt;</span><span class="p">{</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="no">PLACES</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arms</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api_impl</span><span class="p">::</span><span class="no">ARMING</span><span class="p">);</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">held</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ArmedLevels</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="no">ARMS</span><span class="p">,</span><span class="w"> </span><span class="nc">Key</span><span class="p">(</span><span class="mi">2</span><span class="p">));</span>
 </span></code></pre></div>
-<p>The read handlers of the level pass each call on. The methods that change a level do the same with the store:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_lifecycle_last_action</span><span class="p">(</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">LastAction</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">last_action</span><span class="p">(</span><span class="nc">Instant</span><span class="p">::</span><span class="nf">from_millis</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">now_ms</span><span class="p">))</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="p">}</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_lifecycle_open_holds</span><span class="p">(</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="nc">OpenHold</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">open_holds</span><span class="p">()</span>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="p">}</span>
-</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
-</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_lifecycle_levels</span><span class="p">(</span>
-</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">LevelChoices</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">levels</span><span class="p">()</span>
-</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="p">}</span>
+<p>Load the stored choices before the first server runs, so that they count for the first arming:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">levels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">levels</span><span class="p">();</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="n">levels</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="n">store</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span></code></pre></div>
+<p>The read handlers of the level pass each call on. Two of them also pass the time, because their answers contain ages. The
+methods that change a level do the same with the store:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_lifecycle_last_action</span><span class="p">(</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">LastAction</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">last_action</span><span class="p">(</span><span class="nc">Instant</span><span class="p">::</span><span class="nf">from_millis</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">now_ms</span><span class="p">))</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="p">}</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_lifecycle_open_holds</span><span class="p">(</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="nc">OpenHold</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">open_holds</span><span class="p">(</span><span class="nc">Instant</span><span class="p">::</span><span class="nf">from_millis</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">now_ms</span><span class="p">))</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="p">}</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_lifecycle_levels</span><span class="p">(</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">LevelChoices</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">levels</span><span class="p">()</span>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>After each request or timer, <code>poll</code> says what changed, and the generated <code>mark_changed_</code> functions tell the observers:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">changed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">poll</span><span class="p">();</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">if</span><span class="w"> </span><span class="n">changed</span><span class="p">.</span><span class="n">last_action</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_lifecycle_last_action</span><span class="p">();</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">if</span><span class="w"> </span><span class="n">changed</span><span class="p">.</span><span class="n">open_holds</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_lifecycle_open_holds</span><span class="p">();</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">}</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">if</span><span class="w"> </span><span class="n">changed</span><span class="p">.</span><span class="n">levels</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_lifecycle_levels</span><span class="p">();</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">changed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">poll</span><span class="p">();</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">if</span><span class="w"> </span><span class="n">changed</span><span class="p">.</span><span class="n">last_action</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_lifecycle_last_action</span><span class="p">();</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="p">}</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="k">if</span><span class="w"> </span><span class="n">changed</span><span class="p">.</span><span class="n">open_holds</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_lifecycle_open_holds</span><span class="p">();</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">}</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="k">if</span><span class="w"> </span><span class="n">changed</span><span class="p">.</span><span class="n">levels</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="nf">mark_changed_lifecycle_levels</span><span class="p">();</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<h3 id="levels-that-programs-arm">Levels that programs arm<a class="headerlink" href="#levels-that-programs-arm" title="Permanent link">&para;</a></h3>
-<p><code>ArmedLevels</code> does the same for a table <code>Arms</code>. Turn on the feature <code>arming</code> of <code>ww_lifecycle_device</code>, and give it the
-table that the server gets with <code>with_arming</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">static</span><span class="w"> </span><span class="no">ARMS</span><span class="p">:</span><span class="w"> </span><span class="nc">Arms</span><span class="o">&lt;</span><span class="p">{</span><span class="w"> </span><span class="n">api_impl</span><span class="p">::</span><span class="no">PLACES</span><span class="w"> </span><span class="p">}</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Arms</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">api_impl</span><span class="p">::</span><span class="no">ARMING</span><span class="p">);</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">held</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ArmedLevels</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="no">ARMS</span><span class="p">,</span><span class="w"> </span><span class="nc">Key</span><span class="p">(</span><span class="mi">2</span><span class="p">));</span>
-</span></code></pre></div>
-<p>One call differs. <code>open_holds</code> takes the time, because it says how long ago each level was armed:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_lifecycle_open_holds</span><span class="p">(</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">RefVec</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="nc">OpenHold</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="bp">self</span><span class="p">.</span><span class="n">held</span><span class="p">.</span><span class="nf">open_holds</span><span class="p">(</span><span class="nc">Instant</span><span class="p">::</span><span class="nf">from_millis</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">now_ms</span><span class="p">))</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">}</span>
-</span></code></pre></div>
-<p>A device that moves from holds to arming keeps the stored choices, as long as its levels keep their names.</p>
+<h3 id="moving-a-firmware-from-holds">Moving a firmware from holds<a class="headerlink" href="#moving-a-firmware-from-holds" title="Permanent link">&para;</a></h3>
+<p>A device that moves from holds to arming keeps the stored choices, as long as its levels keep their names. In the
+firmware, <code>ArmedLevels</code> replaces <code>HeldLevels</code>, and <code>ShownArms</code> replaces <code>ShownHolds</code>. <code>open_holds</code> takes the time now,
+as <code>last_action</code> does. The table <code>Arms</code> has no room for values of the program, so it also replaces <code>SmallHolds</code>.</p>
 <h3 id="memory-and-dependencies">Memory and dependencies<a class="headerlink" href="#memory-and-dependencies" title="Permanent link">&para;</a></h3>
-<p>The same calls work on a blocking server. <code>HeldLevels</code> and <code>ArmedLevels</code> allocate nothing. Put yours in a <code>static</code> with
+<p>The same calls work on a blocking server. <code>ArmedLevels</code> allocates nothing. Put it in a <code>static</code> with
 the rest of the device's state.</p>
 <p>The API crate and the firmware need <code>ww_stream</code>, because the properties are observed. A board that reads
 <code>LifecycleInfo</code> with the embedded client sets <code>slot_len = 512</code> in <code>ww_codegen!</code>, because the lists have no longest
@@ -15798,16 +15803,13 @@ the group <code>choices</code>. A device names the groups that it leaves out in 
 change the levels:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">omit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">&quot;lifecycle.choices&quot;</span><span class="p">],</span>
 </span></code></pre></div>
-<p>Such a device needs no store. It uses <code>ShownHolds</code> instead of <code>HeldLevels</code>, and gives it the levels at the start:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ShownHolds</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="no">HOLDS</span><span class="p">);</span>
+<p>Such a device needs no store. It uses <code>ShownArms</code> instead of <code>ArmedLevels</code>, and gives it the levels at the start:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ShownArms</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="no">ARMS</span><span class="p">);</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">shown</span><span class="p">.</span><span class="nf">set_levels</span><span class="p">(</span><span class="n">board</span><span class="p">.</span><span class="nf">levels</span><span class="p">());</span>
 </span></code></pre></div>
-<p>With armed levels, <code>ShownArms</code> takes the place of <code>ShownHolds</code>.</p>
-<p><code>ShownHolds</code> and <code>HeldLevels</code> take a <code>SmallHolds</code> table too, which leaves out the holder's own values and the detailed
-report. What they show stays the same.</p>
 <p>To show only the last action, write <code>omit = ["lifecycle.holds", "lifecycle.choices"]</code>.</p>
 <h2 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h2>
-<p>The sizes are for a Cortex-M0+ with one held level, an async server, and <code>opt-level = "z"</code> with link-time optimization.
+<p>The sizes are for a Cortex-M0+ with one armed level, an async server, and <code>opt-level = "z"</code> with link-time optimization.
 Each row is what the whole firmware image grows by. The first two columns are for a device that already has an observed
 property and stored settings. The last two are for a device that has neither, so they include observing and, with the
 choices, the settings store:</p>
@@ -15824,29 +15826,29 @@ choices, the settings store:</p>
 <tbody>
 <tr>
 <td>The last action</td>
-<td style="text-align: right;">3,160 B</td>
+<td style="text-align: right;">3,188 B</td>
 <td style="text-align: right;">232 B</td>
-<td style="text-align: right;">12,600 B</td>
+<td style="text-align: right;">12,888 B</td>
 <td style="text-align: right;">540 B</td>
 </tr>
 <tr>
 <td>The open holds too</td>
-<td style="text-align: right;">5,388 B</td>
+<td style="text-align: right;">5,700 B</td>
 <td style="text-align: right;">288 B</td>
-<td style="text-align: right;">14,852 B</td>
+<td style="text-align: right;">14,820 B</td>
 <td style="text-align: right;">596 B</td>
 </tr>
 <tr>
 <td>The stored choices too, which is all of it</td>
-<td style="text-align: right;">15,172 B</td>
+<td style="text-align: right;">15,476 B</td>
 <td style="text-align: right;">944 B</td>
-<td style="text-align: right;">33,356 B</td>
+<td style="text-align: right;">33,248 B</td>
 <td style="text-align: right;">1,692 B</td>
 </tr>
 </tbody>
 </table>
 <p>About half of the last step is the settings group: its record, its codec, and writing it to flash.</p>
-<p>Each further level that can be held adds 80 B of memory to <code>HeldLevels</code> or <code>ShownHolds</code>. <code>just lifecycle-size</code> in the
+<p>Each further level that can be armed adds 80 B of memory to <code>ArmedLevels</code> or <code>ShownArms</code>. <code>just lifecycle-size</code> in the
 <code>ww_stdlib</code> repository measures the images again. A device that doesn't include <code>LifecycleInfo</code> pays nothing.</p>
 
 
@@ -15902,7 +15904,7 @@ choices, the settings store:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798707512">wire_weaver 0.30.1 · e3afa3e · built 2026-12-31 08:58 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

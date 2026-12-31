@@ -1,11 +1,12 @@
 Keep the hub (and what it holds open) up without programs for a while, for a bench: `30m`, `2h`, `1d`, plain seconds,
 `forever` until stopped, `off` back to the idle timeout
 
-Usage: ww hub keep [DURATION]
+Usage: ww hub keep [OPTIONS] [DURATION]
 
 Arguments:
   [DURATION]  How long (default: forever) [default: forever]
 
 Options:
+  -v, --verbose  Also show the log of the connection to the hub and its devices
   -h, --help     Print help
   -V, --version  Print version

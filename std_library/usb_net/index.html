@@ -15346,30 +15346,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#holding-a-level-from-the-network" class="md-nav__link">
+  <a href="#arming-a-level-from-the-network" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Holding a level from the network
+        Arming a level from the network
       </span>
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Holding a level from the network">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#arming-a-level-instead" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Arming a level instead
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -15558,41 +15541,36 @@ until that client closes it or its link goes down. The firmware keeps this rule 
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="c1">// the link of a client went down: true when the stream was its own</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">was_open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">log</span><span class="p">.</span><span class="nf">release</span><span class="p">(</span><span class="n">client</span><span class="p">);</span>
 </span></code></pre></div>
-<h2 id="holding-a-level-from-the-network">Holding a level from the network<a class="headerlink" href="#holding-a-level-from-the-network" title="Permanent link">&para;</a></h2>
-<p>A program can hold a level of the API, such as a power supply output, so that the device brings it to a safe state when
-the program is gone. <a href="../../advanced/lifecycle/">When the host goes away</a> explains how. The network client can do this
-when the firmware turns on the feature <code>lifecycle</code> and gives the API server its table of holds:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">::</span><span class="nf">server</span><span class="p">(</span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="n">medium</span><span class="p">,</span><span class="w"> </span><span class="n">hub</span><span class="p">,</span><span class="w"> </span><span class="n">sockets</span><span class="p">.</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">addresses</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">,</span><span class="w"> </span><span class="n">buffers</span><span class="p">).</span><span class="nf">with_lifecycle</span><span class="p">(</span><span class="o">&amp;</span><span class="no">HOLDS</span><span class="p">);</span>
+<h2 id="arming-a-level-from-the-network">Arming a level from the network<a class="headerlink" href="#arming-a-level-from-the-network" title="Permanent link">&para;</a></h2>
+<p>A program can arm a level of the API, such as a power supply output, so that the device brings it to a safe state when
+the program is gone. <a href="../../advanced/arming/">Arming a level</a> explains how. The network client can do this when the
+firmware turns on the feature <code>arming</code> and gives the API server its table <code>Arms</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">::</span><span class="nf">server</span><span class="p">(</span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="n">medium</span><span class="p">,</span><span class="w"> </span><span class="n">hub</span><span class="p">,</span><span class="w"> </span><span class="n">sockets</span><span class="p">.</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">addresses</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">,</span><span class="w"> </span><span class="n">buffers</span><span class="p">).</span><span class="nf">with_arming</span><span class="p">(</span><span class="o">&amp;</span><span class="no">ARMS</span><span class="p">);</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">server</span><span class="p">.</span><span class="nf">on_device_start</span><span class="p">(</span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">backend</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span></code></pre></div>
 <p>Give the same table to the USB server. Call <code>on_device_start</code> and <code>on_going_down</code> on one of the servers only.</p>
-<p>A hold belongs to the program and not to its connection, so two times count separately:</p>
+<p>An arming belongs to the program and not to its connection, so two times count separately:</p>
 <ul>
-<li><strong>The hold time</strong> decides when the outputs go to their safe state. It runs with or without a connection, and the
-  peer timeout does not extend it.</li>
+<li><strong>The hold time</strong> is how long the device waits for a ping of the program. It decides when the outputs go to their safe
+  state. It runs with or without a connection, and the peer timeout does not extend it.</li>
 <li>The peer timeout decides when the place of a silent client is free for the next one.</li>
 </ul>
-<p>A program that loses its connection keeps its hold if it connects again within the hold time. How soon it can connect
+<p>A program that loses its connection keeps its level if it connects again within the hold time. How soon it can connect
 depends on how the old connection ended:</p>
 <ul>
 <li>After a disconnect, or after the computer closed the WebSocket, the place is free at once.</li>
-<li>A UDP client takes over from the UDP client before it, even while that one holds a level. The hold stays open for its
-  hold time, and only the program that took it can continue it.</li>
+<li>A UDP client takes over from the UDP client before it, even while that one has a level armed. The level stays
+  armed for its hold time, and only the program that armed it can continue.</li>
 <li>A WebSocket that ends without a word, for example because the cable was pulled from a device with its own supply,
   keeps the place until the peer timeout. The program then gets the answer 503. The same is true for a WebSocket after
-  a silent UDP client. If the program must continue its hold in this case, choose a <code>peer_timeout</code> shorter than the
+  a silent UDP client. If the program must keep its level in this case, choose a <code>peer_timeout</code> shorter than the
   hold time, but longer than the 3 seconds between two pings.</li>
 </ul>
-<h3 id="arming-a-level-instead">Arming a level instead<a class="headerlink" href="#arming-a-level-instead" title="Permanent link">&para;</a></h3>
-<p>A device whose levels programs arm through the trait <code>Arming</code> uses the feature <code>arming</code> and its table <code>Arms</code>.
-<a href="../../advanced/arming/">Arming a level</a> explains the trait. The rest is the same as for holds, and what this section
-says about connections and times is true for both:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">::</span><span class="nf">server</span><span class="p">(</span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="n">medium</span><span class="p">,</span><span class="w"> </span><span class="n">hub</span><span class="p">,</span><span class="w"> </span><span class="n">sockets</span><span class="p">.</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">addresses</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">,</span><span class="w"> </span><span class="n">buffers</span><span class="p">).</span><span class="nf">with_arming</span><span class="p">(</span><span class="o">&amp;</span><span class="no">ARMS</span><span class="p">);</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">server</span><span class="p">.</span><span class="nf">on_device_start</span><span class="p">(</span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">backend</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
-</span></code></pre></div>
 <p>A computer that takes no more data could block the server in the middle of a message, and the safe values would wait.
-The server therefore gives up a message after 250 ms (<code>SEND_LIMIT</code>) and lets go of the client. Choose another time with
-<code>with_send_limit</code>. The time adds to the one that the safe values take.</p>
+The server therefore gives up a message after 250 ms (<code>SEND_LIMIT</code>) and lets go of the client. The time
+adds to the one that the safe values take. Choose another one with <code>with_send_limit</code>:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">with_send_limit</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_millis</span><span class="p">(</span><span class="mi">100</span><span class="p">));</span>
+</span></code></pre></div>
 <h2 id="adding-it-to-a-firmware">Adding it to a firmware<a class="headerlink" href="#adding-it-to-a-firmware" title="Permanent link">&para;</a></h2>
 <p>The firmware brings the USB class, such as <code>cdc_ncm</code> of <code>embassy-usb</code>, and the tasks:</p>
 <ol>
@@ -15676,7 +15654,7 @@ variable is set.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798707512">wire_weaver 0.30.1 · e3afa3e · built 2026-12-31 08:58 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

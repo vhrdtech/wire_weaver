@@ -5,13 +5,16 @@ show` asks it. Levels under a hold are in `ww hub holds`.
 
 Example: ww hub armed 0B135A01
 
-Usage: ww hub armed [DEVICE]
+Usage: ww hub armed [OPTIONS] [DEVICE]
 
 Arguments:
   [DEVICE]
           Only this device: its key (usb:VID:PID:SERIAL) or the serial number of a WireWeaver USB device
 
 Options:
+  -v, --verbose
+          Also show the log of the connection to the hub and its devices
+
   -h, --help
           Print help (see a summary with '-h')
 

@@ -5,5 +5,6 @@ Usage: ww hub replace [OPTIONS]
 
 Options:
       --force    Replace even while a program has a level armed or holds one through the hub
+  -v, --verbose  Also show the log of the connection to the hub and its devices
   -h, --help     Print help
   -V, --version  Print version

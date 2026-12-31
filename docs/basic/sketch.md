@@ -5,7 +5,7 @@ level: basic
 # A prototype in one file
 
 A prototype changes every hour. You try a sensor, add a setting, and want to see a number move on the PC. This page
-builds a thermostat on a Raspberry Pi Pico in one file of about 30 lines. There is no separate [[API crate]] and no
+builds a thermostat on a Raspberry Pi Pico in one file of about 40 lines. There is no separate [[API crate]] and no
 generated code, and `ww` and Python still show every item with its name, its range, and its unit.
 
 If you know Arduino, you know the shape: a setup part that runs once, then a loop that runs forever and may wait in it.
@@ -31,6 +31,7 @@ The setup part then gives each of them a name that the PC sees:
 | `.read_only()` | Only read it. |
 | `plot("temperature", ..)` | Receive every number, for example to draw a line. |
 | `method("reset", ..)` | Call the function that follows the name. |
+| `trigger("bootloader", ..)` | Call it to tell the loop, which asks with `take()` and does the work. |
 
 `app.start(cable)` ends the setup. The API is fixed from here on, and the PC can connect.
 
@@ -89,9 +90,14 @@ Without a debug probe, use the boot loader in the chip and
 `.cargo/config.toml` of the example, replace the `runner` line of your board with the commented one below it. The same
 `just run` command then flashes over USB.
 
+The button is needed only for the first image. After that, `ww call bootloader` restarts the board into the boot loader,
+and `just run` flashes the next one.
+
 ## Using it from the PC
 
-The PC finds a USB device called `thermostat`. On Linux it needs a permission first, which
+The PC finds a USB device called `thermostat`. Its serial number is the ID of the chip, so two boards can be told
+apart. On a Pico 2 it is the same serial number that the boot loader shows. The RP2040 has no ID of its own, so a Pico
+uses the ID of its flash chip. On Linux it needs a permission first, which
 [On a Pico 2](pico2.md#flashing) explains. Then `ww` shows and uses the API:
 
 ```sh
@@ -163,8 +169,18 @@ answers after a second.
 
 ## Another board
 
-`board.rs` in the example holds what belongs to the Pico: the LED, the temperature sensor, and the choice of the
-cable. For another chip, write a `board.rs` of your own. RTT needs only a clock from it:
+For another board with an RP2040 or an RP2350, change these:
+
+- **The LED.** `board.rs` sets `PIN_25` as the LED, and `Level::Low` as the level at the start. For an LED on another
+  pin, name that pin. For an LED that lights when the pin is low, start with `Level::High` and invert the level in
+  `set_led`.
+- **The flash size.** `LENGTH` of `FLASH` in `pico2.x` (or `pico.x`) is 2048K. Set it to the size of your flash when it
+  is smaller, or when the image needs more.
+- **An RP2350B**, the RP2350 with more pins: in `Cargo.toml`, replace `embassy-rp/rp235xa` by `embassy-rp/rp235xb`.
+  Its temperature sensor is on ADC channel 8 instead of 4, and only this feature makes `embassy-rp` read that one.
+
+`board.rs` in the example holds what belongs to the board: the LED, the temperature sensor, the serial number, the way
+back to the boot loader, and the choice of the cable. For another chip, write a `board.rs` of your own. RTT needs only a clock from it:
 `RttPort::init(now)`, where `now` gives the time since the start. For another medium, implement the trait
 `ww_sketch::Port` as [`examples_mcu/sketch_rp2/src/usb.rs`] does for the USB of the Pico.
 

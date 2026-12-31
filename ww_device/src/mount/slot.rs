@@ -11,6 +11,7 @@ use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVe
 use wire_weaver::{
     BlockingEventOut, ConnectionId, Context, EventBuffer, EventOut, Priority, Route,
 };
+use ww_client_server::extended::ExtendedKind;
 use ww_client_server::mount::{
     ApiTag, MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
 };
@@ -32,7 +33,7 @@ pub const CLOSABLE_MAX: usize = 8;
 /// Clients with something open under a slot that are told apart. Any further ones are [MORE_CLIENTS] together.
 const CLIENTS_MAX: usize = 7;
 /// The bit in [Closable::openers] of the clients past [CLIENTS_MAX]. Nothing tells which of them is the last one to
-/// close, so what they opened is known until it ends for every client.
+/// close, so what they opened stays open until [ModuleSlot::link_lost].
 const MORE_CLIENTS: u8 = 1 << CLIENTS_MAX;
 /// Bytes the slot's path in front of a module's own takes beyond its ids, at most: a longer count of ids, a longer
 /// length around them, and the alignment before and behind.
@@ -170,8 +171,11 @@ struct Closable {
     path: PathArray<PATH_IDS_MAX>,
     /// An observed trait level, not a stream.
     is_level: bool,
-    /// The clients that have it open, a bit for each: its place in [ModuleSlot::clients], or [MORE_CLIENTS].
+    /// The clients that have it open, a bit for each: its place in [ModuleSlot::clients], or [MORE_CLIENTS]. With none
+    /// left the module still has to end it, at the slot's next poll.
     openers: u8,
+    /// A client left it to the others, so the module has it open, also when it refuses it to all of those.
+    is_left: bool,
     /// The client whose request `opening` is.
     opening_by: u8,
     /// A request that opened it for one more client, until it is answered: with an error, that client has nothing
@@ -184,6 +188,7 @@ impl Closable {
         path: PathArray::new(),
         is_level: false,
         openers: 0,
+        is_left: false,
         opening_by: 0,
         opening: 0,
     };
@@ -207,7 +212,15 @@ impl Closable {
         if self.opening_by == client {
             self.opening = 0;
         }
+        self.is_left |= self.openers != 0;
         self.openers != 0
+    }
+
+    /// The module refused the request `opening`. Whether it has it open for somebody else.
+    fn refused(&mut self) -> bool {
+        self.openers &= !self.opening_by;
+        self.opening = 0;
+        self.openers != 0 || self.is_left
     }
 }
 
@@ -217,8 +230,11 @@ impl Closable {
 ///
 /// Clients have at most [CLOSABLE_MAX] streams open and trait levels observed under the slot, counted together. A
 /// request for one more is refused with `Overloaded` and never reaches the module, and so is one whose path on the
-/// front is longer than [PATH_IDS_MAX] ids. A path that is open already can be opened again, also by another client:
-/// the slot remembers it until each of them closed it.
+/// front is longer than [PATH_IDS_MAX] ids. A path that is open already can be opened again, also by another client.
+///
+/// What several clients have open ends with the last one: the slot answers the `Close` of any other itself, and passes
+/// its empty `Observe` on as one that changes nothing. A client that went without a word counts as closed once
+/// [poll](Self::poll) finds its connection gone.
 ///
 /// ```ignore
 /// async fn hub_request(&mut self, cx: &mut Context<'_, impl EventOut>, request: MountRequest<'_, '_>) -> MountAnswer<'_> {
@@ -252,7 +268,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     /// Front paths a gone module left open: each is sent a `Close` sideband.
     closing: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
     closing_len: usize,
-    answers: [(u32, Route, Refusal); ANSWERS_MAX],
+    /// `None` answers a `Close` that the module doesn't get, with `Written`.
+    answers: [(u32, Route, Option<Refusal>); ANSWERS_MAX],
     answers_len: usize,
     request_buf: [u8; MSG],
     reply_buf: [u8; MSG],
@@ -346,9 +363,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).closable_len).write(0);
             addr_of_mut!((*at).clients).write([ConnectionId::LOCAL; CLIENTS_MAX]);
             addr_of_mut!((*at).closing_len).write(0);
-            let answers = addr_of_mut!((*at).answers).cast::<(u32, Route, Refusal)>();
+            let answers = addr_of_mut!((*at).answers).cast::<(u32, Route, Option<Refusal>)>();
             for i in 0..ANSWERS_MAX {
-                answers.add(i).write((0, Route::EVENT, Refusal::Gone));
+                answers.add(i).write((0, Route::EVENT, None));
             }
             addr_of_mut!((*at).answers_len).write(0);
             addr_of_mut!((*at).request_buf)
@@ -391,7 +408,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             clients: [ConnectionId::LOCAL; CLIENTS_MAX],
             closing: [const { PathArray::new() }; CLOSABLE_MAX],
             closing_len: 0,
-            answers: [(0, Route::EVENT, Refusal::Gone); ANSWERS_MAX],
+            answers: [(0, Route::EVENT, None); ANSWERS_MAX],
             answers_len: 0,
             request_buf: [0; MSG],
             reply_buf: [0; MSG],
@@ -460,7 +477,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.changed = true;
         for i in 0..self.in_flight_len {
             let InFlight { seq, route, .. } = self.in_flight[i];
-            self.answer_refused(seq, route, Refusal::Gone);
+            self.answer_itself(seq, route, Some(Refusal::Gone));
         }
         self.in_flight_len = 0;
         for i in 0..self.closable_len {
@@ -482,24 +499,81 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     /// No client is left: the module closes its streams and stops what is observed, as when each client had said so.
-    /// For the firmware to call once its last session is down; a module can't see that itself.
+    /// For the firmware to call once its last session is down, to have that done right away and also for clients the
+    /// slot doesn't tell apart. A module can't see that itself.
     ///
     /// It gets a `Close` for each stream and an empty `Observe` for each trait level, without a seq. What it sends
     /// meanwhile goes out at the next [poll](Self::poll).
     pub fn link_lost(&mut self) {
         // a module that fails here is unloaded, with everything that is open
         while let Some(last) = self.closable_len.checked_sub(1) {
-            self.closable_len = last;
-            let Some(range) = self.closing_request(last) else {
-                // can't happen: the request that opened it fitted, and this one is no longer
-                self.counters.refused = self.counters.refused.saturating_add(1);
-                continue;
-            };
-            self.reply_seq = 0;
-            // nobody waits for an answer, whatever the module says to it
-            _ = self.call_module(range);
-            self.reply = (0, 0);
+            self.end(last);
         }
+    }
+
+    /// The client on `connection` is gone, and others may be left: the module closes what only that one had open, as
+    /// by [link_lost](Self::link_lost).
+    ///
+    /// [poll](Self::poll) finds such clients by itself when its `out` is the sink of a `ww_device` server, or passes
+    /// [EventOut::is_gone] on to one. Any other firmware calls this when a session goes down, with
+    /// [SessionEvent::connection](crate::SessionEvent::connection). Each server numbers its connections from 1, so a
+    /// slot behind several servers calls [link_lost](Self::link_lost) once all their sessions are down instead.
+    ///
+    /// The slot tells 7 clients with something open apart. What any further one opened stays open until
+    /// [link_lost](Self::link_lost).
+    pub fn connection_lost(&mut self, connection: ConnectionId) {
+        if let Some(client) = self.client(connection) {
+            self.leave_all(client);
+            self.end_left();
+        }
+    }
+
+    /// Whatever `client` has open is left to the others.
+    #[inline(never)]
+    fn leave_all(&mut self, client: u8) {
+        for closable in &mut self.closable[..self.closable_len] {
+            if closable.openers & client != 0 {
+                closable.close(client);
+            }
+        }
+    }
+
+    /// Have the module end what the clients that `is_gone` tells of left behind, and whatever else nobody has open.
+    fn end_gone(&mut self, is_gone: impl Fn(ConnectionId) -> bool) {
+        let openers = self.openers();
+        for i in (0..CLIENTS_MAX).filter(|i| openers & (1 << i) != 0) {
+            if is_gone(self.clients[i]) {
+                self.leave_all(1 << i);
+            }
+        }
+        self.end_left();
+    }
+
+    /// Have the module end what no client has open anymore.
+    fn end_left(&mut self) {
+        // a module that fails here is unloaded, with everything that is open
+        while let Some(at) = self.closable[..self.closable_len]
+            .iter()
+            .position(|c| c.openers == 0)
+        {
+            self.end(at);
+        }
+    }
+
+    /// Forget `closable[at]` and have the module end it.
+    #[inline(never)]
+    fn end(&mut self, at: usize) {
+        self.untrack(at);
+        // it is right behind the others now
+        let Some(range) = self.closing_request(self.closable_len) else {
+            // can't happen: the request that opened it fitted, and this one is no longer
+            self.counters.refused = self.counters.refused.saturating_add(1);
+            return;
+        };
+        self.reply_seq = 0;
+        // nobody waits for an answer, whatever the module says to it
+        _ = self.call_module(range);
+        self.reply = (0, 0);
     }
 
     /// Write the request that ends `closable[at]` into `request_buf`, for the module: its place there.
@@ -709,13 +783,17 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     /// The module's turn outside of a request, and the slot's own answers: for the backend's poll.
+    ///
+    /// What clients that are gone had open ends here, where `out` tells of them ([EventOut::is_gone]).
     pub async fn poll(&mut self, out: &mut impl EventOut) {
+        self.end_gone(|connection| out.is_gone(connection));
         self.poll_module();
         self.flush(out, false).await;
     }
 
     /// [poll](Self::poll) for a blocking event loop.
     pub fn poll_blocking(&mut self, out: &mut impl BlockingEventOut) {
+        self.end_gone(|connection| out.is_gone(connection));
         self.poll_module();
         self.flush_blocking(out, false);
     }
@@ -761,7 +839,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let is_busy = seq != 0
             && (self.in_flight_len >= IN_FLIGHT_MAX || self.in_flight_route(seq).is_some());
         // what the slot can't remember it could never close; a request whose wrappers don't open opens nothing
-        let opens = kind.as_ref().and_then(opens);
+        let mut opens = kind.as_ref().and_then(opens);
         if is_busy || (opens == Some(true) && !self.can_track(request.path)) {
             self.refuse(seq, route, Refusal::Overloaded);
             return MountAnswer::Forwarded;
@@ -772,11 +850,24 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         if let Some((_, kind)) = in_load {
             sent.kind = kind;
         }
+        let is_left = opens == Some(false) && self.leave(request.path, connection);
+        if is_left && !matches!(kind, Some(RequestKind::Observe { .. })) {
+            self.answer_itself(seq, route, None);
+            return MountAnswer::Forwarded;
+        }
         let base = self.request_buf.as_ptr() as usize;
-        let range = match request_at(&sent, request.path, &mut self.request_buf) {
-            Ok(bytes) => sub_range(base, MSG, bytes),
-            Err(_) => None,
+        let mut range = None;
+        let mut write = |sent: &Request<'_>| {
+            let bytes = request_at(sent, request.path, &mut self.request_buf).ok();
+            range = bytes.and_then(|bytes| sub_range(base, MSG, bytes));
         };
+        if is_left {
+            // the others go on observing: the module tells what they have
+            opens = None;
+            write_empty_patch(&sent, &mut write);
+        } else {
+            write(&sent);
+        }
         let Some(range) = range else {
             self.refuse(seq, route, Refusal::TooLong);
             return MountAnswer::Forwarded;
@@ -885,7 +976,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     /// Remember what `request` opens at `below` for the client on `connection`, to close it when the module goes, or
-    /// forget what it closes once no other client has it open.
+    /// forget what its last client closes: [leave](Self::leave) took any other.
     fn track(
         &mut self,
         request: &Request<'_>,
@@ -893,43 +984,52 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         opens: bool,
         connection: ConnectionId,
     ) {
-        let client = match opens {
-            true => Some(self.client_to_open(connection)),
-            false => self.client(connection),
-        };
-        let Some(client) = client else {
-            // it closes what it hasn't opened
-            return;
-        };
         let Some(Ok(path)) = self.prefix.as_mut().map(|prefix| prefix.join(below)) else {
             return;
         };
         let known = self.closable[..self.closable_len]
             .iter()
             .position(|c| PathStore::as_slice(&c.path) == path);
-        match (opens, known) {
-            (true, None) => {
-                if let Some(slot) = self.closable.get_mut(self.closable_len)
-                    && fill(&mut slot.path, path).is_ok()
-                {
-                    let kind = request.kind.innermost();
-                    slot.is_level = matches!(kind, Ok(RequestKind::Observe { .. }));
-                    (slot.openers, slot.opening) = (0, 0);
-                    slot.open(client, request.seq.0);
-                    self.closable_len += 1;
-                }
+        if !opens {
+            if let Some(at) = known {
+                self.untrack(at);
             }
-            (true, Some(at)) => self.closable[at].open(client, request.seq.0),
-            (false, Some(at)) => self.close(at, client),
-            (false, None) => {}
+            return;
         }
+        let at = known.unwrap_or(self.closable_len);
+        if known.is_none() {
+            let Some(slot) = self.closable.get_mut(at) else {
+                return;
+            };
+            if fill(&mut slot.path, path).is_err() {
+                return;
+            }
+            let kind = request.kind.innermost();
+            slot.is_level = matches!(kind, Ok(RequestKind::Observe { .. }));
+            (slot.openers, slot.opening, slot.is_left) = (0, 0, false);
+        }
+        // before the new one counts as open: a client's place is free while nothing is open for its bit
+        let client = self.client_to_open(connection);
+        self.closable_len = self.closable_len.max(at + 1);
+        self.closable[at].open(client, request.seq.0);
     }
 
-    /// `client` no longer has `closable[at]` open: it is forgotten once nobody has.
-    fn close(&mut self, at: usize, client: u8) {
-        if !self.closable[at].close(client) {
-            self.untrack(at);
+    /// The client on `connection` ends what is at `below`: whether others still have it open, so that the module must
+    /// not hear of it.
+    fn leave(&mut self, below: &[ResourceIndex], connection: ConnectionId) -> bool {
+        let client = self.client(connection).unwrap_or(0);
+        let Some(Ok(path)) = self.prefix.as_mut().map(|prefix| prefix.join(below)) else {
+            return false;
+        };
+        let mut tracked = self.closable[..self.closable_len].iter_mut();
+        let Some(closable) = tracked.find(|c| PathStore::as_slice(&c.path) == path) else {
+            return false;
+        };
+        let is_left = closable.openers & !client != 0;
+        if is_left {
+            closable.close(client);
         }
+        is_left
     }
 
     /// The clients with something open, a bit for each.
@@ -1020,10 +1120,11 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
 
     fn refuse(&mut self, seq: u32, route: Route, refusal: Refusal) {
         self.counters.refused = self.counters.refused.saturating_add(1);
-        self.answer_refused(seq, route, refusal);
+        self.answer_itself(seq, route, Some(refusal));
     }
 
-    fn answer_refused(&mut self, seq: u32, route: Route, refusal: Refusal) {
+    /// Answer the request `seq` with `refusal`, or with `Written`.
+    fn answer_itself(&mut self, seq: u32, route: Route, refusal: Option<Refusal>) {
         if seq == 0 {
             return;
         }
@@ -1073,7 +1174,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.counters.unsent = self.counters.unsent.saturating_add(1);
         self.has_unsent |= reply.is_none();
         if let Some(answering) = reply.filter(|a| a.ends) {
-            self.answer_refused(answering.seq, answering.route, Refusal::TooLong);
+            self.answer_itself(answering.seq, answering.route, Some(Refusal::TooLong));
         }
     }
 
@@ -1103,8 +1204,11 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         while self.answers_len > 0 {
             self.answers_len -= 1;
             let (seq, route, refusal) = self.answers[self.answers_len];
-            let ser =
-                ww_client_server::util::ser_err_event(&mut self.rewrite_buf, seq, refusal.error());
+            let buf = &mut self.rewrite_buf;
+            let ser = match refusal {
+                Some(refusal) => ww_client_server::util::ser_err_event(buf, seq, refusal.error()),
+                None => ww_client_server::util::ser_written_event(buf, seq),
+            };
             match ser.map(<[u8]>::len) {
                 // never answered again when the parent refuses it: `false`
                 Ok(len) => {
@@ -1187,7 +1291,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             if let Some(seq) = peeked.filter(|seq| *seq != 0)
                 && let Some(route) = self.take_in_flight(seq, is_error)
             {
-                self.answer_refused(seq, route, Refusal::TooLong);
+                self.answer_itself(seq, route, Some(Refusal::TooLong));
             }
             return None;
         };
@@ -1208,8 +1312,11 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 None
             }
             seq if seq != 0 && last => {
-                if is_error && let Some(at) = self.opening(seq) {
-                    self.close(at, self.closable[at].opening_by);
+                if is_error
+                    && let Some(at) = self.opening(seq)
+                    && !self.closable[at].refused()
+                {
+                    self.untrack(at);
                 }
                 self.take_in_flight(seq, is_error).map(|route| Answering {
                     route,
@@ -1252,6 +1359,41 @@ fn opens(kind: &RequestKind<'_>) -> Option<bool> {
         ),
         _ => None,
     }
+}
+
+/// Hand `write` the request `sent`, an `Observe` in the wrappers of any inner slots, with an empty patch in its place:
+/// the module answers it with what the level's settings are, and changes none.
+#[inline(never)]
+fn write_empty_patch(sent: &Request<'_>, write: &mut dyn FnMut(&Request<'_>)) {
+    // as deep as the slots, which `innermost` read already
+    if let RequestKind::Extended { op } = &sent.kind
+        && let Ok(ExtendedKind::InMount { api, kind }) = op.read()
+        && let Ok(kind) = kind.read()
+    {
+        let mut inner = sent.clone();
+        inner.kind = kind;
+        return write_empty_patch(&inner, &mut |inside| {
+            let op = ExtendedKind::InMount {
+                api,
+                kind: RefBox::new(&inside.kind),
+            };
+            let mut outer = inside.clone();
+            outer.kind = RequestKind::Extended {
+                op: RefBox::new(&op),
+            };
+            write(&outer);
+        });
+    }
+    let nothing = ObserveRequest {
+        entries: RefVec::Slice { slice: &[] },
+        patch: true,
+        budget: None,
+    };
+    let mut patch = sent.clone();
+    patch.kind = RequestKind::Observe {
+        cfg: RefBox::new(&nothing),
+    };
+    write(&patch);
 }
 
 /// Whether a request writes a property.

@@ -186,6 +186,19 @@ pub fn ser_unit_return_event(scratch: &mut [u8], seq: u32) -> Result<&[u8], Erro
     ser_value_event(scratch, seq, &[])
 }
 
+/// Serialize an [EventKind::Written], nothing at all when `seq` is 0.
+pub fn ser_written_event(scratch: &mut [u8], seq: u32) -> Result<&[u8], Error> {
+    if seq == 0 {
+        return Ok(&[]);
+    }
+    let mut wr = BufWriter::new(scratch);
+    let event_builder = EventBuilder::new(seq, &mut wr)?;
+    let kind_builder = EventKindBuilder::new(&mut wr)?;
+    kind_builder.finish_with_kind(EventKindDiscriminants::Written, &mut wr);
+    event_builder.finish(true, &mut wr);
+    wr.finish_and_take()
+}
+
 /// Serialize an [EventKind::Value] with `data`, a value serialized before (with `to_ww_bytes`).
 pub fn ser_value_event<'a>(
     scratch: &'a mut [u8],
@@ -413,6 +426,9 @@ mod tests {
             } else {
                 assert_eq!(unit, expected);
             }
+            let expected = whole(&mut a, seq, Ok(EventKind::Written));
+            let written = ser_written_event(&mut b, seq).unwrap();
+            assert_eq!(written, if seq == 0 { &[] } else { expected });
         }
     }
 

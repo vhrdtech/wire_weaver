@@ -10,7 +10,7 @@ A module slot gets its size when the firmware is built, so its limits are fixed 
 
 - A module holds at most 16 traits (`MODULE_TRAITS_MAX`), whose paths take 48 ids together (`MODULE_TRAIT_IDS_MAX`), each at most 14 levels deep (`MODULE_TRAIT_DEPTH_MAX`). `load` refuses a module past them with `LoadError::TooManyTraits` or `TraitsTooDeep`. The slot never serves part of a module's traits.
 - `GlobalCompact` doesn't reach a trait of a dependency crate that the module's model leaves out, because it carries no `ww_global` id there. `GlobalFull` does.
-- One `ModuleSlot` serves all [[clients]] of the device. It tells 7 of them with something open apart. What an eighth opens stays remembered until the module or the last client goes.
+- One `ModuleSlot` serves all [[clients]] of the device. It tells 7 of them with something open apart. What an eighth opens stays open until the firmware calls `link_lost()` or the module goes.
 
 ## A slot with a linked module
 
@@ -18,18 +18,20 @@ The `qemu-mount-module` bench in `examples_mcu/mcu_qemu` measures a slot with `m
 
 | Step                                        | `fw-z` instructions | `fw-z` stack | `fw-3` instructions | `fw-3` stack |
 |---------------------------------------------|--------------------:|-------------:|--------------------:|-------------:|
-| `load` (decode model, trait table, hash)    |             112 624 |      6 176 B |              99 963 |      6 712 B |
+| `load` (decode model, trait table, hash)    |             112 695 |      6 176 B |              99 963 |      6 712 B |
 | `presence`                                  |                 290 |         96 B |                 523 |         88 B |
-| `forward_blocking` of a call                |               5 523 |      1 780 B |               3 463 |      1 488 B |
-| `forward_blocking` of a stream open         |               6 841 |      1 780 B |               4 159 |      1 488 B |
-| `forward_blocking`, refused `MountChanged`  |                 750 |      1 568 B |                 375 |        836 B |
-| `poll_blocking`, one item                   |               3 398 |        768 B |               2 004 |        724 B |
-| `global_into_mount`, an absolute path       |                 729 |        636 B |                 515 |        480 B |
-| `global_into_mount`, `GlobalFull` to `Lamp` |               6 356 |      1 128 B |               4 357 |      1 024 B |
+| `forward_blocking` of a call                |               5 581 |      1 792 B |               3 497 |      1 520 B |
+| `forward_blocking` of a stream open         |               7 046 |      1 792 B |               4 241 |      1 520 B |
+| `forward_blocking` of a first `Observe`     |              10 671 |      1 792 B |               6 490 |      1 928 B |
+| `forward_blocking`, observer 1 of 2 stops   |               8 030 |      1 792 B |               4 819 |      1 852 B |
+| `forward_blocking`, refused `MountChanged`  |                 770 |        952 B |                 380 |        868 B |
+| `poll_blocking`, one item                   |               3 476 |        776 B |               2 092 |        716 B |
+| `global_into_mount`, an absolute path       |                 729 |        636 B |                 517 |        480 B |
+| `global_into_mount`, `GlobalFull` to `Lamp` |               6 356 |      1 128 B |               4 359 |      1 024 B |
 
-The slot takes 3 304 B of RAM at these sizes, 584 B of it the trait table. Most of `load`'s stack is the decode of the [[borrowed]] `ApiBundle`. A walk of the model per [[request]] instead of the table would cost about 69 000 instructions and 8 KB of stack each time.
+The slot takes 3 328 B of RAM at these sizes, 584 B of it the trait table. Most of `load`'s stack is the decode of the [[borrowed]] `ApiBundle`. A walk of the model per [[request]] instead of the table would cost about 69 000 instructions and 8 KB of stack each time.
 
-The whole bench is 88 890 B of flash at `fw-z`. The slot's code is about 12 KB of it, the SHA-256 of the model hash 7 KB, and decoding the model at `load` 8 KB. Global paths add about 9 KB. Of that, 3.2 KB decodes the model's items, and 1.1 KB decodes a `Request`, which a firmware's dispatch has already.
+The whole bench is 91 714 B of flash at `fw-z`. The slot's code is about 12 KB of it, the SHA-256 of the model hash 7 KB, and decoding the model at `load` 8 KB. Global paths add about 9 KB. Of that, 3.2 KB decodes the model's items, and 1.1 KB decodes a `Request`, which a firmware's dispatch has already.
 
 ## The interpreters on B135B
 

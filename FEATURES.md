@@ -621,8 +621,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `the_fronts_hook_sees_effects_and_arguments_inside_the_mount`.
 - ✅ **SRV-81 Mount slot served in process** — `ww_device::mount` serves a mount slot (SRV-76) from a module in the
   firmware itself, a wasm module or a linked server, with no link and no heap, rewriting paths like SRV-77. Everything
-  the module says is checked, and a fault unloads it. What several clients have open is remembered until the last one
-  closes it. A call takes 4 180 instructions and 1.6 KB of stack on a Cortex-M3 at `fw-z`; effect caps go in
+  the module says is checked, and a fault unloads it. What several clients have open ends when the last one closes it or
+  is gone. A call takes 5 581 instructions and 1.8 KB of stack on a Cortex-M3 at `fw-z`; effect caps go in
   `ModuleSlot::forward` with TR-24. Pointers: [Docs](docs/advanced/module_slot.md), `tests/mount_module`, `ww_device`
   `mount::tests`, `examples_mcu/mcu_qemu` `qemu-mount-module`.
 - ✅ **SRV-92 Mount slot from a model built at run time** — `ww_device::mount::ModelModule` (feature `model`, on a host)

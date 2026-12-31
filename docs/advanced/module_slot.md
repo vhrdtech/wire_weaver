@@ -57,7 +57,20 @@ A blocking parent calls `forward_blocking` and `poll_blocking` instead. The pare
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:turn"
 ```
 
-A [[mount module]] can't see that a [[client]] went away without closing its [[streams]]. When the firmware's last session goes down, it calls `link_lost()` on each slot. The slot then sends the module a `Close` for each open stream and an empty `Observe` for each [[observed]] level. All [[clients]] together have at most 8 streams open and levels observed under one slot (`CLOSABLE_MAX`), and the slot refuses one more with `Overloaded`. Two clients with the same stream open count as one, and the slot remembers the stream until both closed it.
+Several [[clients]] can have the same [[stream]] open or the same level [[observed]]. What they share ends with the last of them:
+
+- The slot answers the `Close` of any other client itself, and the [[mount module]] doesn't hear of it.
+- An empty `Observe` of any other client reaches the module as a patch that changes nothing. The answer tells what the level still sends.
+- A client that went away without a word counts as closed. `poll` asks `out` which connections are gone (`EventOut::is_gone`), and the sink of a `ww_device` server knows.
+
+A firmware that polls the slot with `server.sink()`, as above, has nothing more to do. Two others have to tell the slot themselves:
+
+- A firmware with an `EventOut` of its own passes `is_gone` on to the sink, or calls `connection_lost()` when a session goes down.
+- A firmware that serves one slot over several servers calls `link_lost()` once all their sessions are down. Each server numbers its connections from 1, so a number alone doesn't name a client there.
+
+`link_lost()` ends everything at once. The slot sends the module a `Close` for each open stream and an empty `Observe` for each observed level. A slot tells 7 clients with something open apart, and what an eighth opens stays open until `link_lost()`.
+
+All [[clients]] together have at most 8 streams open and levels observed under one slot (`CLOSABLE_MAX`), and the slot refuses one more with `Overloaded`. Two clients with the same stream open take the room of one.
 
 When the parent's `EventOut` refuses an [[event]] of the module, the slot counts it and calls the module's `unsent()` before the next `poll`. A module that sends the last value of something, as a registry does, sends it again.
 

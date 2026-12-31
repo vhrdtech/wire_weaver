@@ -853,6 +853,13 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         self.sessions[Self::idx(slot)].connection
     }
 
+    /// Whether `connection` was a session of this link and is down. `false` for a number it never gave, such as a bus
+    /// node's or [ConnectionId::LOCAL].
+    pub fn is_gone(&self, connection: ConnectionId) -> bool {
+        let is_given = connection != ConnectionId::LOCAL && connection.0 <= self.next_connection;
+        is_given && self.slot_of(connection).is_none()
+    }
+
     /// The slot of the session that is up on `connection`, `None` once it went down.
     pub fn slot_of(&self, connection: ConnectionId) -> Option<usize> {
         if N == 1 {

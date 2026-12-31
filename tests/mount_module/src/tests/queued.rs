@@ -220,6 +220,23 @@ impl Device {
         connection.expect("the link comes up")
     }
 
+    /// `host` says nothing anymore until its session times out, while `others` keep theirs.
+    pub(super) fn lose(&mut self, host: CanNodeId, others: &[CanNodeId]) {
+        for _ in 0..2 {
+            self.clock.0.set(self.clock.0.get() + 2_000_000);
+            for other in others {
+                self.push(*other, &Message::Ping);
+            }
+            let is_down = |event: &SessionEvent| matches!(event.event, LinkEvent::Down(_));
+            while let Some(event) = self.step() {
+                if event.as_ref().is_some_and(is_down) {
+                    return;
+                }
+            }
+        }
+        panic!("the session of {host:?} is still up");
+    }
+
     pub(super) fn load(&mut self, module: Loaded) {
         assert!(self.tv.0.hub.load(module).is_ok(), "the module loads");
     }

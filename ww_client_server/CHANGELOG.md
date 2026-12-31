@@ -23,6 +23,7 @@
 
 ### Features
 
+- `util::ser_written_event` writes the `Written` answer without linking every event kind (SRV-81).
 - `err_seq::MOUNT_REQUEST_TOO_LONG`: a request by a global path didn't fit with its path into a slot, nothing ran (SRV-129).
 - `Request::at_once_in_mount`: what a dispatcher with mount slots serves, and the API the request names (SRV-129).
 - A server with a mount slot, built without the feature `mounts`, is a compile error that names it (SRV-129).

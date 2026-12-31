@@ -17,6 +17,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - `ww` takes every key `ww list` shows as a device (TOOL-50). See `wire_weaver_cli`.
 - An authorization hook sees through a slot inside a mounted API: items, effects, arguments and modules (SRV-130). See `wire_weaver`.
 - A client of a mounted module hears that its stream ended, also after another client closed the same stream (SRV-81). See `ww_device`.
+- A mounted module's stream goes on until its last client closes it or is gone (SRV-81). See `ww_device`.
 
 ## [0.29.0] - 2026-12-31
 

@@ -38,6 +38,7 @@
 ### Features
 
 - `Resource::mounts` tells a hook each mount slot a request passes, with its API, tag and load (SRV-130).
+- `EventOut::is_gone`, also of sinks: whether the client on a connection is known to be gone (SRV-81).
 - `SlotView::route` passes a request on into a slot for a hand-written `ByPath`, and keeps the slot's refusal (SRV-129).
 - `SlotView::api_with_tag` answers the model and its API's tag together; `for_tag` names that API in requests (SRV-129).
 - `MountCell` counts its loads in its presence, so clients name the API of their requests (SRV-129).

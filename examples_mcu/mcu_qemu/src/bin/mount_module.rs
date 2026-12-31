@@ -6,9 +6,10 @@
 //! `forward_blocking` of the `ticks` stream open, `poll_blocking` with one tick queued, then global trait paths (SRV-82):
 //! `ModuleTraits::request_into_mount` of an absolute request (what every request of a server with slots pays) and of
 //! a `GlobalFull` path to the hub's `Lamp` (the parent's own table first, then the module's model walked), and
-//! `forward_blocking` of the rewritten request, last one built for another API, which the slot refuses (SRV-129). Each step also prints its
-//! stack high-water mark below `main`'s frame, measured by painting the stack below it, and the bytes it sent to the
-//! parent's event out. The size of the slot comes first.
+//! `forward_blocking` of the rewritten request, of one built for another API, which the slot refuses (SRV-129), and of
+//! three `Observe`s: two clients start, and the first one stops, which leaves the level to the other. Each step also
+//! prints its stack high-water mark below `main`'s frame, measured by painting the stack below it, and the bytes it
+//! sent to the parent's event out. The size of the slot comes first.
 #![no_main]
 #![no_std]
 
@@ -20,11 +21,14 @@ use cortex_m_rt::{ExceptionFrame, entry, exception};
 use cortex_m_semihosting::{debug, hio};
 use static_cell::StaticCell;
 use wire_weaver::prelude::*;
-use wire_weaver::shrink_wrap::UVlq32Backfill;
+use wire_weaver::shrink_wrap::ref_box::RefBox;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
+use wire_weaver::shrink_wrap::{RefVec, UNib32, UVlq32Backfill};
+use wire_weaver::{CallContext, ConnectionId};
 use ww_client_server::dispatch::{GlobalTrait, global_full_path};
 use ww_client_server::extended::ExtendedKind;
 use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
+use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::{PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path};
 use ww_device::mount::{Forwarding, Module, ModuleError, ModuleSlot, ModuleTraits, Outbox};
 
@@ -196,13 +200,24 @@ fn into_mount<'b>(
 
 /// Hand `request` to the slot as the parent's `hub_request` handler would, and send a `Replied` reply into `sink`
 /// as the parent sends its reply.
-#[inline(never)]
 fn forward(
     slot: &mut ModuleSlot<HubModule, MSG, OUT>,
     sink: &mut Sink,
     request: &MountRequest<'_, '_>,
 ) -> Forwarding {
-    let mut cx = Context::new(request.request.seq.0, (), &mut *sink);
+    forward_from(ConnectionId::LOCAL, slot, sink, request)
+}
+
+/// [forward] of the client on `connection`.
+#[inline(never)]
+fn forward_from(
+    connection: ConnectionId,
+    slot: &mut ModuleSlot<HubModule, MSG, OUT>,
+    sink: &mut Sink,
+    request: &MountRequest<'_, '_>,
+) -> Forwarding {
+    let call = CallContext::new(request.request.seq.0).with_connection(connection);
+    let mut cx = Context::with_call(call, (), &mut *sink);
     let forwarding = slot.start_forward_blocking(&mut cx, request);
     if let MountAnswer::Replied(reply) = slot.answer(forwarding) {
         sink.bytes += reply.len();
@@ -446,6 +461,48 @@ fn main() -> ! {
         sink.bytes
     )
     .expect("semihosting write");
+
+    // two clients observe the lamp, and one of them stops
+    let entries = [ObserveEntry {
+        index: ResourceIndex::new(UNib32(1)),
+        mode: ObserveMode::Off,
+    }];
+    let lamp_path = resource_path([2, 2]);
+    let lamp_below: [ResourceIndex; 1] = resource_path([2]);
+    for (client, entries) in [(1, &entries[..]), (2, &entries[..]), (1, &[])] {
+        let cfg = ObserveRequest {
+            entries: RefVec::Slice { slice: entries },
+            patch: false,
+            budget: None,
+        };
+        let request = Request {
+            seq: UVlq32Backfill(10),
+            priority: Priority::NORMAL.to_wire(),
+            context: Default::default(),
+            path_kind: PathKind::absolute(&lamp_path),
+            kind: RequestKind::Observe {
+                cfg: RefBox::new(&cfg),
+            },
+        };
+        let observe = MountRequest {
+            request: &request,
+            path: &lamp_below,
+            api: Some(api),
+        };
+        sink.bytes = 0;
+        let top = paint();
+        mark_start();
+        let answer = forward_from(ConnectionId(client), slot, &mut sink, black_box(&observe));
+        mark_end();
+        let stack = high_water(top);
+        writeln!(
+            stdout,
+            "forward observe of client {client}, {} entries: {answer:?}, sent {} B, stack {stack} B",
+            entries.len(),
+            sink.bytes
+        )
+        .expect("semihosting write");
+    }
     writeln!(stdout, "counters: {:?}", slot.counters()).expect("semihosting write");
 
     debug::exit(debug::EXIT_SUCCESS);

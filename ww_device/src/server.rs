@@ -1948,6 +1948,10 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L: L
     fn max_message_len(&self) -> usize {
         self.link.longest_message()
     }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        self.link.is_gone(connection)
+    }
 }
 
 /// What a round of [Server::handle] does next.

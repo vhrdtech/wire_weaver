@@ -94,6 +94,13 @@ pub trait MessageSink {
     fn max_message_len(&self) -> usize {
         usize::MAX
     }
+
+    /// Whether the client on `connection` is known to be gone: its session was one of this link's and is down. `false`
+    /// for every other connection, and where nothing tells, as by default.
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        _ = connection;
+        false
+    }
 }
 
 /// Same as [MessageSink], for code without async (`use_async = false` servers, blocking event loops).
@@ -110,6 +117,12 @@ pub trait BlockingMessageSink {
     fn max_message_len(&self) -> usize {
         usize::MAX
     }
+
+    /// Same as [MessageSink::is_gone].
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        _ = connection;
+        false
+    }
 }
 
 impl<S: MessageSink + ?Sized> MessageSink for &mut S {
@@ -120,6 +133,10 @@ impl<S: MessageSink + ?Sized> MessageSink for &mut S {
     fn max_message_len(&self) -> usize {
         (**self).max_message_len()
     }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        (**self).is_gone(connection)
+    }
 }
 
 impl<S: BlockingMessageSink + ?Sized> BlockingMessageSink for &mut S {
@@ -129,6 +146,10 @@ impl<S: BlockingMessageSink + ?Sized> BlockingMessageSink for &mut S {
 
     fn max_message_len(&self) -> usize {
         (**self).max_message_len()
+    }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        (**self).is_gone(connection)
     }
 }
 
@@ -176,6 +197,12 @@ pub trait EventOut {
     /// may pass (the link is busy or down, the queue full). No limit by default.
     fn max_message_len(&self) -> usize {
         usize::MAX
+    }
+
+    /// Whether the client on `connection` is known to be gone, see [MessageSink::is_gone]. A wrapper passes it on.
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        _ = connection;
+        false
     }
 
     /// Serialize and send a whole event (usually `ww_client_server::Event`).
@@ -228,6 +255,12 @@ pub trait BlockingEventOut {
     /// may pass (the link is busy or down, the queue full). No limit by default.
     fn max_message_len(&self) -> usize {
         usize::MAX
+    }
+
+    /// Same as [EventOut::is_gone].
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        _ = connection;
+        false
     }
 
     /// Serialize and send a whole event (usually `ww_client_server::Event`).
@@ -365,6 +398,10 @@ impl<S: MessageSink> EventOut for EventWriter<'_, S> {
     fn max_message_len(&self) -> usize {
         self.sink.max_message_len().min(self.scratch.len_max())
     }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        self.sink.is_gone(connection)
+    }
 }
 
 impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
@@ -396,6 +433,10 @@ impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
 
     fn max_message_len(&self) -> usize {
         self.sink.max_message_len().min(self.scratch.len_max())
+    }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        self.sink.is_gone(connection)
     }
 }
 
@@ -1248,6 +1289,10 @@ impl<O: EventOut, M> EventOut for Context<'_, O, M> {
     fn max_message_len(&self) -> usize {
         self.out.max_message_len()
     }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        self.out.is_gone(connection)
+    }
 }
 
 impl<O: BlockingEventOut, M> BlockingEventOut for Context<'_, O, M> {
@@ -1271,6 +1316,10 @@ impl<O: BlockingEventOut, M> BlockingEventOut for Context<'_, O, M> {
 
     fn max_message_len(&self) -> usize {
         self.out.max_message_len()
+    }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        self.out.is_gone(connection)
     }
 }
 

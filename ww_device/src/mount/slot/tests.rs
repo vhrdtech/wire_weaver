@@ -91,6 +91,8 @@ struct Fake {
     behave: Behave,
     /// Requests as the module got them: their seq and path.
     seen: Vec<(u32, Vec<u32>)>,
+    /// The same requests, whole.
+    requests: Vec<Vec<u8>>,
     /// Events the module sends at its next poll.
     later: Vec<Vec<u8>>,
     /// Streams closed and levels no longer observed, as the module was told.
@@ -105,6 +107,7 @@ impl Fake {
             model: model(),
             behave,
             seen: vec![],
+            requests: vec![],
             later: vec![],
             ended: vec![],
             unsent: 0,
@@ -162,6 +165,7 @@ impl Module for Fake {
         events: &mut Outbox<'_>,
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
+        self.requests.push(request.to_vec());
         let request = Request::from_ww_bytes(request).unwrap();
         let PathKind::Absolute { path } = &request.path_kind else {
             panic!("the slot sends absolute paths");
@@ -268,6 +272,25 @@ impl BlockingEventOut for Collect {
     ) -> Result<(), SendError> {
         self.0.push((message.to_vec(), true));
         Ok(())
+    }
+}
+
+/// A parent that knows whose connection is gone.
+struct Knowing<'g> {
+    out: Collect,
+    gone: &'g [u32],
+}
+
+impl BlockingEventOut for Knowing<'_> {
+    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
+    where
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    {
+        self.out.send_with_blocking(ser)
+    }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        self.gone.contains(&connection.0)
     }
 }
 
@@ -811,6 +834,129 @@ fn streams_of_more_clients_than_told_apart_stay_known() {
     open_from(clients, &mut slot, &mut out, 40, &[2]);
     close_from(clients, &mut slot, &mut out, 41, &[2]);
     assert_eq!(slot.closable_len, 0);
+}
+
+/// A client leaves a stream to another one that the module then refuses: the module still has it open for the first,
+/// so it closes it at its next turn.
+#[test]
+fn a_stream_left_to_a_refused_client_is_closed() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    open_from(1, &mut slot, &mut out, 1, &[2]);
+    slot.module().unwrap().behave = Behave::Defer;
+    open_from(2, &mut slot, &mut out, 2, &[2]);
+    out.0.clear();
+    close_from(1, &mut slot, &mut out, 3, &[2]);
+    let answers: Vec<Vec<u8>> = out.0.iter().map(|(bytes, _)| bytes.clone()).collect();
+    assert_eq!(answers, [event(3, EventKind::Written)]);
+
+    let module = slot.module().unwrap();
+    assert_eq!(module.ended, [""; 0]);
+    module.later = vec![refusal(2)];
+    module.behave = Behave::Echo;
+    slot.poll_blocking(&mut out);
+    assert_eq!(slot.module().unwrap().ended, [""; 0]);
+    slot.poll_blocking(&mut out);
+    slot.poll_blocking(&mut out);
+    assert_eq!(slot.module().unwrap().ended, ["stream [2]"]);
+}
+
+/// The slot closes what clients that are gone had open, and leaves what others have.
+#[test]
+fn a_gone_client_closes_what_only_it_had_open() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    open_from(1, &mut slot, &mut out, 1, &[2]);
+    open_from(2, &mut slot, &mut out, 2, &[2]);
+    open_from(1, &mut slot, &mut out, 3, &[5]);
+    let out = Collect::default();
+    let mut out = Knowing { out, gone: &[1, 9] };
+    slot.poll_blocking(&mut out);
+    slot.poll_blocking(&mut out);
+    assert_eq!(slot.module().unwrap().ended, ["stream [5]"]);
+    slot.connection_lost(ConnectionId(1));
+    assert_eq!(slot.module().unwrap().ended.len(), 1);
+    slot.connection_lost(ConnectionId(2));
+    assert_eq!(slot.module().unwrap().ended, ["stream [5]", "stream [2]"]);
+    assert_eq!(slot.counters(), ModuleCounters::default());
+}
+
+/// A module that fails when it closes what a gone client had open is unloaded, and the others hear of their streams.
+#[test]
+fn a_module_may_fail_at_a_gone_client() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    open_from(1, &mut slot, &mut out, 1, &[5]);
+    open_from(2, &mut slot, &mut out, 2, &[2]);
+    slot.module().unwrap().behave = Behave::Trap;
+    let out = Collect::default();
+    let mut out = Knowing { out, gone: &[1] };
+    slot.poll_blocking(&mut out);
+    assert!(!slot.is_loaded());
+    assert_eq!(seen(&out.out), [Seen::Close(vec![3, 1, 2])]);
+}
+
+/// A client stops observing a level in an inner slot that another one observes: the module gets an empty patch for the
+/// same inner API, which changes nothing.
+#[test]
+fn a_level_left_to_another_client_gets_an_empty_patch() {
+    let inner = ApiTag([7; 4]);
+    let entry = ObserveEntry {
+        index: ResourceIndex::new(UNib32(0)),
+        mode: ObserveMode::Off,
+    };
+    let entries = [entry];
+    let request = |entries| ObserveRequest {
+        entries: RefVec::Slice { slice: entries },
+        patch: false,
+        budget: None,
+    };
+    let (start, stop) = (request(&entries), request(&[]));
+    for is_inner in [false, true] {
+        let mut slot = loaded(Behave::Echo);
+        let mut out = Collect::default();
+        let mut observe = |slot: &mut Slot, client, seq, cfg| {
+            let cfg = RefBox::new(cfg);
+            let plain = RequestKind::Observe { cfg };
+            let op = ExtendedKind::InMount {
+                api: inner,
+                kind: RefBox::new(&plain),
+            };
+            let op = RefBox::new(&op);
+            let kind = match is_inner {
+                true => RequestKind::Extended { op },
+                false => plain.clone(),
+            };
+            send_from(ConnectionId(client), slot, &mut out, seq, &[4], kind)
+        };
+        observe(&mut slot, 1, 1, &start);
+        observe(&mut slot, 2, 2, &start);
+        assert_eq!(observe(&mut slot, 1, 3, &stop), Answer::Replied);
+        let last = slot.module().unwrap().requests.last().unwrap().clone();
+        let last = Request::from_ww_bytes(&last).unwrap();
+        assert_eq!(last.seq.0, 3);
+        if is_inner {
+            let RequestKind::Extended { op } = &last.kind else {
+                panic!("in the inner slot");
+            };
+            let op = op.read().unwrap();
+            assert!(matches!(op, ExtendedKind::InMount { api, .. } if api == inner));
+        }
+        let RequestKind::Observe { cfg } = last.kind.innermost().unwrap() else {
+            panic!("an observe");
+        };
+        let cfg = cfg.read().unwrap();
+        assert!(cfg.entries.is_empty() && cfg.patch && cfg.budget.is_none());
+
+        observe(&mut slot, 2, 4, &stop);
+        assert_eq!(slot.closable_len, 0);
+        let last = slot.module().unwrap().requests.last().unwrap().clone();
+        let last = Request::from_ww_bytes(&last).unwrap();
+        let RequestKind::Observe { cfg } = last.kind.innermost().unwrap() else {
+            panic!("an observe");
+        };
+        assert!(!cfg.read().unwrap().patch, "the last one stops it");
+    }
 }
 
 /// The slot can't remember a path longer than its own store, so nothing is opened there; a call still passes.

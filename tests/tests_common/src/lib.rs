@@ -321,6 +321,10 @@ impl<O: BlockingEventOut> BlockingEventOut for Recorder<'_, O> {
     fn max_message_len(&self) -> usize {
         self.out.max_message_len()
     }
+
+    fn is_gone(&self, connection: wire_weaver::ConnectionId) -> bool {
+        self.out.is_gone(connection)
+    }
 }
 
 /// Keeps the events sent through it, each send gives what the same send of the other server of a [Twin] gave.

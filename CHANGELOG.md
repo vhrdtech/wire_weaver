@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-31
+
 - A board stays free for USB programs while the hub has its CAN bus open (CBUS-22). See `ww_hub`.
 - `ww hub` commands no longer print log lines; `-v` or `RUST_LOG` shows them. See `wire_weaver_cli`.
 - `connect_keep_trying()` could stay at `Connecting` for ever on a multi-threaded runtime (CLT-75). See `wire_weaver_client`.

@@ -1104,9 +1104,29 @@ fn a_locked_node_keeps_its_id_and_its_bit_rate() {
     at(&mut d, 6);
     assert_eq!(answer(&mut d), (UNib32(6), Ok(vec![])));
     let event = handle(&mut d, now, host, &set_bit_rate(7, uid));
-    assert_eq!(event, Some(Event::SetBitRate(rates())));
+    assert_eq!(event, Some(Event::TryBitRate(rates())));
     let event = handle(&mut d, now, host, &set_node_id(8, uid, set));
     assert_eq!(event, Some(Event::NodeId(Some(set))));
+}
+
+/// A board without a node id can't send a refusal, so the host would switch the bus without it: a locked one goes along.
+#[test]
+fn a_locked_node_without_an_id_goes_along_with_a_switch() {
+    let new = NodeDiscovery::new(config(unique_id(26)), None, None, 7);
+    let mut d = new.with_lock(lock(AccessMode::Locked));
+    let host = Source::Node(HOST);
+    let t = UnixMicros::from_raw(10_000_000);
+    let before = SharedTime::Locked(UnixMicros::from_raw(9_000_000));
+    let after = SharedTime::Locked(t);
+    let mut buf = [0u8; 96];
+    let at = request::switch_bit_rate_at(UNib32(5), t, rates(), &mut buf).unwrap();
+    assert_eq!(d.receive(ms(1), host, at, || before), Taken::Mine(None));
+    let mut buf = [0u8; 96];
+    let commit = request::switch_step(UNib32(6), t, SwitchStep::Commit, &mut buf).unwrap();
+    assert_eq!(handle(&mut d, ms(2), host, commit), None);
+    assert_eq!(d.node(), None);
+    assert_eq!(d.due(ms(3), before), None);
+    assert_eq!(d.due(ms(4), after), Some(Event::TryBitRate(rates())));
 }
 
 /// A new board joins a bus with its lock closed: it takes the id it asked for, once.
@@ -1136,14 +1156,11 @@ fn a_locked_node_gives_way_in_an_id_conflict() {
     let uid = unique_id(25);
     let (d, now) = settled(uid);
     let mut d = d.with_lock(lock(AccessMode::Locked));
-    let lower = UidHash(uid.hash().0 - 1);
-    let event = handle(
-        &mut d,
-        now,
-        Source::Node(node(5)),
-        &heartbeat_from(lower, true),
-    );
-    assert_eq!(event, Some(Event::IdConflict(node(5))));
+    let lower = heartbeat_from(UidHash(uid.hash().0 - 1), true);
+    for expected in [Event::OwnIdHeard(node(5)), Event::IdConflict(node(5))] {
+        let event = handle(&mut d, now, Source::Node(node(5)), &lower);
+        assert_eq!(event, Some(expected));
+    }
     let at = d.poll_at();
     let [(source, destination, _)] = &all_sent(&mut d, at)[..] else {
         panic!("one report");

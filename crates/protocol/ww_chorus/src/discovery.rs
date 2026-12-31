@@ -586,8 +586,9 @@ impl<'a> NodeDiscovery<'a> {
                 }
         ) {
             ReplyKind::SwitchRuns
-        } else if let Some(refusal) = self.locked() {
-            // the host then calls the switch off for the whole bus
+        } else if let Some(refusal) = self.node().and_then(|_| self.locked()) {
+            // The host then calls the switch off for the whole bus. A node without an id can't tell it so: it goes
+            // along, or it would stay alone at the old rate and disturb the bus.
             refusal
         } else if !matches!(shared(), SharedTime::Locked(_)) {
             ReplyKind::Refused(Refusal::ClockNotLocked)

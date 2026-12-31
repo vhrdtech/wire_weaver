@@ -5,12 +5,14 @@ use std::rc::Rc;
 
 use wire_weaver::lock::NodeLock;
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::{
     BlockingEventQueue, CallContext, EventQueue, NoopRawMutex, WireWeaverApiBackend,
     WireWeaverAsyncApiBackend,
 };
 use ww_chorus::{Role, Step, Table};
-use ww_client_server::ResourceIndex;
+use ww_client_server::{ResourceIndex, StreamSideband};
+use ww_stream::sink::SinkCredit;
 use ww_version::GlobalTypeId;
 
 /// The valve as a role of a bus. No bus API names it, so the table is written by hand.
@@ -34,6 +36,9 @@ pub static TABLE: Table = Table {
     sync_points: &[],
 };
 
+/// Bytes of the firmware image the board has room for.
+const IMAGE_ROOM: u32 = 64;
+
 /// The names of the handlers that ran, in order.
 pub type Ran = Rc<RefCell<Vec<&'static str>>>;
 
@@ -43,12 +48,17 @@ macro_rules! locked_board {
         pub struct $board {
             lock: &'static NodeLock,
             ran: Ran,
+            image: SinkCredit,
         }
 
         impl $board {
             /// A board with this lock, which tells `ran` what its handlers did.
             pub fn new(lock: &'static NodeLock, ran: Ran) -> Self {
-                $board { lock, ran }
+                $board {
+                    lock,
+                    ran,
+                    image: SinkCredit::new(IMAGE_ROOM),
+                }
             }
 
             fn note(&self, what: &'static str) {
@@ -131,6 +141,24 @@ macro_rules! locked_board {
             fn valve_lift(&mut self, _cx: &mut Context<'_, impl $Out>) -> RpcResult<()> {
                 self.note("lift");
                 Ready(())
+            }
+
+            fn credit_image(&mut self) -> &mut SinkCredit {
+                &mut self.image
+            }
+
+            fn sideband_image(
+                &mut self,
+                _cx: &mut Context<'_, impl $Out>,
+                _sideband: StreamSideband,
+            ) -> Option<StreamSideband> {
+                None
+            }
+
+            fn write_image(&mut self, _cx: &mut Context<'_, impl $Out>, _data: &TailBytes<'_>) {
+                self.note("image");
+                let len = self.image.last_item_len();
+                self.image.free(len);
             }
         }
     };

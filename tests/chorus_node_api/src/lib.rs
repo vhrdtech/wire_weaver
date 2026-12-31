@@ -55,6 +55,10 @@ pub mod locked_board {
     pub trait LockedBoard {
         /// The valve.
         ww_impl!(valve: Valve);
+        /// A new firmware, kept as it comes.
+        #[effect(persist)]
+        #[credit]
+        sink!(image: [u8]);
     }
 
     /// A valve: daily control first, lasting changes from `save` to `offset`.

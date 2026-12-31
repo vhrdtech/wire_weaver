@@ -16,16 +16,19 @@ use wire_weaver::lock::{
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver_client::can::{CanBus, CanBusConfig};
-use wire_weaver_client::{ClientConfig, Commander, WwClient};
+use wire_weaver_client::{ClientConfig, Commander, StreamError, WwClient};
 use ww_can_sim::{BitRate, Bus, BusConfig, Driver, NodeConfig};
 use ww_chorus::{ChorusErrorOwned, ChorusMessage, ChorusMessageOwned, Destination, Node, Received};
 use ww_client_server::held::SharedTime;
 use ww_client_server::{ErrorKindOwned, err_seq};
 use ww_device::blocking::Server;
 use ww_device::can::{CanSink, CanSource};
-use ww_device::{Clock, LinkConfig};
+use ww_device::transport::{Addressed, PacketSource, ReceivedFrame, RxFramer};
+use ww_device::{Clock, FramedRx, FramedTx, LinkConfig};
+use ww_framer::can::CanHeadBits;
 use ww_link::CanFraming;
-use ww_link::can::ALL;
+use ww_link::can::{ALL, AnonymousId, CanSender, SourceId};
+use ww_si::Millis;
 
 use crate::blocking::{MAILBOXES, SuperLoop};
 use crate::bus::{
@@ -86,6 +89,37 @@ fn on_mode(mode: AccessMode) -> Result<(), LockClosed> {
     LOCK.set_mode(mode)
 }
 // --8<-- [end:firmware]
+
+// --8<-- [start:trial]
+/// `on_trial` is what the bootloader says: the next reset brings back the old image, unless someone confirms this one.
+fn on_start_with_updates(lock: &NodeLock, kept: AccessMode, cause: ResetCause, on_trial: bool) {
+    lock.start(kept, cause);
+    if on_trial {
+        // only an update that the lock permitted brings one on
+        lock.open_for(TRIAL_WINDOW);
+    }
+}
+
+/// As long as the host may take to come back and check the new image.
+const TRIAL_WINDOW: Millis<u32> = Millis::new(120_000);
+// --8<-- [end:trial]
+
+/// The software reset after an update closes the lock, and the host still has to confirm the image.
+#[test]
+fn an_image_on_trial_opens_the_lock() {
+    NOW_MS.set(0);
+    let lock = NodeLock::new(now);
+    on_start_with_updates(&lock, AccessMode::Locked, ResetCause::Software, true);
+    assert_eq!(lock.mode(), AccessMode::Locked);
+    NOW_MS.set(u64::from(TRIAL_WINDOW.get()) - 1);
+    assert!(lock.permits_lasting_change());
+    NOW_MS.set(TRIAL_WINDOW.get().into());
+    assert!(!lock.permits_lasting_change());
+
+    // the start after the confirm
+    on_start_with_updates(&lock, AccessMode::Locked, ResetCause::Software, false);
+    assert!(!lock.permits_lasting_change());
+}
 
 #[test]
 fn a_firmware_opens_its_lock_with_a_button() {
@@ -430,6 +464,147 @@ async fn a_lasting_change_to_one_board_needs_a_reply() {
         }
     })
     .await;
+}
+
+fn is_denied(error: &StreamError) -> bool {
+    matches!(error, StreamError::Other(e) if e.call_kind() == CallErrorKind::Denied)
+}
+
+/// The lock is asked when the session of a credit sink starts: the transfer then finishes, also when
+/// another program takes it up. The next one is refused at its open, which the host hears at once.
+#[tokio::test(start_paused = true)]
+async fn a_transfer_finishes_after_the_lock_closed() {
+    on_both(async |served| {
+        let lock = lock(AccessMode::Locked, ResetCause::Software);
+        let bench = Bench::new(served, lock).await;
+        let mut image = bench.client.image().await.unwrap();
+        let refused = image.open().await.expect_err("the lock is closed");
+        assert!(is_denied(&refused), "{refused:?}");
+
+        lock.open_for(BUTTON_WINDOW_DEFAULT);
+        image.send_bytes(&[1; 40]).await.unwrap();
+        image.flush().await.unwrap();
+        assert_eq!(bench.ran.take(), ["image"]);
+
+        NOW_MS.set(BUTTON_WINDOW_DEFAULT.get().into());
+        assert!(!lock.permits_lasting_change());
+        for _ in 0..3 {
+            image.send_bytes(&[2; 40]).await.unwrap();
+        }
+        image.flush().await.unwrap();
+        assert_eq!(bench.ran.take(), ["image"; 3]);
+
+        let cursor = image.cursor().expect("a session");
+        drop(image);
+        let (mut image, at) = bench.client.image_resume(cursor).await.unwrap();
+        assert_eq!(at, 160);
+        image.send_bytes(&[3; 40]).await.unwrap();
+        image.flush().await.unwrap();
+        assert_eq!(bench.ran.take(), ["image"]);
+
+        // the end of the transfer ends what the lock let in, also for who knows its session
+        image.close().await.unwrap();
+        let refused = image.open().await.expect_err("another transfer");
+        assert!(is_denied(&refused), "{refused:?}");
+        let refused = image.resume(cursor).await.expect_err("it ended");
+        assert!(is_denied(&refused), "{refused:?}");
+        assert_eq!(bench.ran.take(), [""; 0]);
+    })
+    .await;
+}
+
+/// The frames of a [CanSource], as if they came from an anonymous address. A CAN receiver keeps such frames only when
+/// they go to the allocator, so the simulated bus brings none to a board.
+struct FromAnonymous<S>(S);
+
+impl<S> PacketSource for FromAnonymous<S>
+where
+    S: PacketSource<Framing = CanFraming, Key = CanSender>,
+{
+    type Error = S::Error;
+    type Framing = CanFraming;
+    type Key = CanSender;
+
+    fn max_packet_len(&self) -> usize {
+        self.0.max_packet_len()
+    }
+
+    async fn read_packet(&mut self, buf: &mut [u8]) -> Result<(usize, CanSender), S::Error> {
+        let frame = self.read_frame(buf).await?;
+        Ok((frame.len, frame.key))
+    }
+
+    async fn read_frame(
+        &mut self,
+        buf: &mut [u8],
+    ) -> Result<ReceivedFrame<CanSender, CanHeadBits>, S::Error> {
+        let mut frame = self.0.read_frame(buf).await?;
+        frame.key.source = SourceId::Anonymous(AnonymousId::from_bits(3));
+        Ok(frame)
+    }
+
+    fn addressed(&self) -> Addressed {
+        self.0.addressed()
+    }
+
+    async fn wait_connected(&mut self) {
+        self.0.wait_connected().await;
+    }
+}
+
+/// An async server whose senders all are anonymous. The blocking one has the same code behind its receiver.
+async fn serve_anonymous(bus: Bus, mut board: LockedBoard) {
+    let id = node_id(BOARD);
+    let sim = controller(&bus, id, NodeConfig::default().mailboxes);
+    let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
+    let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
+    let mut node = Node::<8, 4, 64, 2>::new(&TABLE);
+    let source = CanSource::<_, 64, 3>::new(Driver::new(sim.clone()), id);
+    let mut server = ww_device::Server::new(
+        link_config(),
+        FramedTx::new(
+            CanSink::<_, CanFraming>::new(Driver::new(sim), id),
+            &mut frame,
+        ),
+        FramedRx::<_, _, RxFramer<'_, CanFraming, CanSender, 3>>::with_slots(
+            FromAnonymous(source),
+            &mut assembly,
+            MESSAGE,
+        ),
+        BusClock(bus.clone()),
+        &mut scratch,
+        &mut event_scratch,
+    )
+    .with_sessions::<0>()
+    .with_chorus(&mut node, shared_time(bus));
+    loop {
+        let ready = server.wait().await;
+        server.handle(ready, &mut board).await;
+    }
+}
+
+/// The server tells its node that a sender has no node id: an open board ignores its lasting changes, reply asked for
+/// or not.
+#[tokio::test(start_paused = true)]
+async fn a_server_takes_no_lasting_change_from_an_anonymous_sender() {
+    let scenario = async {
+        let bus = Bus::new(BusConfig::classic(BitRate::M1));
+        let ran = Ran::default();
+        let lock = lock(AccessMode::Open, ResetCause::Software);
+        let board = LockedBoard::new(lock, Rc::clone(&ran));
+        tokio::task::spawn_local(serve_anonymous(bus.clone(), board));
+        let mut host = Host::new(&bus, HOST);
+        for (name, id, is_write, lasting) in ITEMS {
+            for seq in [0, 7] {
+                let answers = host.ask(BOARD, request(seq, id, is_write)).await;
+                assert!(answers.is_empty(), "{name}: {answers:?}");
+                assert_eq!(ran.take().is_empty(), lasting, "{name} {seq}");
+            }
+            host.ask(ALL, request(0, id, is_write)).await;
+            assert_eq!(ran.take(), [name], "to all");
+        }
+    };
+    LocalSet::new().run_until(scenario).await;
 }
 
 /// A sender without a node id can't be told anything, whatever it asks for.

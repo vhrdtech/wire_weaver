@@ -13,6 +13,7 @@
 ### Features
 
 - A server with `lock` asks the device's lock before items that leave a lasting change, by their effects (CBUS-26).
+- A credit sink asks the lock when a session starts: a transfer may finish after the lock closed (CBUS-26).
 - `removed_with` reads the types that a crate says left with a removed variant (EVO-120).
 - Servers have `ARMING` for an API with safe values and without `ww_arming::Arming`: nobody can arm its levels (SRV-122).
 - `not_observed` in `GenServerConfig` and `ServerScaffoldConfig` leaves `+observe` properties out of a server (SRV-132).

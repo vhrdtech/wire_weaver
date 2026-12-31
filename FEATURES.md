@@ -2224,7 +2224,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   until a person opens its lock with a button or by power-on; reads, streams, daily control and stops stay free. Off by
   default. `wire_weaver::lock::NodeLock`, `ww_codegen!(.., lock = true)`, `NodeDiscovery::with_lock`, `ww api scaffold
   --lock`; tests in `tests/chorus` (`lock`), `tests/arming` (`lock_tests`) and `ww_chorus` (`discovery`). In both modes a
-  lasting change to one node needs a sender with an id that waits for the reply. Missing: flash and RAM measured.
+  lasting change to one node needs a sender with an id that waits for the reply. A credit sink asks the lock at its open
+  only. Missing: flash and RAM measured.
   [Docs](docs/advanced/lock.md).
 - ✅ **CBUS-13 Chorus on the blocking server** — `ww_device`'s `blocking::Server::on_bus` serves Data1 with the code of
   the async server: `with_chorus`, `with_discovery`, `with_time`, groups, staged steps and bit-rate trials, no heap.

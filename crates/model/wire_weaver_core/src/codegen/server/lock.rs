@@ -215,6 +215,34 @@ mod tests {
         assert!(checks(&board) > before);
     }
 
+    /// The host never hears that a write to a credit sink was refused, so it would send it again and again: the lock is
+    /// asked at the open, and not for what belongs to an open session.
+    #[test]
+    fn a_credit_sink_asks_the_lock_when_a_session_starts() {
+        let check = CHECK.replace(' ', "");
+        let code = server_code_locked(&board(), true).replace([' ', '\n'], "");
+        let between = |from: &str, to: &str| {
+            let (_, arm) = code.split_once(from).expect(from);
+            arm.split_once(to).expect(to).0.to_owned()
+        };
+        let open = between(
+            "RequestKind::StreamOpen{resume:Some(cursor)",
+            "letnew_session=",
+        );
+        let own_session = "letcontinues=self.credit_image().is_open()&&\
+                           self.credit_image().session()==Some(cursor.session.0);if!continues{";
+        assert!(open.contains(&format!("{own_session}if!{check}")), "{open}");
+        let write = between("kind@(RequestKind::SinkWrite{", ".on_write(");
+        assert!(!write.contains(&check), "{write}");
+        let sideband = between(
+            "RequestKind::StreamSideband{sideband}=>{",
+            "self.sideband_image(",
+        );
+        let in_session =
+            format!("letcontinues=self.credit_image().is_open();if!continues{{if!{check}");
+        assert!(sideband.contains(&in_session), "{sideband}");
+    }
+
     /// Everything of a firmware update trait is a lasting change, whatever its effects say.
     #[test]
     fn a_firmware_update_trait_is_checked_whole() {

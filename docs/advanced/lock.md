@@ -37,6 +37,16 @@ A stop is never refused. [Arming a level](arming.md) and disarming it are daily 
 [[safe values|safe value]] of a level by itself, whatever effects their properties have. Give a method that stops
 something the effect `actuate`, and never `persist` or `reset`.
 
+### Transfers
+
+A [[credit sink]] asks the lock when its session starts, and not for each write. A transfer that began with the lock
+open therefore finishes after the lock closed, also when the host connects again in between. The next session is refused
+at its open, so the host's `open()` or first `send()` fails with `Denied`. A session is open until the host closes it.
+If a host may disappear in mid transfer, let the firmware end the session with `SinkCredit::close`.
+
+A plain [[sink]] has no session, so the device asks the lock for every write. A write gets no answer, and the host does
+not learn that it was refused.
+
 ## Opening the lock
 
 The firmware opens the lock when something happens that needs a person at the device:
@@ -47,6 +57,11 @@ The firmware opens the lock when something happens that needs a person at the de
 
 A software reset does not open the lock, because a request can cause one. A watchdog reset, a crash, a brown-out, and
 the reset pin do not open it either.
+
+An update with two slots needs one more line. The new image starts on trial after a software reset, so the lock is
+closed. The host could then neither confirm nor revert the image, and the next reset would bring back the old one. A
+firmware whose image is on trial therefore [opens the lock itself](#an-image-on-trial). A request cannot misuse this,
+because only an update that the lock permitted brings on a trial.
 
 Another mode needs the open lock too, in both directions. A program on the bus can neither unlock a device nor lock
 one.
@@ -78,11 +93,27 @@ lock reads the clock each time it is asked, so no task has to close it.
 Turn on the feature `lock` of `ww_device`, which lets a device without the standard library send the refusal. `ww api
 scaffold --lock` prints all of this for your API. A server without the argument has none of this code.
 
+### An image on trial
+
+A firmware with an update in two slots asks its bootloader whether the image is on trial, and opens the lock for as
+long as the host needs to confirm it:
+
+```rust
+--8<-- "tests/chorus/tests/it/lock.rs:trial"
+```
+
 ## On a bus
 
 A node of a [Chorus](../api/chorus.md) bus checks the same lock for requests on both data channels. `with_lock` gives
 it to the node's [discovery](../transport/can.md#who-may-re-address-a-node) too, which then protects the node id and
-the bit rate. [What stays open](../transport/can.md#what-stays-open) lists what the lock does not protect.
+the bit rate. Two cases need care:
+
+- A locked board that has a node id refuses a bit rate switch of the whole bus, and the host then calls the switch off.
+  A board without a node id cannot send a refusal, so it goes along.
+- A locked board keeps its node id when the allocator wants to give it another one. If two boards share an id because
+  their unique ids have the same hash, open the lock of the locked one to resolve it.
+
+[What stays open](../transport/can.md#what-stays-open) lists what the lock does not protect.
 
 ## Where to go next
 

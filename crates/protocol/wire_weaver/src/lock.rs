@@ -103,6 +103,22 @@ impl NodeLock {
     ///
     /// The lock is open for the start window after [ResetCause::PowerOn] alone. Any other cause leaves it closed, for
     /// a request can bring on a software reset.
+    ///
+    /// A firmware that starts an image on trial opens the lock itself, for the host has to confirm the image after that
+    /// reset and would be refused. No request can misuse this: only an update that the lock permitted brings on a trial.
+    ///
+    /// ```
+    /// # use wire_weaver::lifecycle::{Instant, ResetCause};
+    /// # use wire_weaver::lock::{AccessMode, NodeLock};
+    /// # use exact_units::Millis;
+    /// # let on_trial = true;
+    /// # let lock = NodeLock::new(|| Instant::from_millis(5));
+    /// lock.start(AccessMode::Locked, ResetCause::Software);
+    /// if on_trial {
+    ///     lock.open_for(Millis::new(120_000));
+    /// }
+    /// assert!(lock.permits_lasting_change());
+    /// ```
     pub fn start(&self, mode: AccessMode, cause: ResetCause) {
         let open_until = match cause {
             ResetCause::PowerOn => Some(self.after(self.start_window)),
@@ -114,13 +130,14 @@ impl NodeLock {
     /// Opens the lock for `time` from now: a person pressed the button of the device. A lock that is open for longer
     /// stays so.
     ///
-    /// Call it only for what needs a person at the device, never for a request.
+    /// Call it only for what needs a person at the device, never for a request. The one exception is an image on trial,
+    /// see [NodeLock::start].
     pub fn open_for(&self, time: Millis<u32>) {
         let until = self.after(time);
         self.update(|state| state.open_until = state.open_until.max(Some(until)));
     }
 
-    /// Closes the lock now.
+    /// Closes the lock now. A transfer into a credit sink that began with the lock open may still finish.
     pub fn close(&self) {
         self.update(|state| state.open_until = None);
     }

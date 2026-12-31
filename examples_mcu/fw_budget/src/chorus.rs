@@ -3,6 +3,9 @@
 //! - flash: `qemu-flash-chorus-link`, a joint board on CAN with a link session, against the same board with a node, with
 //!   a node that holds requests for their shared time, with a node and no session, with a node in discovery (CBUS-2),
 //!   and with one in the bus's time (CBUS-5);
+//! - flash and static memory: the same board with the lock of a node (CBUS-26), against the one in discovery, and with
+//!   the limits on the bus's time (CBUS-25), against the one in the bus's time; `qemu-flash-locked-board`, a server
+//!   with six items that the lock guards, with and without it;
 //! - flash and static memory: `qemu-flash-bus-caller`, a node in discovery without a session, against the same node with
 //!   a task that asks 14 others (CLT-130);
 //! - flash and static memory: `qemu-flash-redundant-can`, frames on two and on three CAN buses against one (TR-49), and
@@ -17,6 +20,7 @@ use std::path::Path;
 
 const PROFILES: [&str; 2] = ["fw-z", "fw-3"];
 const LINK_BIN: &str = "qemu-flash-chorus-link";
+const LOCKED_BIN: &str = "qemu-flash-locked-board";
 const RUN_BIN: &str = "qemu-chorus";
 const CALLER_BIN: &str = "qemu-flash-bus-caller";
 const REDUNDANT_BIN: &str = "qemu-flash-redundant-can";
@@ -53,6 +57,7 @@ pub fn run(
         }
         small_node(qemu_dir, profile)?;
         redundant_can(qemu_dir, profile)?;
+        protection(qemu_dir, profile)?;
         if qemu {
             redundant_frames(root, qemu_dir, profile, qemu_host)?;
             built(qemu_dir, profile, RUN_BIN, "chorus")?;
@@ -65,6 +70,37 @@ pub fn run(
             built(qemu_dir, profile, RUN_BIN, "chorus-bus-time")?;
             steps(root, &elf, qemu_host, "chorus: ok")?;
         }
+    }
+    Ok(())
+}
+
+/// What a node takes that protects itself against other nodes: its lock (CBUS-26), and the limits on the time (CBUS-25).
+fn protection(qemu_dir: &Path, profile: &str) -> Res<()> {
+    println!("  {:<46} {:>9} {:>9}", "", "flash", "statics");
+    for (what, bin, without, with) in [
+        (
+            "the lock in the node, with_lock",
+            LINK_BIN,
+            "chorus-discovery",
+            "chorus-lock",
+        ),
+        (
+            "the lock in a server, six items it guards",
+            LOCKED_BIN,
+            "locked-board",
+            "locked-board-lock",
+        ),
+        (
+            "limits on the bus's time",
+            LINK_BIN,
+            "chorus-bus-time",
+            "chorus-time-limits",
+        ),
+    ] {
+        let [flash, memory] = sizes(qemu_dir, profile, bin, without)?;
+        let [more_flash, more_memory] = sizes(qemu_dir, profile, bin, with)?;
+        let (flash, memory) = (more_flash - flash, more_memory - memory);
+        println!("  {what:<46} {flash:>7} B {memory:>7} B");
     }
     Ok(())
 }

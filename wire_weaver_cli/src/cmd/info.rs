@@ -88,7 +88,8 @@ struct ApiFacts {
 async fn usb_board(selection: &Selection) -> Option<String> {
     let other_way = selection.rtt().is_some()
         || selection.websocket().is_some()
-        || selection.can_bus().is_some();
+        || selection.can_bus().is_some()
+        || selection.hub_only_key().is_some();
     if other_way {
         return None;
     }

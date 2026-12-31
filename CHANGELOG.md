@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww` takes every key `ww list` shows as a device (TOOL-50). See `wire_weaver_cli`.
+
 ## [0.29.0] - 2026-12-31
 
 - `ww call` into a mount slot reached the device's own item with the same id (TOOL-41). See `wire_weaver_cli`.

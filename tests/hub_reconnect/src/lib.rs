@@ -69,7 +69,7 @@ pub mod server {
     pub mod api_impl {
         wire_weaver::ww_codegen!(
             hub_reconnect_api :: HubReconnect for super::Server,
-            server = true, no_alloc = true, use_async = true,
+            server = true, no_alloc = true, use_async = true, introspect = "no_docs",
             method_model = "_=immediate",
             property_model = "_=get_set",
         );

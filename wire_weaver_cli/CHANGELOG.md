@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `ww` commands take every key `ww list` shows (`ipc:`, `usbsim:`, ..) as a device (TOOL-50).
 - `ww call` of an item in a mount slot reaches the mounted API, not the device's own item with that id (TOOL-41).
 - `ww hold` no longer logs how it connects into the output of the program it runs (SRV-118).
 - `ww lifecycle show` says that a device without holds refuses what needs one (SRV-118).

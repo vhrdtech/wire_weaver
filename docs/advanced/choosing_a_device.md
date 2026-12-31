@@ -28,7 +28,7 @@ Each filter has a flag, an environment variable and a setting in the project fil
 
 | Flag             | Environment variable | `ww.toml` setting | A device fits if                                          |
 |------------------|----------------------|-------------------|-----------------------------------------------------------|
-| `-s`, `--serial` | `WW_SERIAL`          | `serial`          | its serial number contains the value                      |
+| `-s`, `--serial` | `WW_SERIAL`          | `serial`          | its serial number contains the value, or the key is its own |
 | `-l`, `--label`  | `WW_LABEL`           | `label`           | its device label is the value                             |
 | `-p`, `--product`| `WW_PRODUCT`         | `product`         | its product description contains the value                |
 | `--manufacturer` | `WW_MANUFACTURER`    | `manufacturer`    | its manufacturer name contains the value                  |
@@ -38,6 +38,11 @@ Each filter has a flag, an environment variable and a setting in the project fil
 
 Matching the serial number, the [[device label]], the product and the manufacturer ignores case.
 The API name is matched as written.
+
+`--serial` also takes a key `ww list` shows, such as `ipc:/tmp/sim.sock`, `usbsim:/tmp/sim.sock`,
+`can:can0:3` or `usb:c0de:cafe:A1`, and so does a command's `DEVICE` argument. Any key but a `usb:` one reaches the
+device through the ww hub, whose clients see it under that key. A `usb:` key narrows the USB devices as the other
+filters do.
 
 The requirement in `--api` uses Cargo's
 [version syntax](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#version-requirement-syntax).

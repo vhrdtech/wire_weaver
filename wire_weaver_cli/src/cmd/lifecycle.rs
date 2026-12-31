@@ -26,7 +26,7 @@ use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemKindOwned, Effects, LifecycleDeclOwned, SafeEvent, ValueOwned,
 };
 use wire_weaver_client::{Commander, DynClient, DynResource, DynResourceKind, Error};
-use ww_plugin::Setting;
+use ww_plugin::{Setting, device::is_device_key};
 
 mod armed;
 
@@ -79,7 +79,7 @@ pub(crate) enum LifecycleCommand {
     ///   ww lifecycle test 0B135A01 "supply[0]" --set voltage=3300 --yes
     #[command(override_usage = "ww lifecycle test [OPTIONS] [DEVICE] LEVEL")]
     Test {
-        /// [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable
+        /// [DEVICE] LEVEL: the device's serial number or a key `ww list` shows, left out when a flag, variable
         /// or ww.toml selects it; then the path to a trait level that can be armed or held, e.g. "motor"
         #[arg(value_name = "TARGET", required = true, num_args = 1..=2)]
         #[arg(add = ArgValueCandidates::new(crate::complete::device_keys))]
@@ -1148,6 +1148,11 @@ fn check_target(device: Option<&str>, settings: &[Setting]) -> Result<()> {
     // an address takes no serial number; other filters narrow the selection together with DEVICE
     let other = settings.iter().find(|s| match s.key {
         "rtt" | "websocket" | "can" => true,
+        "serial"
+            if is_device_key(&s.value) || is_device_key(device) && !device.starts_with("usb:") =>
+        {
+            s.value != device
+        }
         "serial" => !serial.contains(&s.value.to_lowercase()),
         _ => false,
     });
@@ -1167,10 +1172,11 @@ pub(crate) async fn connect(run: &Run<'_>, device: Option<&str>) -> Result<DynCl
     let selection = run.selection();
     selection.check_connectable()?;
     check_target(device, &selection.settings)?;
-    let mut config = selection.client_config().client_meta(run.meta.clone());
-    if let Some(device) = device {
-        config = config.serial_eq(serial_of(device).to_owned());
-    }
+    let config = match device {
+        Some(device) => selection.client_config_for(device)?,
+        None => selection.client_config(),
+    };
+    let config = config.client_meta(run.meta.clone());
     let client = DynClient::from_config(config)
         .connect()
         .await
@@ -1325,6 +1331,8 @@ mod tests {
         let target = ["motor".to_owned()];
         assert_eq!(device_and_level(&target).unwrap(), (None, "motor"));
         check_target(Some("usb:c0de:cafe:0B135A01"), &[set("serial", "0b135a")]).unwrap();
+        check_target(Some("ipc:/a.sock"), &[set("serial", "ipc:/a.sock")]).unwrap();
+        assert!(check_target(Some("ipc:/a.sock"), &[set("serial", "a")]).is_err());
         check_target(None, &[set("websocket", "ws://127.0.0.1/ww")]).unwrap();
         let both = check_target(Some("sim"), &[set("websocket", "ws://127.0.0.1/ww")]);
         let both = both.unwrap_err().to_string();

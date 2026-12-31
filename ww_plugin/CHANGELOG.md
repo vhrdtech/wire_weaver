@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- `--serial` takes a `ww list` key; `Selection::client_config_for`, `hub_only_key`, `is_device_key` (TOOL-50).
+
 ### Breaking
 
 - `--vid-pid`, `--usb-path` and `--probe VID:PID` read their values with `ww_usb_id`'s `UsbId` and `UsbPath`; a USB path's bus with whitespace, `-`, `@` or `:` is refused. Device keys of serial-less boards complete as `usb:<vid>:<pid>@<bus>-<ports>` (STD-139).

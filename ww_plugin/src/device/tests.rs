@@ -400,3 +400,53 @@ fn api_checked_after_connecting_over_can() {
     assert!(e.contains("16 on ww_can@1M serves other_api"), "{e}");
     assert!(selection.list_hint().contains("ww list --can BUS"));
 }
+
+#[test]
+fn a_key_is_told_from_a_serial_number() {
+    for key in [
+        "ipc:/run/d.sock",
+        "usbsim:/run/d.sock",
+        "usb:c0de:cafe:A1",
+        "can:can0:3",
+    ] {
+        assert!(is_device_key(key), "{key}");
+    }
+    for serial in ["0B135A01", "AA:BB", "ipc"] {
+        assert!(!is_device_key(serial), "{serial}");
+    }
+}
+
+#[test]
+fn a_hub_key_connects_through_the_hub_and_leaves_usb_filters_out() {
+    let settings = [
+        setting("serial", "ipc:/run/d.sock", Source::Flag),
+        setting("label", "bench", file()),
+    ];
+    let (used, unused) = split_by_transport(&settings).unwrap();
+    assert_eq!(unused.iter().map(|s| s.key).collect::<Vec<_>>(), ["label"]);
+    let config = format!("{:?}", client_config(&used).unwrap());
+    assert!(config.contains("HubDevice"), "{config}");
+    assert!(!config.contains("Usb"), "{config}");
+    // as strong a filter is a contradiction
+    let settings = [
+        setting("serial", "ipc:/run/d.sock", Source::Flag),
+        setting("label", "bench", Source::Flag),
+    ];
+    let e = split_by_transport(&settings).unwrap_err().to_string();
+    assert!(e.contains("names one device by its key"), "{e}");
+}
+
+#[test]
+fn a_usb_key_filters_by_its_parts() {
+    for key in [
+        "usb:c0de:cafe:A1",
+        "usb:c0de:cafe:A1:0",
+        "usb:c0de:cafe@3-1.2",
+    ] {
+        let config = client_config(&[setting("serial", key, Source::Flag)]).unwrap();
+        let config = format!("{config:?}");
+        assert!(!config.contains("HubDevice"), "{key}: {config}");
+        assert!(!config.contains("SerialContains"), "{key}: {config}");
+    }
+    assert!(client_config(&[setting("serial", "usb:zz", Source::Flag)]).is_err());
+}

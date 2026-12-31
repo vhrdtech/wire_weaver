@@ -2,7 +2,7 @@
 //! ww hub running the hub steers (SRV-31) and `ww sync` only shows what the hub does, never a second steerer.
 
 use crate::complete;
-use crate::device::Selection;
+use crate::device::{Selection, is_device_key};
 use crate::locked::Locked;
 use crate::registry::{BoxFuture, CommandDef, Connection, GlobalFlags, Ran, Run};
 use crate::untrusted::escape;
@@ -409,27 +409,52 @@ async fn targets(selection: &Selection, wanted: &[String]) -> Result<Vec<Target>
             config,
         }]);
     }
+    if let Some(key) = selection.hub_only_key() {
+        if !wanted.is_empty() {
+            bail!("--serial names one device by its key: give no DEVICE");
+        }
+        return Ok(vec![keyed_target(key, config)]);
+    }
+    let (keys, wanted): (Vec<_>, Vec<_>) = wanted
+        .iter()
+        .cloned()
+        .partition(|w| is_device_key(w) && !w.starts_with("usb:"));
+    let mut targets = vec![];
+    for key in &keys {
+        targets.push(keyed_target(key, selection.client_config_for(key)?));
+    }
+    if !keys.is_empty() && wanted.is_empty() {
+        return Ok(targets);
+    }
     let listed: Vec<_> = wire_weaver_client::list_usb_devices()
         .await?
         .into_iter()
         .filter(|d| config.matches(d))
         .collect();
-    let picked = pick(&listed, wanted)?;
+    let picked = pick(&listed, &wanted)?;
     if picked.is_empty() {
         bail!("no matching devices ({selection}), run 'ww list' to see connected devices");
     }
-    Ok(picked
-        .into_iter()
-        .filter_map(|device| {
-            let path = device.usb.as_ref()?.path.clone()?;
-            Some(Target {
-                name: name(device),
-                config: config.clone().usb_path(path),
-                key: wire_weaver_client::hub::key_of(device),
-                rate: device.serials.first().cloned(),
-            })
+    targets.extend(picked.into_iter().filter_map(|device| {
+        let path = device.usb.as_ref()?.path.clone()?;
+        Some(Target {
+            name: name(device),
+            config: config.clone().usb_path(path),
+            key: wire_weaver_client::hub::key_of(device),
+            rate: device.serials.first().cloned(),
         })
-        .collect())
+    }));
+    Ok(targets)
+}
+
+/// The device `key` names, through the hub.
+fn keyed_target(key: &str, config: ClientConfig) -> Target {
+    Target {
+        name: escape(key).into_owned(),
+        config,
+        key: Some(key.to_owned()),
+        rate: wire_weaver_client::clock_sync::rate_key(key),
+    }
 }
 
 /// The devices the arguments name, each matching exactly one, or all of them.
@@ -443,10 +468,11 @@ fn pick<'a>(listed: &'a [DeviceInfo], wanted: &[String]) -> Result<Vec<&'a Devic
         let found: Vec<_> = listed
             .iter()
             .filter(|d| {
-                d.serials
-                    .iter()
-                    .chain(std::iter::once(&d.user_label))
-                    .any(|s| !s.is_empty() && s.to_lowercase().contains(&needle))
+                wire_weaver_client::hub::key_of(d).as_deref() == Some(w.as_str())
+                    || d.serials
+                        .iter()
+                        .chain(std::iter::once(&d.user_label))
+                        .any(|s| !s.is_empty() && s.to_lowercase().contains(&needle))
             })
             .collect();
         match found.as_slice() {
@@ -874,6 +900,18 @@ mod tests {
             api: None,
             usb: None,
         }
+    }
+
+    #[tokio::test]
+    async fn keys_the_hub_alone_takes_are_targets_of_their_own() {
+        let matches = crate::cli::root_command()
+            .try_get_matches_from(["ww", "sync", "--no-config"])
+            .unwrap();
+        let selection = Selection::resolve(&matches, false).unwrap();
+        let wanted = ["ipc:/a.sock".to_owned(), "usbsim:/b.sock".to_owned()];
+        let found = targets(&selection, &wanted).await.unwrap();
+        let keys: Vec<_> = found.iter().filter_map(|t| t.key.clone()).collect();
+        assert_eq!(keys, wanted);
     }
 
     #[test]

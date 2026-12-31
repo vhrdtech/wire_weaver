@@ -22,6 +22,7 @@ tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros
 tracing.workspace = true
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
+wire_weaver_cli.workspace = true
 wire_weaver_client = { workspace = true, features = ["clock_sync", "dns_sd", "hub", "in_process", "local_socket", "usb"] }
 ww_byte_stream.workspace = true
 ww_client_server.workspace = true

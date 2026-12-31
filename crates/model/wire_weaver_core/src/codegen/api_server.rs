@@ -6,6 +6,7 @@ use crate::codegen::omit::{Omission, Omissions, Omit};
 use crate::codegen::server::arming;
 use crate::codegen::server::chorus::chorus_items;
 use crate::codegen::server::levels::Lifecycle;
+use crate::codegen::server::lock::Lock;
 use crate::codegen::server::observe::Observe;
 use crate::codegen::server::property::{apply_write, decode_write, user_err_arm};
 use crate::codegen::server::shared::{Receivers, is_shared_fns, shareable_paths};
@@ -86,6 +87,9 @@ pub struct GenServerConfig {
     /// Whether levels can be armed (SRV-122), `holds = false`: no check in front of the items of a level with
     /// `hold = optional`, and everything that acts at one with `hold = required` is refused.
     pub holds: bool,
+    /// Whether a lock stands in front of what leaves a lasting change (CBUS-26), `lock = true`: the server struct hands
+    /// out the device's with `fn node_lock(&self) -> &wire_weaver::lock::NodeLock`.
+    pub lock: bool,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -229,6 +233,9 @@ pub struct GenServerConfigRaw {
     /// Whether levels can be armed (SRV-122), `holds = false`: no check in front of the items of a level with
     /// `hold = optional`, and everything that acts at one with `hold = required` is refused.
     pub holds: bool,
+    /// Whether a lock stands in front of what leaves a lasting change (CBUS-26), `lock = true`: the server struct hands
+    /// out the device's with `fn node_lock(&self) -> &wire_weaver::lock::NodeLock`.
+    pub lock: bool,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -286,6 +293,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             staged_elements: config.staged_elements,
             hold_elements: config.hold_elements,
             holds: config.holds,
+            lock: config.lock,
             observe_cells: config.observe_cells,
             observe_samples: config.observe_samples,
             crate_paths: config.crate_paths,
@@ -393,8 +401,13 @@ pub fn gen_server(
         Ok(lifecycle) => lifecycle,
         Err(e) => return quote! { compile_error!(#e); },
     };
+    let lock = match Lock::collect(api_bundle, config.lock) {
+        Ok(lock) => lock,
+        Err(e) => return quote! { compile_error!(#e); },
+    };
     let cx = ApiServerCGContext {
         lifecycle: &lifecycle,
+        lock: &lock,
         gate: quote! {},
         observable: observe.observable(),
         ident_prefix: None,
@@ -606,6 +619,7 @@ pub fn gen_server(
     });
     let server_struct_path = config.server_struct_path;
     let lifecycle_items = lifecycle.items(api_bundle, &cx, &server_struct_path);
+    let lock_items = lock.items();
     let multi = cx.multi_req;
     let maybe_multi_req = maybe_quote_cl(cx.multi_req, || {
         multi_req_handlers(&root_await, &cx.process_fn("root"), mounts)
@@ -742,6 +756,7 @@ pub fn gen_server(
         #observe_items
         #staged_items
         #lifecycle_items
+        #lock_items
         #cells_errors
         #growable_reply_helpers
 
@@ -1832,8 +1847,10 @@ fn multi_req_handlers(
 pub(crate) struct ApiServerCGContext<'i> {
     /// The levels that can be held or have safe values (SRV-118)
     pub(crate) lifecycle: &'i Lifecycle,
+    /// The items the device's lock guards (CBUS-26)
+    pub(crate) lock: &'i Lock,
     /// What stands in front of the handler of the item being generated, when it changes something
-    /// ([Lifecycle::gate]); empty for a server without such a level
+    /// ([Self::gate_of]); empty for a server without such a level and without a lock
     pub(crate) gate: TokenStream,
     /// Prefixed names of observable properties (SRV-18) whose successful write calls `mark_changed_<name>()`
     pub(crate) observable: BTreeSet<String>,
@@ -1899,12 +1916,21 @@ impl<'i> ApiServerCGContext<'i> {
                 .item_has_shared(api_bundle, level, item, &mut self.level_path.clone())
     }
 
-    /// This context for `item` of its level, with the checks in front of its handler (SRV-118).
+    /// This context for `item` of its level, with the checks in front of its handler.
     pub(crate) fn guarding(&self, item: &ApiItemOwned) -> Self {
         ApiServerCGContext {
-            gate: self.lifecycle.gate(&self.level_path, item),
+            gate: self.gate_of(item),
             ..self.clone()
         }
+    }
+
+    /// The checks in front of the handler of `item` of this level: the device's lock (CBUS-26), then what armed levels
+    /// need (SRV-118).
+    pub(crate) fn gate_of(&self, item: &ApiItemOwned) -> TokenStream {
+        let own_passes = self.lifecycle.is_enabled();
+        let mut gate = self.lock.gate(&self.level_path, item, own_passes);
+        gate.extend(self.lifecycle.gate(&self.level_path, item));
+        gate
     }
 
     /// The call of a handler of item `ident` of this level, awaited if it's async (SRV-21).
@@ -4980,6 +5006,7 @@ pub(crate) mod tests {
             staged_elements: None,
             hold_elements,
             holds,
+            lock: false,
             observe_cells: vec![],
             observe_samples: true,
             crate_paths: crate::transform::CratePaths::default(),

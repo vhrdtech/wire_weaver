@@ -129,6 +129,11 @@ pub(crate) struct ImplExtArgs {
     #[darling(default)]
     pub(crate) holds: Option<bool>,
 
+    /// `true`: a lock stands in front of every item that leaves a lasting change (CBUS-26), by its effects. The server
+    /// struct hands it out with `fn node_lock(&self) -> &wire_weaver::lock::NodeLock`. Default `false`: no code for it.
+    #[darling(default)]
+    pub(crate) lock: bool,
+
     /// Levels with `+batched` properties sampled through observe cells instead of `<Level>Sampler::sample`
     /// (API-50), by their `ObserveState` field: `observe_cells = "root_foc, root_control"`.
     #[darling(default)]

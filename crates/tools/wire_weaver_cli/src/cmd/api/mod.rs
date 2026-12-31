@@ -146,6 +146,11 @@ pub enum ApiCommand {
         #[arg(long)]
         no_holds: bool,
 
+        /// This firmware has a lock (CBUS-26): `lock = true` in ww_codegen!. While it is locked, what leaves a lasting
+        /// change is refused until a person at the device opens the lock
+        #[arg(long)]
+        lock: bool,
+
         /// Introspection mode for ww_codegen!: `no_docs` or `with_docs`; absent: disabled
         #[arg(long, value_parser = ["no_docs", "with_docs", "disabled"])]
         introspect: Option<String>,
@@ -350,6 +355,7 @@ pub(crate) fn api(cmd: ApiCommand) -> Result<()> {
             observe_cells,
             no_observe_samples,
             no_holds,
+            lock,
             introspect,
             introspect_compression,
             output,
@@ -372,6 +378,7 @@ pub(crate) fn api(cmd: ApiCommand) -> Result<()> {
                 observe_cells,
                 observe_samples: !no_observe_samples,
                 holds: !no_holds,
+                lock,
                 introspect: introspect.unwrap_or_default(),
                 introspect_compression: introspect_compression.unwrap_or_default(),
             },

@@ -311,8 +311,8 @@ fn prop(api_bundle: &CodegenBundle, item: &ApiItemOwned, at: &At<'_>) -> Result<
     let name = commit_fn(&prefixed);
     let chain_def = at.index_chain.fun_argument_def();
     let checks = element_checks(&at.valid, cx);
-    // SRV-118: the hold may have ended since the value was staged
-    let gate = cx.lifecycle.gate(&cx.level_path, item);
+    // the hold (SRV-118) may have ended, or the lock (CBUS-26) closed, since the value was staged
+    let gate = cx.gate_of(item);
     let apply = apply_write(
         api_bundle,
         at.index_chain,

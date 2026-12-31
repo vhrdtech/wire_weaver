@@ -54,6 +54,8 @@ pub struct ServerScaffoldConfig {
     pub observe_samples: bool,
     /// `false`: `ww_codegen!(.., holds = false)` (SRV-122), no level of this server can be armed.
     pub holds: bool,
+    /// `true`: `ww_codegen!(.., lock = true)` (CBUS-26), with the `static` lock of the device.
+    pub lock: bool,
     /// `ww_codegen!(.., introspect = "..")`: `"no_docs"`, `"with_docs"`; empty leaves it out (disabled).
     pub introspect: String,
     /// `ww_codegen!(.., introspect_compression = "..")` (INT-16): `"lz4"`; empty leaves it out (none).
@@ -253,6 +255,16 @@ pub fn gen_server_scaffold(
         Lifecycle::collect(api_bundle, &s.omissions, None, config.holds).map_err(|e| anyhow!(e))?;
     lifecycle_accessors(&lifecycle, &mut s)?;
 
+    if config.lock {
+        writeln!(
+            s.handlers,
+            "/// The lock of the device: asked before a handler that leaves a lasting change.\n\
+             fn node_lock(&self) -> &wire_weaver::lock::NodeLock {{\n\
+             &LOCK\n\
+             }}\n"
+        )?;
+    }
+
     let server = &config.server_struct;
     let medium = match &config.medium {
         Some(medium) => format!("medium = {medium:?},\n"),
@@ -290,8 +302,21 @@ pub fn gen_server_scaffold(
         "observe_samples = false,\n".to_string()
     };
     let holds = if config.holds { "" } else { "holds = false,\n" };
+    let lock = if config.lock { "lock = true,\n" } else { "" };
     // a static ring per cells level: the control loop or interrupt keeps its writer
     let mut statics = String::new();
+    if config.lock {
+        writeln!(
+            statics,
+            "/// The lock of the device (CBUS-26), one for all its servers. Call `LOCK.start(mode, cause)` with the kept\n\
+             /// mode when the device starts, and `LOCK.open_for(BUTTON_WINDOW_DEFAULT)` when its button is pressed.\n\
+             pub static LOCK: wire_weaver::lock::NodeLock = wire_weaver::lock::NodeLock::new(now);\n\n\
+             /// Time since the device started, on its monotonic clock.\n\
+             fn now() -> wire_weaver::lifecycle::Instant {{\n\
+             todo!()\n\
+             }}\n"
+        )?;
+    }
     if lifecycle.is_enabled() {
         writeln!(
             statics,
@@ -433,7 +458,7 @@ pub fn gen_server_scaffold(
          server = true, no_alloc = {}, use_async = {},\n\
          {handler_model}{receiver_model}method_model = {method_model_str:?},\n\
          property_model = {property_model_str:?},\n\
-         {const_model}{omit}{not_observed}{medium}{observe_batch}{observe_cells}{observe_samples}{holds}{introspect});\n\
+         {const_model}{omit}{not_observed}{medium}{observe_batch}{observe_cells}{observe_samples}{holds}{lock}{introspect});\n\
          }}",
         config.no_alloc, config.use_async
     )?;
@@ -1318,6 +1343,7 @@ mod tests {
             observe_cells: observe_cells.iter().map(|s| s.to_string()).collect(),
             observe_samples: true,
             holds: true,
+            lock: false,
             introspect: String::new(),
             introspect_compression: String::new(),
         }

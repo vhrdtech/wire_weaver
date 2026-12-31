@@ -514,6 +514,7 @@ mod tests {
             observe_cells: vec![],
             observe_samples: true,
             holds: true,
+            lock: false,
             introspect: String::new(),
             introspect_compression: String::new(),
         };
@@ -541,6 +542,7 @@ mod tests {
             observe_cells: vec![],
             observe_samples: true,
             holds: true,
+            lock: false,
             ..config
         };
         let e = wire_weaver_core::gen_server_scaffold(

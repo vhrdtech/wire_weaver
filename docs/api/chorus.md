@@ -157,6 +157,7 @@ A `ChorusMessage` starts with its kind, one nibble, followed only by what that k
 | `Refused`     | node      | a reply: the request did not run, or failed, with a `ChorusError`          |
 | `Heartbeat`   | node      | a node's sign of life to All, for [discovery](#discovery-roles)            |
 | `Bulk`        | anyone    | a part of a [bulk transfer](bulk.md), or a node's report about one         |
+| `Host`        | a host    | a host's sign of life with its roles, for [several hosts](../transport/can.md#several-hosts-on-one-bus) |
 | `TimeSync`    | the time leader | when its last `TimeSync` started, for [the time of the bus](../transport/can.md#the-time-of-the-bus) |
 
 A request carries a `seq`, the requester's id for it. With `seq` 0 no node replies. With any other value, every node
@@ -444,7 +445,9 @@ or one node serves `Allocator` (id 57). A node serves them itself, without gener
 --8<-- "crates/protocol/ww_chorus_api/src/roles.rs:roles"
 ```
 
-A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above.
+A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above. A
+host sends a `Host` message in the same way, which says whether it is the allocator and the time leader. A second host
+sees it and takes neither role ([several hosts on one bus](../transport/can.md#several-hosts-on-one-bus)).
 [Discovery on CAN](../transport/can.md#discovery) shows the addresses, node ids by plug-and-play, the roster of a
 host, two boards on one node id, the bit-rate change of a whole bus, and what a security review of it looks at.
 

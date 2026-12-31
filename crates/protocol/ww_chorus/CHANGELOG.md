@@ -4,6 +4,9 @@
 
 ### Breaking
 
+- `ChorusMessage` gains `Host`: an exhaustive `match` needs an arm for it; older nodes skip it (EVO-122).
+- `Event` gains `OwnIdHeard`: log or ignore it (CBUS-27).
+- `IdAllocator::handle` and `resolve` take the time first; feed heartbeats to `IdAllocator::heard` (CBUS-27).
 - `time`: the time master is the time leader, `TimeMaster` is `TimeLeader`, `Mastership` is `Leadership` (STD-51).
 - `NodeConfig` gains `serial`: set it to the text of the board's USB serial number, or `None`.
 - `NodeTime` and `TimeLeader` take a `Candidate`, was a `NodeId`, and `poll_at` only the time (STD-51).
@@ -17,6 +20,7 @@
 
 ### Features
 
+- `discovery::host::HostPresence` announces a host, follows the others and settles node id and allocator role (CBUS-27).
 - `BoundedClock::read` tells the bus's time also in a node with a time of its own; `BusClock::overhear` (TR-51).
 - `time::Divisor`: exact division by a fixed number without a division; reading the shared clock uses it (CBUS-23).
 - `time::BoundedClock`: a shared clock that tells how far it may be from the bus's time (CBUS-23).
@@ -32,6 +36,8 @@
 
 ### Fixes
 
+- One stray or false heartbeat no longer takes a node's id: only a second one does (CBUS-27).
+- False allocation requests no longer fill the allocator's table: unconfirmed boards expire after 5 s (CBUS-27).
 - `time::BoundedClock`: a leader that restarts with another time stays out of its slots until the others follow (CBUS-23).
 - A time leader of a minute waits `HOLD` again also after a takeover from a silent leader (STD-51).
 - A leader whose sync line or PC went gives the bus to a better clock after `HOLDOVER`: `TimeSource::Free` (STD-51).

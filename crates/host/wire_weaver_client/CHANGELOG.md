@@ -2,6 +2,8 @@
 
 ### Features
 
+- `BusDiscovery::hosts` and `allocates` tell of other hosts and who hands out node ids (CBUS-27).
+- `CanBusConfig::host_id` sets the number that decides between equal hosts, random by default (CBUS-27).
 - `hub::serving` marks this process as the user's hub, for programs that serve one without `ww_hub` (CBUS-22).
 - `Observer::refusals` and `DynObserver::refusals` give the properties the device refused to observe, by name (EVO-118).
 - `observe::LevelConfig` has `names`, empty by default (EVO-118).
@@ -27,6 +29,8 @@
 
 ### Breaking
 
+- `DiscoveryEvent` gains events about other hosts and the own node id; `Heard` gains `hosts` and `moved` (CBUS-27).
+- `CanBus::own` can change: another host or a board may have the node id, and open connections end then (CBUS-27).
 - `prepare_hold`, `Hold`, `PreparedHold` and `DynResource::held_write` are gone: arm the level with `prepare_arm` (SRV-118).
 - `Error::HoldLost` is gone: match `Error::ArmingLost`, whose `why()` is an `ArmingLoss` (SRV-118).
 - `LevelLost`, `Loss`, `HoldLost` and `HoldLoss` are gone: `ArmingLost` and `ArmingLoss` replace them (SRV-118).

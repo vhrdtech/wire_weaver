@@ -30,6 +30,7 @@
 
 ### Features
 
+- The programs of a CAN bus follow the hub when it leaves its node id to another host (CBUS-27).
 - Programs share a stream or an observed level in a mount slot only when built for the same API (SRV-129).
 - Holds, armed levels and claims work through a mount slot that checks which API a request was built for (SRV-129).
 - The hub reads commits that name the load of their mount slot, and passes them on unchanged (SRV-129).

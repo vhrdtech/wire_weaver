@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Several hosts on a CAN bus settle node id and roles; one false message moves nobody (CBUS-27). See `ww_chorus`, `wire_weaver_client`.
 - A late older hello no longer fails link setup: the client greets again (CLT-124). See `ww_client_core`, `wire_weaver_client`, `ww_device`.
 
 ## [0.31.1] - 2026-12-31

@@ -1,4 +1,4 @@
-//! `ww observe`, `stream`, `arm`, `hold`, `lifecycle` and `call` into a module, and what `ww` says when the module is
+//! `ww observe`, `stream`, `arm`, `lifecycle` and `call` into a module, and what `ww` says when the module is
 //! replaced under it (SRV-129).
 
 use std::net::TcpListener;
@@ -167,33 +167,22 @@ async fn ww_arms_a_level_of_a_module() {
             let shown = tv.says(&["lifecycle", "show", "hub.motor"]).await;
             assert!(shown.contains(ended), "{shown}");
         }
-
-        // a level that programs arm takes no hold, in a module as on a device
-        let refused = tv.run(&["hold", "hub.motor", "--", "true"]).await;
-        assert_eq!(refused.status.code(), Some(1));
-        assert!(
-            refused.errors.contains("armed, not held"),
-            "{}",
-            refused.errors
-        );
     })
     .await;
 }
 
-/// The device's own link answers holds, for its own levels: a hold on a level in a module is refused, and the program
-/// doesn't run without it (SRV-119).
+/// A level of a module that has safe values and not the trait `Arming`: no program can arm it, and none runs without.
 #[tokio::test]
-async fn ww_runs_nothing_without_a_hold_in_a_module() {
+async fn ww_runs_nothing_at_a_level_of_a_module_that_can_not_be_armed() {
     local(async {
         let module = HeldModule::default();
         let others = module.others.clone();
-        let tv = Tv::with("hold", Loaded::Held(module));
-        let ran = tv.run(&["hold", "hub.motor", "--", "echo", "runs"]).await;
+        let tv = Tv::with("no_arming", Loaded::Held(module));
+        let ran = tv.run(&["arm", "hub.motor", "--", "echo", "runs"]).await;
         assert_eq!(ran.status.code(), Some(1));
         assert!(!ran.out.contains("runs"), "{}", ran.out);
         assert!(
-            ran.errors.contains("taking the hold on 'hub.motor'")
-                && ran.errors.contains("OperationNotSupported"),
+            ran.errors.contains("hub.motor") && ran.errors.contains("arm"),
             "{}",
             ran.errors
         );

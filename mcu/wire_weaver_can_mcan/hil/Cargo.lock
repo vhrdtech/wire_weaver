@@ -524,8 +524,8 @@ dependencies = [
 
 [[package]]
 name = "exact_units"
-version = "0.3.1"
-source = "git+https://github.com/romixlab/exact_units#2f58c00103f91404724a47e54812498aabd316bf"
+version = "0.3.4"
+source = "git+https://github.com/romixlab/exact_units#b1b94be5cca1e55122fae1b7168eac23d03a5307"
 
 [[package]]
 name = "futures-core"

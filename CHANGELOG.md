@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Takes exact_units 0.3.4 and ww_base 818ca93: new units, less flash for unit names; snapshots saved again.
 - Receivers without the schedule drop copies that a block held back on redundant CAN (CBUS-23). See `ww_link`, `ww_device`.
 - Redundant CAN no longer keeps a CPU core busy in some optimized builds (TR-49). See `ww_device`.
 

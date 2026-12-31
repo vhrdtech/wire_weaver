@@ -4,7 +4,9 @@
 index_format = 1
 
 [files]
-"console_api_0_1_0.ron" = "10854773a3d8f2ebe79ea2152b40e3ff4f3f959d13c4152d9de875277f64d78e"
+"console_api_0_1_0.ron" = "19841011cebbfe21927b6272ffe06f30679b07ded4f7c354a63eb5ea608ca3b5"
+"superseded/console_api_0_1_0-trait-Console-400b4dfcfeb18f79.leftout" = "88d0cd64af2fd42c38acfea937ae84a5a5f05bab2fbb5a73e4c33e61c8f5ecbe"
+"superseded/console_api_0_1_0-trait-Console-400b4dfcfeb18f79.ww" = "400b4dfcfeb18f795ea5a30400d9fa9192a9fd757f76347f7bc9f14c97185f3b"
 "superseded/console_api_0_1_0-trait-Console-937c003c28a4ec61.leftout" = "bace11c7d5a1c46c68bb02d73663d7964f3bc763d5e77a2406c38b71664936d6"
 "superseded/console_api_0_1_0-trait-Console-937c003c28a4ec61.ww" = "937c003c28a4ec615cd492b984605ab89b9a385fcc52d33f943caefe6b74891e"
 "superseded/console_api_0_1_0-trait-Console-a26af6245cc08741.leftout" = "97953b38565bb6824a2a7033c829d79c68af8d8a2d968ce29b3943bea6a5ab07"
@@ -21,3 +23,5 @@ index_format = 1
 "superseded/console_api_0_1_0-type-Command-6e70a3a9930e3fb4.ww" = "6e70a3a9930e3fb47a3cad720719e18649038d6dc045af54e4a05ddae253573a"
 "superseded/console_api_0_1_0-type-Command-aaf661d69a2401b3.leftout" = "772947d457c53c5cc72a85fc1c4c687ed2edc59d707b1bfa055cd92f103d3f2c"
 "superseded/console_api_0_1_0-type-Command-aaf661d69a2401b3.ww" = "aaf661d69a2401b3ea00050e7e2f4e7a97e3c10385c49c5674b2067cc5bec6a3"
+"superseded/console_api_0_1_0-type-Command-b4c0c8fa3e37b3a8.leftout" = "ea3d529c17b628dafa59e51b5c993fdc9cfbe148878dffaffe4e50c129239d28"
+"superseded/console_api_0_1_0-type-Command-b4c0c8fa3e37b3a8.ww" = "b4c0c8fa3e37b3a8fca61f75522d0ff8980651abc4770e9204b329473382838e"

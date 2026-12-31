@@ -106,11 +106,14 @@ enum State<T: Time> {
         deadline: T,
         interval: T::Span,
         retry_at: T,
-        /// When the first hello went out, until the device was reported as late.
+        /// When the first hello of this greeting went out, until the device was reported as late.
         started: Option<T>,
     },
     /// `LinkSetup` sent, waiting for `LinkReady` until the hello's deadline.
-    Setup { deadline: T },
+    Setup {
+        pacing: LinkSetupPacing<T::Span>,
+        deadline: T,
+    },
     /// Data flows.
     Up {
         ping_at: T,
@@ -183,15 +186,34 @@ impl<T: Time> LinkTx<T> {
     ///
     /// `token` tells this session from the ones before it: 64 random bits, which must differ between boots too.
     pub fn start(&mut self, now: T, token: u64, setup_timeout: T::Span) {
-        let pacing = LinkSetupPacing::new(setup_timeout);
-        let interval = pacing.first_interval();
         self.token = token;
+        self.greet(
+            now,
+            LinkSetupPacing::new(setup_timeout),
+            now.after(setup_timeout),
+        );
+    }
+
+    /// Another hello restarted the device's session after it answered this link's one
+    /// ([Received::SessionRestarted](crate::Received::SessionRestarted)): the hello goes out again, and is repeated as
+    /// the first one was. The deadline stays the one of [Self::start]. False when link setup wasn't that far.
+    pub fn greet_again(&mut self, now: T) -> bool {
+        let State::Setup { pacing, deadline } = self.state else {
+            return false;
+        };
+        self.greet(now, pacing, deadline);
+        true
+    }
+
+    fn greet(&mut self, now: T, pacing: LinkSetupPacing<T::Span>, deadline: T) {
+        let interval = pacing.first_interval();
+        // a `LinkSetup` not written yet is for the session that is gone
         self.steps = Steps::default();
         self.state = State::Hello {
             pacing,
-            deadline: now.after(setup_timeout),
+            deadline,
             interval,
-            retry_at: now.after(interval),
+            retry_at: now.after(interval).min(deadline),
             started: Some(now),
         };
         self.say_hello();
@@ -215,11 +237,14 @@ impl<T: Time> LinkTx<T> {
     ///
     /// `accumulation` is its `packet_accumulation_time_us`.
     pub fn device_info(&mut self, accumulation: Micros<u16>) -> bool {
-        let State::Hello { deadline, .. } = self.state else {
+        let State::Hello {
+            pacing, deadline, ..
+        } = self.state
+        else {
             return false;
         };
         self.accumulation = accumulation;
-        self.state = State::Setup { deadline };
+        self.state = State::Setup { pacing, deadline };
         // a retry not written yet has its answer already
         self.steps = Steps::default();
         self.steps.add(Steps::LINK_SETUP | Steps::FLUSH);
@@ -379,7 +404,7 @@ impl<T: Time> LinkTx<T> {
             State::Up { ping_at, .. } => {
                 Some(self.flush_due().map_or(ping_at, |due| due.min(ping_at)))
             }
-            State::Setup { deadline } => Some(deadline),
+            State::Setup { deadline, .. } => Some(deadline),
             State::Idle | State::Paused { .. } => None,
         }
     }
@@ -414,7 +439,7 @@ impl<T: Time> LinkTx<T> {
                 self.say_hello();
                 Ok(Timed::HelloAgain { late })
             }
-            State::Setup { deadline } if deadline.is_due(now) => {
+            State::Setup { deadline, .. } if deadline.is_due(now) => {
                 self.stop();
                 Err(SetupTimeout)
             }

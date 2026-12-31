@@ -43,6 +43,9 @@ and its `LinkSetup`. The device echoes it in its hello, its `DeviceInfo` and its
   another one.
 - The device takes `LinkSetup` only with the token of the last hello, and only when the
   [[generations|generation]] matched.
+- A `DeviceInfo` with another token, received while the host waits for `LinkReady`, shows that an older hello
+  arrived late and restarted the device's session. The host then sends its hello again, up to 5 times, within the
+  same link setup timeout. A second `DeviceInfo` with its own token is dropped.
 - On a hello, the device starts a new session in its transmit [[framer]]. It drops a half-sent message, and the
   answer starts in a fresh [[frame]].
 

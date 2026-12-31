@@ -119,6 +119,10 @@ impl Pair {
                 assert!(self.tx.link_ready(self.now), "link setup waited for it");
                 "LinkReady".into()
             }
+            Ok(Received::SessionRestarted) => {
+                assert!(self.tx.greet_again(self.now), "link setup was under way");
+                "SessionRestarted".into()
+            }
             Ok(Received::Dropped(dropped)) => format!("dropped {dropped}"),
             Ok(received) => format!("{received:?}"),
             Err(Refused::Incompatible(wire)) => format!("Incompatible {wire:?}"),

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A late older hello no longer fails link setup: the client greets again (CLT-124). See `ww_client_core`, `wire_weaver_client`, `ww_device`.
+
 ## [0.31.1] - 2026-12-31
 
 - The crates moved from the root into `crates/model`, `protocol`, `device`, `host` and `tools`; names and versions stay.

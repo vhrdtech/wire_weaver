@@ -1886,7 +1886,23 @@ fn learn_sent(
         mut facts, checked, ..
     } = learning;
     facts.no_introspection = sent.is_some_and(|sent| take_sent(commander, &mut facts, sent));
+    seek_docs_of(commander, &facts);
     finish_learning(commander, facts, checked)
+}
+
+/// Looks for the docs the device's data may lack, without holding the connect ([crate::client::introspect]).
+fn seek_docs_of(commander: &Commander, facts: &DeviceFacts) {
+    let device = &facts.connected_device;
+    let own = commander
+        .client_introspect()
+        .is_some_and(|c| c.api_hash.no_docs == device.user_api_hash.no_docs);
+    if facts.device_introspect.is_some() && !own {
+        crate::client::introspect::seek_docs(
+            commander.resolver,
+            &device.user_api_version,
+            &device.user_api_hash,
+        );
+    }
 }
 
 /// What a connect learned before of the device's API with this client, kept in the cache ([crate::learned]).

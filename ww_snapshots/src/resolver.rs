@@ -140,6 +140,8 @@ pub struct Resolver {
     /// Searches of [Self::find_by_signature], for tests.
     #[cfg(test)]
     searches: AtomicUsize,
+    /// Hashes [Self::search_device_bundle_in_background] has looked for.
+    searched: Mutex<HashSet<bundles::Hash>>,
     /// Device bundles found by [Self::device_bundle], by hash; a miss is looked for again.
     bundles: FrozenMap<bundles::Hash, Box<DeviceBundle>>,
     origins: Mutex<HashMap<FullVersionOwned, Origin>>,
@@ -183,6 +185,7 @@ impl Resolver {
             by_signature: Mutex::new(HashMap::new()),
             #[cfg(test)]
             searches: AtomicUsize::new(0),
+            searched: Mutex::new(HashSet::new()),
             bundles: FrozenMap::new(),
             origins: Mutex::new(HashMap::new()),
             missing: Mutex::new(HashSet::new()),
@@ -478,6 +481,25 @@ impl Resolver {
         hash: &bundles::Hash,
     ) -> Option<&DeviceBundle> {
         self.device_bundle_within(version, hash, true)
+    }
+
+    /// [Self::device_bundle] on a thread of its own, once per hash: what it finds outside the cache is copied into
+    /// it, for the next connection. Nothing waits for the thread, a program that exits ends it.
+    pub fn search_device_bundle_in_background(
+        &'static self,
+        version: FullVersionOwned,
+        hash: bundles::Hash,
+    ) {
+        if !self.searched.locked().insert(hash) {
+            return;
+        }
+        let search = move || {
+            self.device_bundle(Some(&version), &hash);
+        };
+        let thread = std::thread::Builder::new().name("ww-bundle-search".into());
+        if let Err(e) = thread.spawn(search) {
+            debug!("no thread to search for a device bundle: {e}");
+        }
     }
 
     fn device_bundle_within(

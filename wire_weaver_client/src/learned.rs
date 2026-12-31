@@ -194,8 +194,15 @@ pub(crate) fn load(resolver: &Resolver, api: &ApiHashPairOwned, whose: Whose<'_>
         debug!("{} is of another client build", path.display());
         return None;
     }
+    let sent = record.sent.clone();
     match hit(record, api) {
         Ok(hit) => {
+            if let Whose::Device { .. } = whose
+                && local_registry::has_docs_for(resolver, &hit.bundle.sent_api_bundle, &sent, api)
+            {
+                debug!("the cache has the docs by now, learning the API again");
+                return None;
+            }
             if let Whose::Device { .. } = whose {
                 local_registry::store_no_docs(resolver, &hit.bundle.sent_api_bundle, api);
             }

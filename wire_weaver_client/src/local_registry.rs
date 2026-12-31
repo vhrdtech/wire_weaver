@@ -64,6 +64,24 @@ fn load_one(
     }
 }
 
+/// Whether the cache has the documented form of the bundle `sent`, which was sent without docs.
+pub(crate) fn has_docs_for(
+    resolver: &Resolver,
+    sent: &ApiBundleOwned,
+    sent_bytes: &[u8],
+    hash: &ApiHashPairOwned,
+) -> bool {
+    let Some(with_docs) = as_hash(&hash.with_docs) else {
+        return false;
+    };
+    ww_self::signature::api_hash(sent_bytes)[..] != with_docs
+        && sent
+            .crate_version(sent.root.crate_idx.0)
+            .ok()
+            .and_then(|api_crate| bundle_file(resolver, api_crate, &with_docs))
+            .is_some_and(|file| file.exists())
+}
+
 /// The form with docs of `plain` when the cache has it by now: another connect may have stored both forms, the one
 /// with docs first ([store_no_docs]), between the two lookups of [load].
 fn stored_with_docs(
@@ -107,7 +125,7 @@ pub fn product_by_hash(resolver: &Resolver, no_docs: &[u8]) -> Option<String> {
 }
 
 /// A device reported hash as a bundle file's hash; `None` for an empty one (no docs) or one of another length.
-fn as_hash(hash: &ApiHashOwned) -> Option<Hash> {
+pub(crate) fn as_hash(hash: &ApiHashOwned) -> Option<Hash> {
     hash.hash.as_slice().try_into().ok()
 }
 

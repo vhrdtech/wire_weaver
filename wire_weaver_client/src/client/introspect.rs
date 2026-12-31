@@ -79,16 +79,23 @@ impl Introspect {
     }
 
     /// Load introspect data from the local cache (the root of the connection's resolver's cache, `~/.wire_weaver/`
-    /// by default) or the other quick sources ([Resolver::device_bundle_nearby]) if available.
-    /// Otherwise download it from a device and cache. Only when the device sends nothing, or the download fails, is
-    /// every source searched.
+    /// by default) or another source of the resolver if available, which may take tens of seconds
+    /// ([Resolver::device_bundle]).
+    /// Otherwise download it from a device and cache.
     ///
     /// Additionally, if introspect data with doc strings is available in the cache, it will be loaded instead.
     ///
     /// See also: [Introspect::download]
     pub async fn get(self) -> Result<Option<ApiBundleOwned>> {
         let resolver = self.resolver;
-        match self.get_as_sent().await? {
+        let found = match self.load_off_runtime(Search::Everywhere).await {
+            Some(sized) => Some(sized),
+            None => {
+                self.cache_miss_msg();
+                self.download_as_sent().await?
+            }
+        };
+        match found {
             Some((bundle, _)) => inlined_blocking(bundle, resolver).await.map(Some),
             None => Ok(None),
         }
@@ -103,19 +110,27 @@ impl Introspect {
     /// See also: [Introspect::download_blocking]
     pub fn get_blocking(self) -> Result<Option<ApiBundleOwned>> {
         let resolver = self.resolver;
-        self.get_as_sent_blocking()?
+        let found = match load_cached(self.resolver, &self.version, &self.hash, Search::Everywhere)
+        {
+            Some(sized) => Some(sized),
+            None => {
+                self.cache_miss_msg();
+                self.download_as_sent_blocking()?
+            }
+        };
+        found
             .map(|(bundle, _)| inlined(bundle, resolver))
             .transpose()
     }
 
-    /// Same as [Introspect::get], but returns introspection data as sent by the device (without traits and types
-    /// known from snapshots put back) and its size.
+    /// What a connect takes: the introspection data as sent by the device (without traits and types known from
+    /// snapshots put back) and its size. Unlike [Introspect::get] it asks the device before the slow sources.
     pub(crate) async fn get_as_sent(self) -> Result<Option<(ApiBundleOwned, usize)>> {
         if let Some(sized) = self.load_off_runtime(Search::Nearby).await {
             return Ok(Some(sized));
         }
         self.cache_miss_msg();
-        self.ask_then_search(|_| {}).await
+        self.ask_then_search().await
     }
 
     async fn load_off_runtime(&self, search: Search) -> Option<(ApiBundleOwned, usize)> {
@@ -125,11 +140,8 @@ impl Introspect {
 
     /// The device's own data, else (introspection off, or the download failed) what every source of the resolver
     /// has: the slow ones are asked only when the device did not help.
-    async fn ask_then_search(
-        self,
-        received: impl FnMut(usize),
-    ) -> Result<Option<(ApiBundleOwned, usize)>> {
-        let sent = self.clone().download_counted(received).await;
+    async fn ask_then_search(self) -> Result<Option<(ApiBundleOwned, usize)>> {
+        let sent = self.clone().download_as_sent().await;
         if let Ok(Some(sized)) = sent {
             return Ok(Some(sized));
         }
@@ -139,8 +151,7 @@ impl Introspect {
         }
     }
 
-    /// Same as [Introspect::get_blocking], but returns introspection data as sent by the device (without traits and
-    /// types known from snapshots put back) and its size.
+    /// [Introspect::get_as_sent], blocking.
     pub(crate) fn get_as_sent_blocking(self) -> Result<Option<(ApiBundleOwned, usize)>> {
         let load = |search| load_cached(self.resolver, &self.version, &self.hash, search);
         if let Some(sized) = load(Search::Nearby) {
@@ -162,26 +173,21 @@ impl Introspect {
     /// introspection disabled.
     #[must_use = "dropping a Promise cancels its download"]
     pub fn get_promise(self) -> Promise<ApiBundleOwned> {
-        let nearby = load_cached(self.resolver, &self.version, &self.hash, Search::Nearby);
-        if let Some((bundle, _)) = nearby {
+        let found = load_cached(self.resolver, &self.version, &self.hash, Search::Everywhere);
+        if let Some((bundle, _)) = found {
             return match inlined(bundle, self.resolver) {
                 Ok(bundle) => Promise::done(bundle, INTROSPECT),
                 Err(e) => Promise::error(crate::Error::Other(format!("{e:#}")), INTROSPECT),
             };
         }
         self.cache_miss_msg();
-        self.promise_of_download(true)
+        self.download_promise()
     }
 
     /// [Introspect::download] as a [Promise]: skips the local cache lookup and caches what it got, with the bytes
     /// received as its progress. An error when the device has introspection disabled.
     #[must_use = "dropping a Promise cancels its download"]
     pub fn download_promise(self) -> Promise<ApiBundleOwned> {
-        self.promise_of_download(false)
-    }
-
-    /// `search`: look in every source too when the device does not help, see [Self::ask_then_search].
-    fn promise_of_download(self, search: bool) -> Promise<ApiBundleOwned> {
         let runtime = match self.transport_cmd_tx.promises.get() {
             Ok(runtime) => runtime,
             Err(e) => return Promise::error(e, INTROSPECT),
@@ -192,11 +198,7 @@ impl Introspect {
             async move {
                 let resolver = this.resolver;
                 let received = |bytes: usize| progress.set(bytes as u64, None, Unit::Bytes);
-                let sent = match search {
-                    true => this.ask_then_search(received).await,
-                    false => this.download_counted(received).await,
-                };
-                match sent {
+                match this.download_counted(received).await {
                     Ok(Some((bundle, _))) => inlined_blocking(bundle, resolver).await,
                     Ok(None) => Err(anyhow::anyhow!("device did not provide introspection data")),
                     Err(e) => Err(e),
@@ -347,6 +349,26 @@ fn decode_and_cache(
     // cached as received, so that it matches the device reported hash
     local_registry::store(resolver, &api_bundle, ww_self_bytes, hash);
     Ok(Some((api_bundle, ww_self_bytes.len())))
+}
+
+/// After a connect took the device's data without the docs: looks for the documented bundle in the slow sources,
+/// off the connect's path, for the next connect.
+pub(crate) fn seek_docs(
+    resolver: &'static Resolver,
+    version: &FullVersionOwned,
+    hash: &ApiHashPairOwned,
+) {
+    let Some(with_docs) = local_registry::as_hash(&hash.with_docs) else {
+        return;
+    };
+    if hash.with_docs == hash.no_docs
+        || resolver
+            .device_bundle_nearby(Some(version), &with_docs)
+            .is_some()
+    {
+        return;
+    }
+    resolver.search_device_bundle_in_background(version.clone(), with_docs);
 }
 
 /// The device's bundle (as the device would send it, uncompressed) and its size, found by its hash in the sources

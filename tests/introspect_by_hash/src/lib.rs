@@ -87,6 +87,80 @@ mod tests {
         }
     }
 
+    /// The same device sending its data without the doc strings.
+    mod plain {
+        use introspect_compressed_api::ChannelId;
+        use wire_weaver::prelude::*;
+
+        #[derive(Default)]
+        pub struct Server {
+            on: [bool; 4],
+            enabled: bool,
+        }
+
+        impl Server {
+            fn toggle(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                channel: ChannelId,
+            ) -> RpcResult<bool> {
+                let on = self.on.get_mut(usize::from(channel.0));
+                Ready(
+                    on.map(|on| {
+                        *on = !*on;
+                        *on
+                    }) == Some(true),
+                )
+            }
+
+            fn all_off(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) -> RpcResult<()> {
+                self.on = [false; 4];
+                Ready(())
+            }
+
+            fn set_enabled(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+                value: bool,
+            ) -> SetResult<CommonError<'_>> {
+                self.enabled = value;
+                SetResult::Set
+            }
+
+            fn get_enabled(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+            ) -> GetResult<bool, CommonError<'_>> {
+                Value(self.enabled)
+            }
+        }
+
+        impl tests_common::TestProcessEvents for Server {
+            type Medium = ();
+
+            fn process_request_from<'a>(
+                &mut self,
+                origin: &wire_weaver::CallContext,
+                bytes: &[u8],
+                scratch: &'a mut [u8],
+                out: &mut impl BlockingEventOut,
+                medium: (),
+            ) -> Result<&'a [u8], ShrinkWrapError> {
+                self.process_request_from(origin, bytes, scratch, out, medium)
+            }
+        }
+
+        pub mod api_impl {
+            wire_weaver::ww_codegen!(
+                introspect_compressed_api :: IntrospectCompressed for super::Server,
+                server = true, no_alloc = true, use_async = false,
+                method_model = "_=immediate",
+                property_model = "_=get_set",
+                introspect = "no_docs",
+            );
+        }
+    }
+
     /// The same device with its introspection data sent.
     mod sending {
         use introspect_compressed_api::ChannelId;
@@ -396,6 +470,72 @@ mod tests {
                 .origin,
             Origin::Cargo(_) | Origin::Cache
         ));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A device that sends its data without docs still gets them from Cargo's sources: the search runs after the
+    /// connect, and what it finds is in the cache for the next one.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn docs_of_a_crate_only_cargo_has_reach_the_next_connect() {
+        let (root, resolver) = many_crates("docs");
+        let reported = plain::api_impl::api_hash().make_owned();
+        let with_docs = &sending::api_impl::WW_SELF_BYTES[..];
+        let hash = ww_self::signature::api_hash(with_docs);
+        assert_eq!(reported.with_docs.hash.as_slice(), &hash[..]);
+        let version = INTROSPECT_COMPRESSED_FULL_GID.make_owned();
+        let name = bundles::file_name(&version, &hash);
+        let v = &version.version;
+        let found = root.join(format!(
+            "cargo/registry/src/index.crates.io-0000000000000000/{}-{}.{}.{}",
+            version.crate_id, v.major.0, v.minor.0, v.patch.0
+        ));
+        fs::write(Dir::of_crate(&found).bundles_dir().join(&name), with_docs).unwrap();
+
+        let device = tests_common::start_device(
+            "introspect_by_hash/docs",
+            plain::Server::default(),
+            INTROSPECT_COMPRESSED_FULL_GID,
+            INTROSPECT_COMPRESSED_WIRE_VERSION,
+            tests_common::api!(plain::api_impl),
+        );
+        let connect = async |resolver: &'static Resolver| {
+            DynClient::from_config(
+                ClientConfig::new()
+                    .in_process_path(device.path())
+                    .resolver(resolver),
+            )
+            .connect()
+            .await
+            .expect("connect")
+        };
+        let size = |client: &DynClient| client.device_introspect().unwrap().sent_size;
+        let client = connect(resolver).await;
+        assert_eq!(size(&client), plain::api_impl::WW_SELF_BYTES.len());
+        // asking for the API is a wish for its docs: it searches everywhere and waits
+        let got = client.cmd().introspect().get().await.unwrap().unwrap();
+        let documented = wire_weaver_client::decode_introspection(with_docs, resolver)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            got.to_ww_bytes_owned().unwrap(),
+            documented.to_ww_bytes_owned().unwrap()
+        );
+
+        let cached = cache::snapshots_dir(&root.join("home"))
+            .bundles_dir()
+            .join(&name);
+        while !cached.is_file() {
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        // one host at a time
+        client.disconnect().asynch().await.unwrap();
+        // another process: nothing remembered but the files, the learned record among them
+        let next: &'static Resolver = Box::leak(Box::new(
+            Resolver::new()
+                .with_embedded()
+                .with_cache(&root.join("home")),
+        ));
+        assert_eq!(size(&connect(next).await), with_docs.len());
         fs::remove_dir_all(&root).unwrap();
     }
 }

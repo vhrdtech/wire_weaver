@@ -62,12 +62,17 @@ its types. So try that first. The bundles of two real APIs, plain and with [LZ4]
 
 `API_HASH_NO_DOCS` and `API_HASH_WITH_DOCS` (`api_hash()`, `API_ID`) are the hashes of the bundle without and with
 docs, as a device would send it uncompressed. A device reports them at link setup. Before it downloads anything, a
-[[client]] looks the bundle up by these hashes, the one with docs first. `Introspect::get` and the connection's own
-lookup do this, while `download` and `download_promise` always ask the device and store what they got.
+[[client]] looks the bundle up by these hashes, the one with docs first. `Introspect::get` looks in every source below
+and may take tens of seconds, while `download` and `download_promise` always ask the device and store what they got.
 
-That first look asks only the quick sources (`Resolver::device_bundle_nearby`): sources 1-3 below and the crates the
-`Cargo.lock` places. The scan of the whole of `CARGO_HOME` and the fetch can take tens of seconds, so a connection
-asks the device first and uses them only when the device sends nothing, or the download fails.
+To find the bundle, a connection does not wait for the slow sources. Its first look asks the quick ones
+(`Resolver::device_bundle_nearby`): sources 1-3 below and the crates the `Cargo.lock` places. Then it asks the device,
+and searches everywhere only when the device sends nothing or the download fails. When the data it got has no doc
+strings, a background thread looks for the documented bundle and copies it into the cache, so the next connect has the
+docs. A program that exits first ends the thread, and a later connect searches again.
+
+Putting back the definitions a bundle skipped is another lookup: a snapshot that no quick source has is still
+searched for in every source while the connection is set up.
 
 A bundle is kept as a file of its bytes, named after its root crate, its version and its hash, for example
 `blinky_api_0_1_2.44f8762679cf4380.swb`. The resolver of `ww_snapshots` (`Resolver::device_bundle`) looks for the

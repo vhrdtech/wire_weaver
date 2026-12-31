@@ -14,6 +14,7 @@
 
 ### Fixes
 
+- Feature `uart` builds without `ws` again; 0.32.2 left `tokio-util` out (TR-7).
 - A starting host sends nothing until its node id is settled, so it ends no other host's connection (CBUS-27).
 - The allocator's table takes an id given by `set_node_id` only once the board has it (CBUS-27).
 - A discovery that joins a running host is told older host events first, never last (CBUS-27).

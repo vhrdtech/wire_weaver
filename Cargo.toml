@@ -391,3 +391,7 @@ debug = false
 # only tests use it: they simulate minutes of a full bus, bit by bit
 [profile.dev.package.ww_can_sim]
 opt-level = 2
+
+# the simulated clock and buses run on it, many polls for each step: 3 to 4 times the CPU time without this
+[profile.dev.package.tokio]
+opt-level = 2

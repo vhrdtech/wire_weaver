@@ -1,6 +1,6 @@
 The ww hub: one process per user that holds devices and serves every program (SRV-13)
 
-Usage: ww hub <COMMAND>
+Usage: ww hub [OPTIONS] <COMMAND>
 
 Commands:
   serve    Run the hub in the foreground until it is idle or stopped (programs start it by themselves when it pays off;
@@ -24,5 +24,6 @@ Commands:
   help     Print this message or the help of the given subcommand(s)
 
 Options:
+  -v, --verbose  Also show the log of the connection to the hub and its devices
   -h, --help     Print help
   -V, --version  Print version

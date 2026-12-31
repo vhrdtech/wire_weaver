@@ -1,7 +1,8 @@
 Stop the running hub: programs connected through it see their devices go, devices are released
 
-Usage: ww hub stop
+Usage: ww hub stop [OPTIONS]
 
 Options:
+  -v, --verbose  Also show the log of the connection to the hub and its devices
   -h, --help     Print help
   -V, --version  Print version

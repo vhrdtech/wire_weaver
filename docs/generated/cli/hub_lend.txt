@@ -4,7 +4,7 @@ Ctrl+C goes to the command. Exits with the command's exit code
 
 Without a running hub the command just runs. Example: ww hub lend 0B135A01 -- probe-rs reset --chip STM32H725
 
-Usage: ww hub lend <DEVICE> -- <COMMAND>...
+Usage: ww hub lend [OPTIONS] <DEVICE> -- <COMMAND>...
 
 Arguments:
   <DEVICE>
@@ -14,6 +14,9 @@ Arguments:
           The command and its arguments, after `--`
 
 Options:
+  -v, --verbose
+          Also show the log of the connection to the hub and its devices
+
   -h, --help
           Print help (see a summary with '-h')
 

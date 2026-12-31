@@ -202,14 +202,15 @@ async fn with_a_hub_its_registry_comes_first() {
     let d = find(watch.devices(), key);
     assert_eq!((d.reach, &d.state), (Reach::Direct, &DeviceState::Present));
 
-    // a program opens it through the hub: the hub's entry, seen directly too
+    // a program opens it through the hub: the hub's entry, seen directly too. The hub opens the device first and
+    // counts the program after, which can be two changes
     let client = Client::config(|c| c.hub_device_at(socket.clone(), key))
         .connect()
         .await
         .unwrap();
     let c = change(
         &mut watch,
-        |c| matches!(c, DeviceChange::Changed(d) if d.key == key && d.state == DeviceState::Open),
+        |c| matches!(c, DeviceChange::Changed(d) if d.key == key && d.state == DeviceState::Open && d.tunnels > 0),
     )
     .await;
     let d = c.device();

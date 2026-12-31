@@ -940,18 +940,29 @@ fn command() -> clap::Command {
     HubCommand::augment_subcommands(clap::Command::new("hub"))
         .subcommand_required(true)
         .arg_required_else_help(true)
+        .arg(
+            clap::Arg::new("verbose")
+                .short('v')
+                .long("verbose")
+                .global(true)
+                .action(clap::ArgAction::SetTrue)
+                .help("Also show the log of the connection to the hub and its devices"),
+        )
         .about(
             "The ww hub: one process per user that holds devices and serves every program (SRV-13)",
         )
 }
 
 fn log_level(matches: &clap::ArgMatches) -> LevelFilter {
+    let verbose = matches.get_flag("verbose");
     match matches.subcommand_name() {
+        // the hub's own log is what `serve` is for
+        Some("serve") => LevelFilter::INFO,
+        _ if verbose => LevelFilter::INFO,
         // the hub closes the connection on us by design
         Some("stop") => LevelFilter::OFF,
-        // the hub's own log is what `serve` is for; the others just talk to it
-        Some("status" | "who" | "keep") => LevelFilter::WARN,
-        _ => LevelFilter::INFO,
+        // the others just talk to it: their answer, and what a person has to know
+        _ => LevelFilter::WARN,
     }
 }
 

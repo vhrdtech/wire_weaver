@@ -294,9 +294,19 @@ fn a_bus_that_closes_while_listening_fails_after_what_was_heard() {
 fn bus_call_shows_what_the_node_answered() {
     let scratch = scratch("bus-call");
     let api = bus_api();
+    // the call ends with the last answer: the deadline is only for a board that never gives one, however loaded the PC is
     let call = |target: &str, what: &str| {
         let args = [
-            "bus", "call", "--can", "loop@1M", "--api", &api, target, what,
+            "bus",
+            "call",
+            "--can",
+            "loop@1M",
+            "--api",
+            &api,
+            "--deadline-ms",
+            "10000",
+            target,
+            what,
         ];
         run(&scratch, &args)
     };

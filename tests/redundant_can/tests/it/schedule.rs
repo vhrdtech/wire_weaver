@@ -1429,29 +1429,36 @@ async fn a_node_that_loses_its_id_leaves_its_slots_at_once(buses: usize) {
             let other = Driver::fd(rig.bus.attach(NodeConfig::default()), true);
             until_in_slots(&rig, &boards).await;
             rig.watch(ms(100)).await;
-            let passed = micros(rig.bus.now()) % u64::from(TABLE.every.get());
-            rig.bus
-                .sleep(us(u64::from(TABLE.every.get()) - passed + wait))
-                .await;
-            let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
-                fixed: true,
-                uptime: Uptime::new(U23::new(1).unwrap()),
-                health: Health::Nominal,
-                mode: Mode::Operational,
-                uid_hash: UidHash(1),
-                api_hash: ApiHashBits(0),
-            });
-            let mut buf = [0; 16];
-            let message = heartbeat.to_ww_bytes(&mut buf).unwrap();
             let sink = CanSink::<_, CanFdFraming>::new(other, CanNodeId::new(1).unwrap());
             let mut frame = [0; FRAME];
             let mut tx = FramedTx::new(sink, &mut frame);
-            tx.write_message(Kind::Data1 as u8, Priority::NORMAL, message)
-                .await
-                .unwrap();
-            tx.flush().await.unwrap();
-            // its receivers have it
-            rig.bus.sleep(us(LONGEST)).await;
+            // the node keeps its id and its slots at the first heartbeat of the other board, and loses both at its next
+            for uptime in [1, 2] {
+                let passed = micros(rig.bus.now()) % u64::from(TABLE.every.get());
+                rig.bus
+                    .sleep(us(u64::from(TABLE.every.get()) - passed + wait))
+                    .await;
+                let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
+                    fixed: true,
+                    uptime: Uptime::new(U23::new(uptime).unwrap()),
+                    health: Health::Nominal,
+                    mode: Mode::Operational,
+                    uid_hash: UidHash(1),
+                    api_hash: ApiHashBits(0),
+                });
+                let mut buf = [0; 16];
+                let message = heartbeat.to_ww_bytes(&mut buf).unwrap();
+                tx.write_message(Kind::Data1 as u8, Priority::NORMAL, message)
+                    .await
+                    .unwrap();
+                tx.flush().await.unwrap();
+                // its receivers have it
+                rig.bus.sleep(us(LONGEST)).await;
+                if uptime == 1 {
+                    let seen = rig.watch(ms(100)).await;
+                    assert!(count(&seen, 1).0 >= 9, "one heartbeat takes no slot");
+                }
+            }
             let seen = rig.watch(ms(100)).await;
             assert_eq!(count(&seen, 1), (0, 0), "{wait}");
             assert!(count(&seen, 2).0 >= 9, "the others go on");

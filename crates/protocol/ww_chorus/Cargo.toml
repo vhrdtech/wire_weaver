@@ -22,6 +22,7 @@ std = [
     "ww_client_server/std",
     "ww_si/std",
     "ww_version/std",
+    "lock",
 ]
 # `NodeDiscovery::with_lock`: a locked node keeps its node id and bit rate (CBUS-26)
 lock = ["ww_client_server/lock"]

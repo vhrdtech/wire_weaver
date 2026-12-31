@@ -2,4 +2,5 @@
 
 pub mod blocking_board;
 pub mod joint_board;
+pub mod locked_board;
 pub mod torso;

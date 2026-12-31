@@ -660,6 +660,30 @@ mod tests {
         }
     }
 
+    /// CBUS-26: the table names the items that leave a lasting change, so that a node ignores one without a reply.
+    #[test]
+    fn a_role_names_its_lasting_items() {
+        let mut joint_board = load("chorus_node_api", "joint_board::JointBoard");
+        let bus = load("chorus_bus_api", "Robot");
+        let steps = |api: &ApiBundleOwned| {
+            let code = items(api, &bus).expect("a node");
+            code.matches("ww_chorus :: Step :: Item").count()
+        };
+        assert_eq!(steps(&joint_board), 0);
+        for location in &mut joint_board.traits {
+            let ApiLevelLocationOwned::InLine { level, .. } = location else {
+                continue;
+            };
+            for item in &mut level.items {
+                if ["freeze", "max"].contains(&item.ident.as_str()) {
+                    item.meta.as_mut().expect("effects").effects = ww_self::Effects::PERSIST;
+                }
+            }
+        }
+        // `freeze`, and `limits.max` a level deeper
+        assert_eq!(steps(&joint_board), 3);
+    }
+
     #[test]
     fn only_a_bus_with_a_schedule_has_its_table() {
         let joint_board = load("chorus_node_api", "joint_board::JointBoard");

@@ -136,6 +136,11 @@ pub(crate) trait Board: WireWeaverAsyncApiBackend<Medium = ()> {
     fn owes_an_answer(&self) -> bool;
 
     async fn answer_later(&mut self, out: &mut impl EventOut);
+
+    /// What the board tells a host that connects.
+    fn config() -> LinkConfig<'static> {
+        link_config()
+    }
 }
 
 impl Board for JointBoard {
@@ -198,7 +203,7 @@ pub(crate) async fn serve<const N: usize, B: Board>(
     let sim = controller(&bus, id, NodeConfig::default().mailboxes);
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
     let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
-    let config = link_config();
+    let config = B::config();
     let mut node = Node::new(B::TABLE);
     join(&mut node);
     let shared = shared_time(bus.clone());
@@ -1037,11 +1042,13 @@ async fn a_new_node_id_drops_the_requests_that_wait() {
         host.send(5, at(0, EPOCH + later, &call)).await;
         bus.sleep(Duration::from_millis(5)).await;
         let mut buf = [0; 96];
-        let (seq, uid) = (UNib32(0), discovery_uid(1));
+        let (seq, uid) = (UNib32(1), discovery_uid(1));
         let set = request::set_node_id(seq, uid, node(6), IdOrigin::Set, &mut buf).unwrap();
         host.send(ALL, ChorusMessage::from_ww_bytes(set).unwrap())
             .await;
         bus.sleep(Duration::from_secs(3)).await;
+        // the reply to the new id
+        host.answers().await;
         let moved = Event::NodeId(Some(KeptId::set(node(6))));
         assert_eq!(events.borrow()[..], [moved]);
 
@@ -1122,12 +1129,14 @@ impl Contested {
     /// The torque the board applies, asked under the new id a person gives it.
     async fn torque(mut self) -> Vec<u8> {
         let node = ww_chorus::ww_chorus_api::NodeId(UNib32(6));
-        let (seq, uid, mut buf) = (UNib32(0), discovery_uid(1), [0; 96]);
+        let (seq, uid, mut buf) = (UNib32(1), discovery_uid(1), [0; 96]);
         let set = request::set_node_id(seq, uid, node, IdOrigin::Set, &mut buf).unwrap();
         self.host
             .send(ALL, ChorusMessage::from_ww_bytes(set).unwrap())
             .await;
         self.bus.sleep(Duration::from_secs(3)).await;
+        // the reply to the new id
+        self.host.answers().await;
         let answers = self.host.ask_replies(6, read(30, item(JOINT, 0))).await;
         assert_ne!(self.frames_to_host(), 0, "it answers again");
         match &values(answers, 30)[..] {

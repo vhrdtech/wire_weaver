@@ -7,6 +7,7 @@ mod caller;
 mod client;
 mod decode;
 mod hub;
+mod lock;
 mod message;
 mod node;
 mod robot;

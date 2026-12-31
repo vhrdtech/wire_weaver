@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use chorus::blocking_board::BlockingBoard;
 use chorus::joint_board::JointBoard;
+use wire_weaver::WireWeaverApiBackend;
 use ww_can_sim::{Bus, Driver, NodeConfig};
 use ww_chorus::Node;
 use ww_chorus::discovery::{Event, NodeDiscovery};
@@ -48,7 +49,7 @@ impl<C: Clock> SuperLoop<C> {
         until: Option<Instant>,
     ) where
         H: BusRequests<SourceId> + BusMedium<SourceId, Sink, Source>,
-        B: BlockingBoard,
+        B: WireWeaverApiBackend<Medium = ()>,
     {
         if !server.is_transport_up() {
             server.on_transport_up(self.clock.now());

@@ -169,6 +169,22 @@ fn a_killed_program_leaves_its_level_safe() {
     assert_eq!(device.machine.ran(), ["restart"]);
 }
 
+/// The lock of the machine (CBUS-26) refuses its restart, never a stop.
+#[test]
+fn a_locked_machine_stops() {
+    let mut device = Device::new();
+    device.machine.lock();
+    device.send(&call(2, RESTART));
+    assert!(device.machine.ran().is_empty());
+    device.arm(AXIS_0);
+    device.send(&call(3, AXIS_0_JOG));
+    device.send(&disarm(4, AXIS_0, A, ww_arming::End::Closed));
+    assert_eq!(device.machine.ran(), ["axis[0].jog", "axis[0].speed 0"]);
+    device.arm(LASER);
+    device.advance(1000);
+    assert_eq!(device.machine.ran(), ["laser.power 0"]);
+}
+
 #[test]
 fn a_ping_that_arrived_counts() {
     let mut device = Device::new();

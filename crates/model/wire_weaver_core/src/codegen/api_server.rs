@@ -4986,6 +4986,21 @@ pub(crate) mod tests {
         holds: bool,
     ) -> String {
         let config = GenServerConfigRaw {
+            hold_elements,
+            holds,
+            ..config()
+        };
+        gen_server(bundle, config).to_string()
+    }
+
+    /// [server_code_of], with `lock = true` when `lock` is set (CBUS-26).
+    pub(crate) fn server_code_locked(bundle: &ww_self::ApiBundleOwned, lock: bool) -> String {
+        let config = GenServerConfigRaw { lock, ..config() };
+        gen_server(bundle, config).to_string()
+    }
+
+    fn config() -> GenServerConfigRaw {
+        GenServerConfigRaw {
             no_alloc: true,
             use_async: true,
             handler_model: HandlerModel::parse("").unwrap(),
@@ -5004,8 +5019,8 @@ pub(crate) mod tests {
             observe_outbox: None,
             observe_elements: None,
             staged_elements: None,
-            hold_elements,
-            holds,
+            hold_elements: None,
+            holds: true,
             lock: false,
             observe_cells: vec![],
             observe_samples: true,
@@ -5016,8 +5031,7 @@ pub(crate) mod tests {
             observe_watches: false,
             positioned_stream_handlers: false,
             chorus: None,
-        };
-        gen_server(bundle, config).to_string()
+        }
     }
 
     /// A mount slot's reply is answered whole (SRV-66): a server without a slot carries no code for it, its `Whole`

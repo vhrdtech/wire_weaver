@@ -123,3 +123,127 @@ fn find_updates(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Change, UPDATE_CRATE, change_of};
+    use crate::codegen::api_server::tests::server_code_locked;
+    use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, Effects};
+
+    const CHECK: &str = "self . node_lock () . permits_lasting_change ()";
+
+    fn load(api_crate: &str, root: &str) -> ApiBundleOwned {
+        let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests");
+        crate::load(&tests.join(api_crate), Some(root.into()), false).expect("a test API loads")
+    }
+
+    fn board() -> ApiBundleOwned {
+        load("chorus_node_api", "locked_board::LockedBoard")
+    }
+
+    /// The items of the board's valve.
+    fn valve(board: &mut ApiBundleOwned) -> &mut Vec<ApiItemOwned> {
+        let levels = board.traits.iter_mut();
+        let mut levels = levels.filter_map(|location| match location {
+            ApiLevelLocationOwned::InLine { level, .. } => Some(level),
+            _ => None,
+        });
+        let valve = levels.find(|level| level.trait_name == "Valve");
+        &mut valve.expect("the valve").items
+    }
+
+    fn item<'a>(board: &'a mut ApiBundleOwned, name: &str) -> &'a mut ApiItemOwned {
+        let mut items = valve(board).iter_mut();
+        items.find(|item| item.ident == name).expect("an item")
+    }
+
+    fn checks(board: &ApiBundleOwned) -> usize {
+        let code = server_code_locked(board, true);
+        assert!(!code.starts_with("compile_error !"), "{code}");
+        code.matches(CHECK).count()
+    }
+
+    #[test]
+    fn the_effects_of_an_item_decide() {
+        let mut board = board();
+        for (name, change) in [
+            ("setpoint", Change::Passing),
+            ("stop", Change::Passing),
+            ("save", Change::Lasting),
+            ("erase", Change::Lasting),
+            ("burn", Change::Lasting),
+            ("restart", Change::Lasting),
+            ("reversed", Change::Lasting),
+            ("publish", Change::Passing),
+            ("measure", Change::Passing),
+            ("lift", Change::Passing),
+        ] {
+            let item = item(&mut board, name);
+            assert_eq!(change_of(item, false), change, "{name}");
+            assert_eq!(
+                change_of(item, true),
+                Change::Lasting,
+                "{name} of an update"
+            );
+            if let ApiItemKindOwned::Method { .. } = item.kind {
+                item.meta.as_mut().expect("effects").effects = Effects::NONE;
+                assert_eq!(change_of(item, false), Change::Unknown, "{name}");
+                item.meta.as_mut().expect("effects").effects = Effects::READ;
+                assert_eq!(change_of(item, true), Change::Passing, "{name}");
+            }
+        }
+    }
+
+    /// Without the argument the server is what it was before the lock, so it costs nothing.
+    #[test]
+    fn only_a_server_with_a_lock_asks_it() {
+        let board = board();
+        let without = server_code_locked(&board, false);
+        for absent in ["node_lock", "write_denied", "__ww_require_lock"] {
+            assert!(!without.contains(absent), "{absent}: {without}");
+        }
+        let with = server_code_locked(&board, true);
+        assert!(with.contains("__ww_require_lock"), "{with}");
+        assert!(checks(&board) >= 5, "{with}");
+    }
+
+    #[test]
+    fn an_item_without_an_effect_is_checked() {
+        let mut board = board();
+        let before = checks(&board);
+        item(&mut board, "stop").meta = None;
+        assert!(checks(&board) > before);
+    }
+
+    /// Everything of a firmware update trait is a lasting change, whatever its effects say.
+    #[test]
+    fn a_firmware_update_trait_is_checked_whole() {
+        let mut board = load("chorus_node_api", "joint_board::JointBoard");
+        assert_eq!(checks(&board), 0, "daily control only");
+        let mut crates = board.ext_crates.iter_mut();
+        let joint = crates.find(|version| version.crate_id == "chorus_bus_api");
+        joint.expect("the crate of the joint").crate_id = UPDATE_CRATE.into();
+        assert!(checks(&board) > 0);
+    }
+
+    /// A device writes its safe values itself, also when they are kept: the lock never stops a stop.
+    #[test]
+    fn a_safe_value_passes_the_lock() {
+        let mut machine = load("lifecycle_api", "Machine");
+        for location in &mut machine.traits {
+            let ApiLevelLocationOwned::InLine { level, .. } = location else {
+                continue;
+            };
+            let power = level.items.iter_mut().find(|item| item.ident == "power");
+            if let Some(power) = power {
+                let meta = power.meta.as_mut().expect("effects");
+                meta.effects = Effects::ACTUATE | Effects::PERSIST;
+            }
+        }
+        let code = server_code_locked(&machine, true);
+        let own = format!("! {CHECK} && ! self . lifecycle_gate () . is_own ()");
+        let checks = code.matches(CHECK).count();
+        assert!(checks > 0, "{code}");
+        assert_eq!(code.matches(&own).count(), checks, "{code}");
+    }
+}

@@ -1388,6 +1388,35 @@ mod tests {
         assert!(!without.contains("lifecycle"), "{without}");
     }
 
+    /// The lock of the device (CBUS-26) only on demand: a firmware starts it, and says what time it is.
+    #[test]
+    fn lock_of_the_device() {
+        let crate_path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/chorus_node_api");
+        let root = Some("locked_board::LockedBoard".into());
+        let bundle = crate::load(&crate_path, root, false).unwrap();
+        let code = |lock| {
+            let config = ServerScaffoldConfig {
+                lock,
+                ..config(&[])
+            };
+            gen_server_scaffold(&bundle, &config, &CratePaths::default()).unwrap()
+        };
+        let without = code(false);
+        for absent in ["LOCK", "node_lock", "lock ="] {
+            assert!(!without.contains(absent), "{absent}: {without}");
+        }
+        let with = code(true);
+        for expected in [
+            "pub static LOCK: wire_weaver::lock::NodeLock",
+            "fn node_lock(&self) -> &wire_weaver::lock::NodeLock {",
+            "lock = true,",
+        ] {
+            assert!(with.contains(expected), "{expected}: {with}");
+        }
+        syn::parse_file(&with).unwrap();
+    }
+
     /// `introspect` and `introspect_compression` (INT-16) go into the `ww_codegen!` call, left out when empty.
     #[test]
     fn introspect() {

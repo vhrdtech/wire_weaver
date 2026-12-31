@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- STM32H7: an odd number of reads left all interrupts off, so firmware hung at its next sleep (SRV-19).
+
 ### Features
 
 - Strict mode (SRV-19) for bootloaders and image checks: `EccSafeFlash::new_strict` gives an `EccStrictFlash<F>`

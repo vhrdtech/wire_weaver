@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- STM32H7: reading flash through `EccSafeFlash` no longer leaves all interrupts off (SRV-19). See `ww_ecc_flash`.
 - A late older hello no longer fails link setup: the client greets again (CLT-124). See `ww_client_core`, `wire_weaver_client`, `ww_device`.
 
 ## [0.31.1] - 2026-12-31

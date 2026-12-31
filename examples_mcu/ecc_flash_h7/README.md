@@ -10,10 +10,12 @@ the AND of both data and the AND of both ECCs, which mostly don't match. The tes
 a few with all zeros as the second), then checks:
 
 - through `EccSafeFlash::new` (zeros): control words read right, a word that fails ECC reads as zeros and counts in
-  `ecc_errors()`, a word that passes reads as the AND of both patterns; it also reports the words the flash
+  `ecc_errors()`, a word that passes reads as the AND of both patterns, but for one bit where
+  the flash corrected a wrong one (its ECC corrects one bit, a word programmed twice may have more); it also reports the words the flash
   corrected (`SNECCERR`) and whether a second program of all zeros reads clean, the one second write chunky allows;
 - through `EccSafeFlash::new_strict`: the same words fail with `Error::Ecc { offset }`, a read of the whole range
   stops at the first of them, control words read right;
+- no read leaves the exceptions masked;
 - after an erase every word reads `0xFF` in strict mode.
 
 It ends with `ECC-STRICT H7 PASSED` (and the core halts, probe-rs exits) or a panic naming the word that broke a

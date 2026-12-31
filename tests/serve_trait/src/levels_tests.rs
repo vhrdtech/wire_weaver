@@ -462,6 +462,35 @@ async fn authorized_calls_render_their_payload() {
     );
 }
 
+/// The text of an item of a sink of bytes shows each byte sent, as the sink's handler gets them: without a length, also
+/// when the last byte could be one. Items of a sink of another type are read as values.
+#[tokio::test]
+async fn items_of_a_byte_sink_render_as_the_bytes_alone() {
+    let texts = Arc::new(Mutex::new(Vec::new()));
+    let seen = texts.clone();
+    let hook = from_fn(move |_: &CallContext, resource: &Resource<'_>| {
+        if resource.access == Access::Write {
+            let text = resource.payload_text(1024).unwrap();
+            seen.lock().unwrap().push(text.unwrap().text);
+        }
+        Verdict::Allow
+    });
+    let plant = Authorized::new(LocalPlant::default(), hook).with_api(api_model());
+    let cx = &CallContext::local();
+    let unit = Plant::unit(&plant, 1).unwrap();
+    // the last item ends as a value of three bytes does, with its length
+    let items = [&b"hello\n"[..], b"", b"abc\x03"].map(|item| TailBytesOwned(item.to_vec()));
+    Unit::log(&unit, cx, item_source(futures_lite::stream::iter(items)))
+        .await
+        .unwrap();
+    let levels = item_source(futures_lite::stream::iter([Level(2)]));
+    Plant::intake(&plant, cx, 1, levels).await.unwrap();
+    assert_eq!(
+        *texts.lock().unwrap(),
+        [r#""68656c6c6f0a""#, r#""""#, r#""61626303""#, "2"]
+    );
+}
+
 /// A hook that denies a call stops it before the implementation, with its reason; a pending one holds it until its
 /// answer, which names who the call runs for, and a dropped call withdraws the question.
 #[tokio::test]

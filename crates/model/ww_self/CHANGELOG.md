@@ -6,6 +6,7 @@
 
 ### Features
 
+- Exports `NumericValue`, the number `ValueOwned::Numeric` holds.
 - `writer::ItemList::batched_stream` writes a batched stream into a model (SRV-124).
 - `writer::write_bundle`: writes introspection data into a fixed buffer without a heap, with the feature `writer` (SRV-123).
 - Model format 0.19.0: `BusApi::schedule` with `BusSchedule`; `bus_schedule::BusPlan` computes its slots (CBUS-23).

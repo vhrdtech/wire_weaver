@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `Resource::payload_text` shows an item of a sink of bytes as all its bytes, without reading a length (SRV-93).
 - `MountChanged::of` finds no refusal in the error of a method that ran and passes another slot's on (SRV-129).
 - An unread stream of a `MountCell` tells the newest load only, and keeps no backend that left (SRV-129).
 - `MountCell` never tells two loads by the same count, whatever its backends count themselves (SRV-129).

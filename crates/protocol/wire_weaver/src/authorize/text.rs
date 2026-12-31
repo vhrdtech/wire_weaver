@@ -7,7 +7,9 @@ use std::io;
 use std::string::String;
 use std::vec::Vec;
 
-use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ValueOwned};
+use ww_self::{
+    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, NumericValue, TypeOwned, ValueOwned,
+};
 
 use super::{Payload, PayloadKind};
 
@@ -86,8 +88,7 @@ pub(super) fn render(
         // a plain `Write` to a sink is a value as the request names it, an item by the model
         (PayloadKind::Value | PayloadKind::Item, kind) => match kind.as_stream() {
             Some((ty, false, _)) => {
-                let value = ValueOwned::des_shrink_wrap_dyn(&bytes, ty, bundle)
-                    .map_err(|e| PayloadTextError::Decode(e.into()))?;
+                let value = sink_item(&bytes, ty, bundle)?;
                 ww_json::to_json(&value, ty, bundle)
             }
             _ => return Err(PayloadTextError::NoModel),
@@ -106,6 +107,25 @@ pub(super) fn render(
         return Err(PayloadTextError::Decode(e.into()));
     }
     Ok(out.into_text())
+}
+
+/// An item of a sink of `ty`: of a sink of bytes the bytes alone, without a length, as the sink's handler gets them.
+fn sink_item(
+    bytes: &[u8],
+    ty: &TypeOwned,
+    bundle: &ApiBundleOwned,
+) -> Result<ValueOwned, PayloadTextError> {
+    let is_bytes = ty
+        .is_byte_slice(bundle)
+        .map_err(|e| PayloadTextError::Decode(e.into()))?;
+    if is_bytes {
+        let item = bytes
+            .iter()
+            .map(|b| ValueOwned::Numeric(NumericValue::U8(*b)));
+        return Ok(ValueOwned::Vec(item.collect()));
+    }
+    ValueOwned::des_shrink_wrap_dyn(bytes, ty, bundle)
+        .map_err(|e| PayloadTextError::Decode(e.into()))
 }
 
 /// A writer that keeps the first `max` bytes and refuses the rest.

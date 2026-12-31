@@ -105,12 +105,11 @@ pub use visitor::{visit, visit_mut};
 pub mod writer;
 
 use shrink_wrap::prelude::*;
-pub use ww_numeric::{NumericAnyType, NumericBaseType};
+pub use ww_numeric::{NumericAnyType, NumericBaseType, NumericValue};
 use ww_version::{CompactVersion, FullVersion, VersionTriplet, WireVersion};
 
 #[cfg(feature = "std")]
 use ww_numeric::NumericAnyTypeOwned;
-use ww_numeric::NumericValue;
 #[cfg(feature = "std")]
 use ww_version::FullVersionOwned;
 

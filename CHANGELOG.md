@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The text of an approval shows the bytes sent to a sink of bytes, not "not readable" (SRV-93). See `wire_weaver`.
+
 ## [0.33.0] - 2026-12-31
 
 - Breaking: requests to one CAN board return its answer as a typed error (CBUS-27). See `wire_weaver_client`, `ww_chorus`.

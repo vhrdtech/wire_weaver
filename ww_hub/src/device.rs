@@ -1305,10 +1305,12 @@ impl State {
         check: Option<ForwardCheck>,
     ) -> Result<(), ()> {
         let tag = match (seq, purpose) {
-            // a level its program disarmed is disarmed, also when the program leaves right after
-            (0, Purpose::Shared | Purpose::Observe(..) | Purpose::Level(Asked::Gone)) => HUB_OWN,
+            (0, Purpose::Shared | Purpose::Observe(..)) => HUB_OWN,
             (0, _) if id == HUB_ITSELF => HUB_OWN,
-            (0, _) => ForwardTag::Unanswered(direct_tag(id, 0)),
+            // a disarm gets a seq on the device also when the client gave none: the device may refuse it
+            (0, purpose) if !matches!(purpose, Purpose::Level(Asked::Disarm(_))) => {
+                ForwardTag::Unanswered(direct_tag(id, 0))
+            }
             (_, Purpose::Plain) => ForwardTag::Answered(direct_tag(id, seq)),
             (_, purpose) => {
                 let tag = self.next_tag;
@@ -1482,7 +1484,8 @@ impl State {
                         .pending
                         .get(tag)
                         .filter(|p| p.tunnel == tunnel && !matches!(p.purpose, Purpose::Introspect))
-                        .map(|p| p.seq),
+                        .map(|p| p.seq)
+                        .filter(|seq| *seq != 0),
                 }?;
                 Some(ww_hub_api::SeqMap {
                     device: UNib32(*device),
@@ -1498,13 +1501,15 @@ impl State {
         };
         let (tunnel, seq) = (pending.tunnel, pending.seq);
         let introspect = matches!(pending.purpose, Purpose::Introspect);
+        // the hub asked for this answer, the program didn't
+        let is_unasked = seq == 0 && matches!(pending.purpose, Purpose::Level(_));
         let Some((_, rest)) = envelope::split_seq(&event) else {
             return Ok(());
         };
         if introspect && let Introspect::Fetching { events, .. } = &mut self.introspect {
             events.push(rest)?;
         }
-        if let Some(queue) = self.tunnels.get(&tunnel) {
+        if !is_unasked && let Some(queue) = self.tunnels.get(&tunnel) {
             queue.push(Kind::Data2, envelope::with_seq(seq, rest));
         }
         if !last {

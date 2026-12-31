@@ -376,22 +376,17 @@ fn a_disarm_that_waits_is_made_up_for() {
 /// The safe values are not written before the device says so.
 #[test]
 fn a_disarmed_level_is_free_once_the_device_answered() {
-    for answer in [kept(2), not_armed(2, NotArmed::UnknownId)] {
+    let answers = [kept(2), not_armed(2, NotArmed::UnknownId)];
+    // the hub asks for an answer also when the program gives no seq
+    for (seq, answer) in [(2, &answers[0]), (2, &answers[1]), (0, &answers[0])] {
         let mut levels = armed(1);
-        let asked = levels.sent(1, &disarm(2, End::Closed)).unwrap();
+        let asked = levels.sent(1, &disarm(seq, End::Closed)).unwrap();
         assert!(is_armed(&levels));
         assert_eq!(levels.standing().len(), 1);
-        levels.answered(asked, &answer);
+        levels.answered(asked, answer);
         assert!(!is_armed(&levels));
         assert!(levels.standing().is_empty());
     }
-    // nobody answers a request without a seq
-    let mut levels = armed(1);
-    assert!(matches!(
-        levels.sent(1, &disarm(0, End::Closed)),
-        Some(Asked::Gone)
-    ));
-    assert!(!is_armed(&levels));
 }
 
 /// The answer to the disarm comes after the next arm went out.

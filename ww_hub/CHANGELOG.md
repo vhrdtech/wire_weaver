@@ -11,6 +11,7 @@
 - A stream the device ends while a client opens it again still opens, also for the clients that waited (SRV-29).
 - Introspection of a mount slot reaches the mounted API; the hub answered with the device's own API (SRV-29).
 - A stream whose only client leaves before the device answers its open is closed on the device (SRV-29).
+- A level disarmed without a seq stays listed as armed until the device confirms the end (SRV-122).
 - A level whose disarm fails after its program left is ended as lost (SRV-122).
 - A level that ended before a refused repeated arm is no longer listed as armed (SRV-122).
 - A refusal of a program's very first request to a device is no longer lost (SRV-29).

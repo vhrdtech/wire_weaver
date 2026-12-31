@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Two rare races around the end of an arming are closed (SRV-122). See `wire_weaver_client`, `ww_hub`.
+
 ## [0.31.0] - 2026-12-31
 
 - A type that leaves with a removed enum variant needs no new wire line any more (EVO-120). See `wire_weaver_evolution`.

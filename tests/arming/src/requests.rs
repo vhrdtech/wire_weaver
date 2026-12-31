@@ -32,6 +32,8 @@ pub const LASER: &[u32] = &[2, 1];
 pub const MOTOR_ON: &[u32] = &[0, 1];
 pub const AXIS_0_COMMIT: &[u32] = &[1, 0];
 pub const AXIS_0_SPEED: &[u32] = &[1, 0, 1];
+pub const AXIS_0_PLAN: &[u32] = &[1, 0, 5];
+pub const AXIS_0_LAMP: &[u32] = &[1, 0, 7, 0];
 pub const AXIS_0_JOG: &[u32] = &[1, 0, 3];
 pub const AXIS_1_JOG: &[u32] = &[1, 1, 3];
 pub const LASER_POWER: &[u32] = &[2, 0];
@@ -175,10 +177,9 @@ pub fn observe_state(seq: u32, level: &[u32]) -> Vec<u8> {
     request.finish().unwrap().to_vec()
 }
 
-/// Calls all three methods of a level's arming in one request.
-pub fn call_all(seq: u32, level: &[u32]) -> Vec<u8> {
-    let path = indices(level);
-    let methods = indices(&[0, 1, 2]);
+/// Any request to an item.
+pub fn of_kind(seq: u32, path: &[u32], kind: RequestKind<'_>) -> Vec<u8> {
+    let path = indices(path);
     let request = Request {
         seq: UVlq32Backfill(0),
         priority: Priority::NORMAL.to_wire(),
@@ -186,15 +187,25 @@ pub fn call_all(seq: u32, level: &[u32]) -> Vec<u8> {
         path_kind: PathKind::Absolute {
             path: RefVec::Slice { slice: &path },
         },
-        kind: RequestKind::MultiCall {
-            multi_idx: MultiIndex::List(RefVec::Slice { slice: &methods }),
-            in_each_array_id: None,
-            multi_args: MultiArgs::Same(RefVec::Slice { slice: &[] }),
-        },
+        kind,
     };
     let mut buf = [0; 128];
     let len = request.to_ww_bytes(&mut buf).unwrap().len();
+    if seq == 0 {
+        return buf[..len].to_vec();
+    }
     Request::set_seq(&mut buf[..len], seq).unwrap().to_vec()
+}
+
+/// Calls all three methods of a level's arming in one request.
+pub fn call_all(seq: u32, level: &[u32]) -> Vec<u8> {
+    let methods = indices(&[0, 1, 2]);
+    let kind = RequestKind::MultiCall {
+        multi_idx: MultiIndex::List(RefVec::Slice { slice: &methods }),
+        in_each_array_id: None,
+        multi_args: MultiArgs::Same(RefVec::Slice { slice: &[] }),
+    };
+    of_kind(seq, level, kind)
 }
 
 /// What a host sends to set up its link.

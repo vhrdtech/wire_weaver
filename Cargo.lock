@@ -152,6 +152,7 @@ dependencies = [
  "wire_weaver_core",
  "ww_arming",
  "ww_byte_stream",
+ "ww_chorus",
  "ww_client_server",
  "ww_device",
  "ww_hub",

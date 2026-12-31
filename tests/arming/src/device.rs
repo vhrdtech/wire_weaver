@@ -24,16 +24,16 @@ pub const SEND_MS: u64 = 250;
 /// What is between the hosts and a server: whole messages, each with its host.
 #[derive(Default)]
 pub struct Wire {
-    up: bool,
+    pub up: bool,
     /// No host reads any more: a write waits until [SEND_MS] are over
     pub stuck: bool,
     /// Such a write never ends by itself
     pub waits_forever: bool,
-    to_device: VecDeque<(u8, u8, Vec<u8>)>,
-    to_hosts: Vec<(u8, u8, Vec<u8>)>,
+    pub to_device: VecDeque<(u8, u8, Vec<u8>)>,
+    pub to_hosts: Vec<(u8, u8, Vec<u8>)>,
 }
 
-type SharedWire = Rc<RefCell<Wire>>;
+pub type SharedWire = Rc<RefCell<Wire>>;
 
 pub struct Rx {
     wire: SharedWire,
@@ -156,7 +156,7 @@ impl Clock for HandClock {
 }
 
 /// Runs a future to its end, a millisecond between its polls.
-fn finish<F: Future>(future: F, clock: &HandClock) -> F::Output {
+pub fn finish<F: Future>(future: F, clock: &HandClock) -> F::Output {
     let mut future = pin!(future);
     for _ in 0..10_000 {
         if let Poll::Ready(out) = poll(future.as_mut()) {
@@ -167,7 +167,7 @@ fn finish<F: Future>(future: F, clock: &HandClock) -> F::Output {
     panic!("it never ends");
 }
 
-fn poll<F: Future>(future: std::pin::Pin<&mut F>) -> Poll<F::Output> {
+pub fn poll<F: Future>(future: std::pin::Pin<&mut F>) -> Poll<F::Output> {
     future.poll(&mut Context::from_waker(Waker::noop()))
 }
 
@@ -189,11 +189,21 @@ pub fn config() -> LinkConfig<'static> {
     config
 }
 
-type Shared = Box<dyn Fn() -> SharedTime>;
+pub type Shared = Box<dyn Fn() -> SharedTime>;
 type Queues = Waiting<'static, Timed<'static, Shared, 4, 256>, 8, 512>;
 type TestServer = Server<'static, Tx, Rx, HandClock, (), 2, WithArms<Queues, PLACES>>;
 
-fn server(wire: &SharedWire, clock: &HandClock, arms: &'static MachineArms) -> TestServer {
+/// The clock of the hosts, for requests that run at a time.
+pub fn shared_time(clock: &HandClock) -> Shared {
+    let time = clock.clone();
+    Box::new(move || SharedTime::Locked(UnixMicros::from_raw((EPOCH_MS + time.ms()) * 1000)))
+}
+
+/// A server on `wire` without a queue, a bus or levels.
+pub fn bare_server(
+    wire: &SharedWire,
+    clock: &HandClock,
+) -> Server<'static, Tx, Rx, HandClock, (), 2, NoTimed> {
     let tx = Tx {
         wire: wire.clone(),
         clock: clock.clone(),
@@ -203,14 +213,13 @@ fn server(wire: &SharedWire, clock: &HandClock, arms: &'static MachineArms) -> T
         wire: wire.clone(),
         current: None,
     };
-    let time = clock.clone();
-    let shared: Shared =
-        Box::new(move || SharedTime::Locked(UnixMicros::from_raw((EPOCH_MS + time.ms()) * 1000)));
     let (scratch, events) = (leak([0; 512]), leak([0; 512]));
-    let server: Server<'static, Tx, Rx, HandClock, (), 2, NoTimed> =
-        Server::new(config(), tx, rx, clock.clone(), scratch, events).with_sessions::<2>();
-    server
-        .with_timed(leak(AtQueue::<4, 256>::new()), shared)
+    Server::new(config(), tx, rx, clock.clone(), scratch, events).with_sessions::<2>()
+}
+
+fn server(wire: &SharedWire, clock: &HandClock, arms: &'static MachineArms) -> TestServer {
+    bare_server(wire, clock)
+        .with_timed(leak(AtQueue::<4, 256>::new()), shared_time(clock))
         .with_waiting(leak(RequestQueue::<8, 512>::new()))
         .with_arming(arms)
 }
@@ -273,21 +282,52 @@ impl Device {
 
     pub fn start(&mut self) {
         use wire_weaver::lifecycle::{ResetCause, Start};
-        let start = Start {
-            cause: ResetCause::Software,
-            was_held: true,
+        let (server, backend) = (&mut self.servers[0], &mut self.machine);
+        let action = async {
+            // --8<-- [start:start]
+            let start = Start {
+                cause: ResetCause::Software,
+                was_held: true,
+            };
+            server.on_device_start(start, backend).await;
+            // --8<-- [end:start]
         };
-        let server = &mut self.servers[0];
-        finish(
-            server.on_device_start(start, &mut self.machine),
-            &self.clock,
-        );
+        finish(action, &self.clock);
     }
 
     pub fn go_down(&mut self) {
         let server = &mut self.servers[0];
         let why = wire_weaver::lifecycle::GoingDown::Reboot;
         finish(server.on_going_down(why, &mut self.machine), &self.clock);
+    }
+
+    /// What a firmware does before it resets the chip.
+    pub fn before_reset(&mut self) {
+        use wire_weaver::lifecycle::GoingDown;
+        use ww_device::ww_link::DisconnectReason;
+        let (server, backend) = (&mut self.servers[0], &mut self.machine);
+        let action = async {
+            // --8<-- [start:going_down]
+            server.on_going_down(GoingDown::Reboot, backend).await;
+            server.disconnect(DisconnectReason::RequestByUser).await;
+            // --8<-- [end:going_down]
+        };
+        finish(action, &self.clock);
+    }
+
+    /// The host says goodbye, without a word about its levels.
+    pub fn disconnect(&mut self, host: Host) {
+        use ww_device::ww_link::{DisconnectReason, Role};
+        let (from, reason) = (Role::Host, DisconnectReason::RequestByUser);
+        self.push(host, &Message::Disconnect { from, reason });
+        self.run();
+    }
+
+    /// Every message that the hosts got.
+    pub fn sent(&self) -> Vec<(u8, Vec<u8>)> {
+        let wires = self.wires.iter();
+        let sent = wires.flat_map(|wire| wire.borrow().to_hosts.clone());
+        sent.map(|(_, kind, message)| (kind, message)).collect()
     }
 
     /// Both servers give up a write that takes longer than [SEND_MS], the medium no longer does.

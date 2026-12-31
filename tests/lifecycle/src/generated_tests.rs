@@ -243,7 +243,7 @@ fn the_refusal_says_that_a_hold_is_missing() {
     let mut m = Machine::new();
     let refusal = event(&mut m, &request([AXIS, 0, JOG], CALL)).unwrap();
     let e = format!("{:?}", refusal.result.unwrap_err());
-    assert!(e.contains("needs a hold"), "{e}");
+    assert!(e.contains("not armed"), "{e}");
 }
 
 #[test]

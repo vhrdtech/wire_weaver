@@ -119,13 +119,13 @@ pub(crate) struct ImplExtArgs {
     #[darling(default)]
     pub(crate) staged_elements: usize,
 
-    /// Elements of each array of levels with a `#[lifecycle(..)]` or `#[safe(..)]` that can be held or brought to
-    /// their safe state (SRV-118), 0: the default (4). Elements past them can't be held.
+    /// Elements of each array of levels with a `#[lifecycle(..)]` or `#[safe(..)]` that can be armed or brought to
+    /// their safe state (SRV-122), 0: the default (4). Elements past them can't be armed.
     #[darling(default)]
     pub(crate) hold_elements: usize,
 
-    /// `false`: no level of this server can be held (SRV-118). An optional hold then costs nothing, and what acts at a
-    /// level that requires one is always refused. Default `true`.
+    /// `false`: no level of this server can be armed (SRV-122). A level with `hold = optional` then costs nothing, and
+    /// what acts at one with `hold = required` is always refused. Default `true`.
     #[darling(default)]
     pub(crate) holds: Option<bool>,
 

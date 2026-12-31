@@ -339,7 +339,7 @@ pub fn reply_event(
     })
 }
 
-/// Refuses what acts at a level that requires a hold, on a server without holds (SRV-118): written at `before`.
+/// Refuses what acts at a level that must be armed, on a server without armed levels (SRV-122): written at `before`.
 #[cold]
 #[inline(never)]
 pub fn write_needs_hold(wr: &mut BufWriter<'_>, before: &BufWriterState) -> WrAction {
@@ -381,7 +381,7 @@ pub fn own_request() -> Request<'static> {
     }
 }
 
-/// `write_start_values` of a server without holds (SRV-118) could not write every value.
+/// `write_start_values` of a server without armed levels (SRV-122) could not write every value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StartNotWritten {
     /// The first property it is about, `supply.voltage`.

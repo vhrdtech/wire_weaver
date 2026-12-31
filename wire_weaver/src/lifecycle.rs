@@ -1,5 +1,5 @@
 //! What a device does with a trait level when the program in charge of it goes away, the device is about to restart,
-//! or it starts (SRV-118): the contract between a driver, the generated server and the device's event loop.
+//! or it starts (API-85): the contract between a driver, the generated server and the device's event loop.
 //!
 //! - A driver whose level has `steps = ".."` in its `#[lifecycle(..)]` implements [Lifecycle].
 //! - The generated server of an API with a declaration implements [Levels]: which levels there are, what their steps

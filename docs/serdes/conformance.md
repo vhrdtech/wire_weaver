@@ -253,11 +253,15 @@ mark then. Leaving it is harmless, but never reuse it for a later, unrelated cha
 
 ### Withdrawing a case
 
-A case can't simply be deleted either. When a wire feature goes before any release, no device or host speaks it,
-and its case moves to the corpus's top-level `withdrawn` list as `{"name": ..., "reason": "ID / reason"}`. The
-reason names the `FEATURES.md` item that went, which moves to *Dropped and superseded*. The guard then lets the
-sealed case disappear, but the name stays taken: a case of that name fails while it is withdrawn. A feature that
-reached a release is never withdrawn: its bytes stay, and its removal is a breaking `EVO-n` change.
+A case can't simply be deleted either. When a wire feature goes, its case moves to the corpus's top-level `withdrawn`
+list as `{"name": ..., "reason": "ID / reason"}`. The reason names the `FEATURES.md` item that went, which moves to
+*Dropped and superseded*. The guard then lets the sealed case disappear, but the name stays taken: a case of that name
+fails while it is withdrawn.
+
+The removal of a feature that reached a release is a wire break. Its entry has `"released": true`, and the guard accepts
+only a reason that names the `EVO-n` item of the break. Devices and hosts with that feature are still out there, so the
+numbers it used stay reserved. Where such a peer can still send the old bytes, a `decode` case under a new name keeps
+them and says what they read as now: `client_server.request.hold_of_an_older_host` reads as an unknown kind.
 
 ## Coverage guard
 

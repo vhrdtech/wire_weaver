@@ -8,7 +8,7 @@
 pub mod builder;
 pub mod dispatch;
 pub mod err_seq;
-#[cfg(any(feature = "lifecycle", feature = "mounts"))]
+#[cfg(feature = "mounts")]
 pub mod extended;
 pub mod forwarded;
 pub mod held;
@@ -179,8 +179,8 @@ macro_rules! __ww_require_streams {
     };
 }
 
-/// Called by a server of an API whose levels can be held or have safe values (SRV-118): a compile error that says what
-/// to turn on when this crate is built without its `lifecycle` feature.
+/// Called by a server of an API whose levels can be armed or have safe values (SRV-122): a compile error that says what
+/// to turn on when this crate is built without its `hold-terms` feature.
 #[cfg(feature = "hold-terms")]
 #[doc(hidden)]
 #[macro_export]
@@ -194,8 +194,8 @@ macro_rules! __ww_require_lifecycle {
 macro_rules! __ww_require_lifecycle {
     () => {
         compile_error!(
-            "this API has `#[lifecycle(..)]` or `#[safe(..)]`, which needs the `hold-terms` feature of ww_client_server: \
-             add `features = [\"arming\"]` to the firmware's ww_device dependency (it turns on the \
+            "this API has `#[lifecycle(..)]` or `#[safe(..)]`, which needs the `hold-terms` feature of \
+             ww_client_server: add `features = [\"arming\"]` to the firmware's ww_device dependency (it turns on the \
              other; hosts have it through `std`)"
         );
     };
@@ -225,9 +225,6 @@ pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 3);
 /// `ExtendedKind::InMount`, commits that name the load of their values with `ExtendedKind::InLoad`, and the error kind
 /// `MountChanged`.
 pub const MOUNT_TAGS_SINCE: WireVersion = WireVersion::new(3, 3);
-
-/// The wire version that added holds on trait levels (SRV-118): [RequestKind::Extended] with `ExtendedKind::Hold`.
-pub const HOLD_SINCE: WireVersion = WireVersion::new(3, 2);
 
 /// The wire version that added staged and timed actions (API-66): [RequestKind::Commit], [RequestKind::At],
 /// [EventKind::Queued] and the error kinds `ClockNotLocked` and `AtQueueFull`.
@@ -508,10 +505,10 @@ pub enum RequestKind<'i> {
     /// A kind past the last free number: 15 is the escape, new kinds go into [ExtendedKind] from now on.
     ///
     /// `op` is decoded when it is read: the same bytes as a plain [ExtendedKind]. A firmware without any of them (the
-    /// features `lifecycle` and `mounts`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer
+    /// feature `mounts`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer
     /// is the same as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported]. A kind of another feature
     /// widens the `cfg` of this variant.
-    #[cfg(any(feature = "lifecycle", feature = "mounts"))]
+    #[cfg(feature = "mounts")]
     Extended {
         op: RefBox<'i, extended::ExtendedKind<'i>>,
     } = 15,
@@ -860,9 +857,9 @@ impl PathKind<'_> {
     }
 }
 
-/// What acts at a level that requires a hold is refused with while it has none.
+/// What acts at a level that must be armed is refused with while it is not.
 pub(crate) fn needs_hold() -> Error<'static> {
-    let reason = Detail::text("needs a hold");
+    let reason = Detail::text("not armed");
     let kind = ErrorKind::Common(CommonError::WrongState { reason });
     Error::new(err_seq::HOLD_REQUIRED, kind)
 }
@@ -1220,7 +1217,7 @@ impl RequestKind<'_> {
             #[cfg(feature = "timed")]
             RequestKind::At { .. } => EventKindDiscriminants::Queued,
             // of a request into a mount slot too: what it is answered with is up to the kind inside
-            #[cfg(any(feature = "lifecycle", feature = "mounts"))]
+            #[cfg(feature = "mounts")]
             RequestKind::Extended { .. } => EventKindDiscriminants::Value,
             // not answered: acknowledged by sideband, only an error comes back
             #[cfg(feature = "streams")]
@@ -1355,16 +1352,16 @@ impl RequestKind<'_> {
 impl<'i> Request<'i> {
     /// The request a dispatcher serves: a [RequestKind::At] for [AT_ONCE](timed::AT_ONCE) turned into what it does,
     /// any other into [RequestKind::Unknown], for nothing in front of the dispatcher keeps it until its time. A
-    /// [RequestKind::Extended] too: what serves holds stands in front of the dispatcher and answers it there. Without
-    /// the features `timed`, `lifecycle` and `mounts` a plain copy.
+    /// [RequestKind::Extended] too: only a server with mount slots serves one. Without the features `timed` and `mounts`
+    /// a plain copy.
     #[inline(always)]
     #[cfg_attr(
-        not(any(feature = "lifecycle", feature = "mounts")),
+        not(feature = "mounts"),
         expect(unused_mut, reason = "changed in place")
     )]
     pub fn at_once(self) -> Result<Request<'i>, shrink_wrap::Error> {
         let mut request = self.due()?;
-        #[cfg(any(feature = "lifecycle", feature = "mounts"))]
+        #[cfg(feature = "mounts")]
         if let RequestKind::Extended { .. } = &request.kind {
             request.kind = RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT);
         }
@@ -1648,7 +1645,7 @@ mod tests {
 
     #[test]
     fn mount_changed_reaches_only_clients_that_read_it() {
-        for client in [None, Some(HOLD_SINCE)] {
+        for client in [None, Some(WireVersion::new(3, 2))] {
             assert!(matches!(
                 ErrorKind::MountChanged.for_client(client),
                 ErrorKind::UserStr("another module is mounted there now: rebuild this program")

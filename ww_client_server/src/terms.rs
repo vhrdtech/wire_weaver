@@ -1,5 +1,5 @@
-//! What the two ways of a program to be in charge of a trait level have in common: [hold requests](crate::hold)
-//! (SRV-118) and the trait `ww_arming::Arming` (SRV-122). A device refuses, cuts names and answers the same for both.
+//! The terms of a program in charge of a trait level, which arms it through the trait `ww_arming::Arming` (SRV-122): how
+//! a device refuses, cuts names and answers.
 
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{BufWriter, UNib32};
@@ -11,16 +11,16 @@ use ww_si::{Fixed, prefix::One};
 use crate::builder::{EventBuilder, EventKindBuilder};
 use crate::{Error, ErrorKind, EventKindDiscriminants, err_seq};
 
-/// Bytes a device keeps of a holder's name, a longer one is cut at a character.
+/// Bytes a device keeps of a program's name, a longer one is cut at a character.
 pub const HOLDER_NAME_LEN_MAX: usize = 16;
 
-/// The shortest hold time a device grants: a shorter one asked for becomes this one.
+/// The shortest time a device grants: a shorter one asked for becomes this one.
 pub const HOLD_TIME_MIN: Millis<u32> = Millis::new(10);
 
 /// A count of writes or errors.
 pub type ItemCount = Fixed<Item, One, UNib32>;
 
-/// Whether a level goes to its safe state when its holder is lost.
+/// Whether a level goes to its safe state when its program is lost.
 #[derive_shrink_wrap(
     borrowed,
     owned(feature = "std"),
@@ -37,13 +37,13 @@ pub enum WithoutHost {
 /// Why a device refuses to give a level to a program, or a request for a level that a program has or must have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HoldRefusal<'i> {
-    /// No program can have the level, or the operation is one this device doesn't know.
+    /// No program can have the level, or this device doesn't know the operation.
     NotSupported,
-    /// Another program has the hold, or the level is on its way to its safe state after this one.
+    /// Another program has the level, or the level is on its way to its safe state after this one.
     InUse { by: &'i str },
     /// The program leaves the outputs on where the level must not run without a host.
     LeaveNotAllowed,
-    /// The level needs a hold for this request and has none.
+    /// The level must be armed for this request and is not.
     Required,
 }
 

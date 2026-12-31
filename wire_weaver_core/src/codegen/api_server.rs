@@ -80,11 +80,11 @@ pub struct GenServerConfig {
     /// Elements of each `#[staged]` property under resource arrays that wait for a commit at the same time (API-66),
     /// `staged_elements = K`; None: 4.
     pub staged_elements: Option<usize>,
-    /// Elements of each array of levels that can be held or brought to their safe state (SRV-118),
+    /// Elements of each array of levels that can be armed or brought to their safe state (SRV-122),
     /// `hold_elements = K`; None: 4.
     pub hold_elements: Option<usize>,
-    /// Whether levels can be held (SRV-118), `holds = false`: no check in front of the items of a level whose hold is
-    /// optional, and everything that acts at one that requires a hold is refused.
+    /// Whether levels can be armed (SRV-122), `holds = false`: no check in front of the items of a level with
+    /// `hold = optional`, and everything that acts at one with `hold = required` is refused.
     pub holds: bool,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
@@ -223,11 +223,11 @@ pub struct GenServerConfigRaw {
     /// Elements of each `#[staged]` property under resource arrays that wait for a commit at the same time (API-66),
     /// `staged_elements = K`; None: 4.
     pub staged_elements: Option<usize>,
-    /// Elements of each array of levels that can be held or brought to their safe state (SRV-118),
+    /// Elements of each array of levels that can be armed or brought to their safe state (SRV-122),
     /// `hold_elements = K`; None: 4.
     pub hold_elements: Option<usize>,
-    /// Whether levels can be held (SRV-118), `holds = false`: no check in front of the items of a level whose hold is
-    /// optional, and everything that acts at one that requires a hold is refused.
+    /// Whether levels can be armed (SRV-122), `holds = false`: no check in front of the items of a level with
+    /// `hold = optional`, and everything that acts at one with `hold = required` is refused.
     pub holds: bool,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
@@ -242,7 +242,7 @@ pub struct GenServerConfigRaw {
     pub global_paths: GlobalPaths,
     /// The valid indices of resource arrays come from `async fn valid_indices_..(&self, cx: &CallContext, ..) ->
     /// Result<ValidIndicesOwned, Failure>`, with the request's call context: what `serve_trait` generates from the
-    /// local traits (CLT-58). Needs `use_async`. The end of a hold (SRV-118) can't ask them, so such a server leaves
+    /// local traits (CLT-58). Needs `use_async`. The end of an arming (SRV-122) can't ask them, so such a server leaves
     /// credit sinks under an array open then, and its safe values go to elements it may not have.
     pub async_valid_indices: bool,
     /// The `keys` stream of a `keyed!` array is opened, closed and given sideband by handlers, as a plain stream is

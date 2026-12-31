@@ -141,8 +141,8 @@ pub enum ApiCommand {
         #[arg(long)]
         no_observe_samples: bool,
 
-        /// No level of this firmware can be held (SRV-118): `holds = false` in ww_codegen!, no table of holds. An
-        /// optional hold then costs nothing, what acts at a level that requires one is refused
+        /// No level of this firmware can be armed (SRV-122): `holds = false` in ww_codegen!, no table of armed levels. What
+        /// acts at a level with `hold = required` is then refused, one with `hold = optional` costs nothing
         #[arg(long)]
         no_holds: bool,
 

@@ -117,8 +117,8 @@ fn the_rest_is_served() {
     );
 }
 
-/// SRV-118: `ww_client_server` is built without `lifecycle` too, and code generated for holds refuses to compile then.
-/// So this server has none of it, and answers a hold as any request it doesn't know.
+/// `ww_client_server` is built without `hold-terms` too, and code generated for armed levels refuses to compile then. So
+/// this server has none of it, and answers the hold of an older host as any request it doesn't know (SRV-118).
 #[test]
 #[ignore = "needs ww_client_server without multi and streams, which a workspace build turns on: just test-lean-server"]
 fn a_server_without_a_declaration_has_no_holds() {
@@ -127,13 +127,13 @@ fn a_server_without_a_declaration_has_no_holds() {
         0,
         "no state is generated for it"
     );
-    for name in ["hold_take", "hold_feed", "extended_unknown"] {
+    for name in ["hold_of_an_older_host", "extended_unknown"] {
         let request = corpus(&format!("client_server.request.{name}"));
         let kind = Request::from_ww_bytes(&request).unwrap().kind;
         assert!(matches!(kind, RequestKind::Unknown(15)), "{LEAN}: {kind:?}");
     }
     // the corpus' holds have no seq: with one, the refusal comes back
-    let mut request = corpus("client_server.request.hold_take");
+    let mut request = corpus("client_server.request.hold_of_an_older_host");
     let len = request.len();
     let request = Request::set_seq(&mut request[..len], 1).unwrap().to_vec();
     let mut scratch = [0u8; 64];

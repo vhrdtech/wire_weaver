@@ -1,4 +1,4 @@
-//! `write_start_values` of a server without holds (SRV-118): what a table of holds would write when the device starts.
+//! `write_start_values` of a server without armed levels (SRV-122): what their table would write when the device starts.
 //!
 //! The values go to the handlers past the checks of the levels, a parent's before its children's. Every valid element
 //! of an array gets its value: without a table there are no places to run out of.

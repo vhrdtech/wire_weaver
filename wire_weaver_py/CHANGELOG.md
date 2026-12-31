@@ -36,6 +36,7 @@
 
 ### Breaking
 
+- `hold()` and `HoldLost` are gone: use `with level.arm(who):` and catch `ArmingLost` (SRV-118).
 - `float()` of a `Quantity` with a unit raises `TypeError`: write `q.number`, or `float(q / ww.Quantity("1 mV"))` for another unit (TOOL-46).
 - The wheel crate `wire_weaver_wheel` (with `pyproject.toml`, the Python package and its tests) moved to vhrdtech/ww_tools; this crate stays the library it wraps.
 - `RemoteError.common` comes from the protocol's common error event only (STD-16): an error of the API's own never has a common part, `decode_return` returns the API's `Err` as before.

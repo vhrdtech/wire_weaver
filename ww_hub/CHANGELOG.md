@@ -56,6 +56,8 @@
 
 ### Breaking
 
+- The hub names and ends no holds any more: a program arms a level through `ww_arming::Arming`, shown by `Hub::armed` (SRV-118).
+- Requests after the end of an arming are refused with "its arming ended", not "its hold ended" (SRV-122).
 - Tunnels carry answers on Data2 and `DeviceLoopback`: update the hub with its programs (EVO-113).
 - A program hosting the hub links no TLS stack; it fetches snapshots only with `wire_weaver_client`'s `snapshot_fetch` on (SRV-28).
 

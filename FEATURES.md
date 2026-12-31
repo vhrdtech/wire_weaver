@@ -324,7 +324,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **API-85 Declared lifecycle of a level** — `#[lifecycle(hold = .., time = .., steps = ..)]` on a trait or a
   `ww_impl!` says how a level is held and brought to rest, `#[safe(..)]` on a property which value it takes then. Both
   are in the API model, and `wire_weaver::lifecycle` has the traits. The generated server has `Levels`, the accessors
-  and the checks of holds, and nothing without a declaration. `ww api check`, `ww api diff` and the evolution rules know
+  and the checks of armed levels, and nothing without a declaration. `ww api check`, `ww api diff` and the evolution rules know
   declarations. Page: `docs/advanced/lifecycle.md`. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`,
   `tests/lifecycle_api`, `wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
 - ✅ **SRV-61 Global ids for our own traits** — The API traits of vhrdtech and romixlab projects and the framework's
@@ -914,17 +914,6 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   it after 10 s, a server at the ping after that. Other media, WebSocket clients and `ww_device::Server` still count
   whole messages only. `Server::on_end` tells the host why each connection ended. Pointers: `ww_byte_stream`
   (`MessageReader::received`), `ww_device` (`DeviceLink::on_bytes`), `tests/host_server` (`slow_link`).
-- 🚧 **SRV-118 Holds on trait levels** — a program holds a level and gives signs of life; the device ends the hold when
-  they stop. `ww_device`'s `Holds` takes, feeds, ends and describes holds, and the client, the hub and `ww lifecycle
-  show`, `ww lifecycle test` and `ww hold` speak them. A level whose hold ended drops what waits, runs its steps, and
-  writes the holder's and the declared values; a session with a hold is never evicted. A client's `Hold` feeds itself,
-  outlives a reconnect and says when it is lost, in Python too. The hub drops a gone program's queued requests before it
-  ends its hold, and lists and ends holders. Firmware clients hold too. A small firmware leaves out the holder's own
-  values and the detailed report (`SmallHolds`), or takes no holds at all (`holds = false`).
-  Missing: holds of the bus client (`embedded_bus`).
-  Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `ww_device/src/client/hold.rs`,
-  `tests/lifecycle`, `tests/board_peers`. Pages and example: `docs/advanced/holds.md`, `docs/advanced/lifecycle.md`,
-  `examples/bench_supply/examples/hold.rs`, `examples/bench_supply_py/hold.py`.
 - ✅ **SRV-121 Constant answers made at build time** — a handler or a `const` item gives `Encoded<T>`, bytes the build
   script made with the ordinary encoder, so the firmware links no encoder of `T` and keeps no second copy. A build
   script that knows `T` with other features doesn't compile, by the type's wire hash. Pointers:
@@ -932,8 +921,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `docs/api/constants.md`.
 - 🚧 **SRV-122 Levels armed through the trait `Arming`** — a level that mounts `ww_arming::Arming` is armed, pinged and
   disarmed with ordinary calls, and the device writes its safe values when the pings stop, with about half the flash of
-  a hold. `ww_device::arming` has the table, one deadline for each level, for async and blocking servers; `send-limit`
-  gives up a write to a host that no longer reads. A level without the trait costs nothing.
+  the hold requests before it (SRV-118). `ww_device::arming` has the table, one deadline for each level, for async and blocking servers; `send-limit`
+  gives up a write to a host that no longer reads. A level without the trait keeps its safe values at the
+  start and before a restart; an API without a declaration costs nothing.
   `Arms::armed` and `last_end` show the whole device. `ww_arming` is on `w1`.
   Generated clients have `arm(who)`, and `ww_hub_api`'s `Hub::armed` names, lists and stops armed programs.
   The client library tells the hub by itself; behind an older hub it goes on alone, with a warning.
@@ -949,12 +939,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Pointers: `ww_arming`, `ww_device/src/arming.rs`, `wire_weaver_client/src/client/arming.rs`, `ww_hub/src/arming.rs`,
   `ww_hub/src/device/arming_tests.rs`, `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
   `wire_weaver_client/src/client/declared.rs`, `ww_device/src/client/arming.rs`, `tests/board_peers`,
-  `wire_weaver_cli/src/cmd/guard.rs`, `wire_weaver_cli/src/cmd/lifecycle/armed.rs`, `wire_weaver_py/src/arming.rs`,
+  `wire_weaver_cli/src/cmd/arm.rs`, `wire_weaver_cli/src/cmd/lifecycle/armed.rs`, `wire_weaver_py/src/arming.rs`,
   `examples_mcu/fw_budget/src/arming.rs`, `examples_mcu/qemu_icount/arming_fw`.
-  Pages: `docs/advanced/arming.md`, holds in `docs/advanced/holds.md`.
-- 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
-  supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
-  module that leaves ends the hold.
+  Pages: `docs/advanced/arming.md`, `docs/advanced/lifecycle.md`.
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600
@@ -2451,6 +2438,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `Error::Unsupported` instead of silence. Losing `+observe` and another `+batched` stay breaks.
   [Streams and properties](docs/evolution/rules_api.md#streams-and-properties), tests `tests/observe_gained`,
   `wire_weaver_evolution` `tests::observe_gained`.
+- ✅ **EVO-119 The hold requests removed** · `v0.5.x` — Wire break of SRV-118 only, without a new line: a level is armed
+  through the trait `ww_arming::Arming` (SRV-122), whose calls are ordinary ones. Number 0 of `ExtendedKind`, the error
+  sites 81 and 82 and id 11 of `ww_hub_api`'s `Hub` stay reserved, so a device answers an older host's hold with
+  `OperationNotSupported`, and links between old and new sides still open. The eleven conformance cases
+  `client_server.request.hold_*` and `client_server.hold.*` are withdrawn; `client_server.request.hold_of_an_older_host`
+  keeps the bytes of one. `ww_client_server` goes to 0.3.0 and stays on w3.3 (EVO-120); its 0.2.0
+  snapshot keeps the hold types.
+  Tests: `tests/arming` `the_hold_requests_of_an_older_host_are_not_supported`, `tests/hub_reconnect/tests/skew.rs`.
 - ✅ **EVO-120 Types that leave with a removed variant** · `v0.5.x` — A removed type that only a removed variant used,
   directly or through other removed types, keeps the wire as the variant does: the enum's catch-all takes it. It breaks
   the crate alone (`Rule::TypeOfRemovedVariant`). A type that a trait, a settings group or a staying type uses, or that
@@ -3915,6 +3910,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - **STD-114 `ww_can_bus` typed numbers** — moved to ww_stdlib's own repository with its id: [vhrdtech/ww_stdlib FEATURES.md](https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md).
   its `.crate` archive on crates.io, or from the crate's repository.
 - **STD-9 Stubs, for later: `ww_spi`** — moved to ww_stdlib's own repository with its id: [vhrdtech/ww_stdlib FEATURES.md](https://github.com/vhrdtech/ww_stdlib/blob/main/FEATURES.md).
+- **SRV-118 Holds on trait levels** — superseded by SRV-122, levels armed through the trait `Arming`: the same protection
+  with ordinary calls and less flash. The hold requests, `ww_device::lifecycle`, `Hold` of the clients and `ww hold` are
+  gone (EVO-119). Not in SRV-122: a holder's own safe values, a hold inside another hold of one program, and the name and
+  error of each failed safe value. `#[lifecycle(..)]`, `#[safe(..)]` and `wire_weaver::lifecycle` stay (API-85).
+- **SRV-119 Holds into a mounted module** — superseded by SRV-122: a module serves the calls of `Arming` itself, so `ww arm
+  hub.motor` arms its level. Test `tests/mount_module/tests/it/ww.rs`.
 - **SRV-50 Server call gate** — removed before any release: a board with a rework its firmware doesn't know refuses to
   boot (STD-101), so nothing is left to gate. It was `ww_codegen!(.., call_gate = true)` with the refusal
   `ErrorKind::Refused(reason)` at error site 10; its conformance case `client_server.error.refused` is withdrawn.

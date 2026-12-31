@@ -21,6 +21,10 @@
 
 ### Breaking
 
+- `ww hold` is gone: run the program with `ww arm LEVEL -- PROGRAM` (SRV-118).
+- `ww hub holds` and `ww hub end-hold` are gone: use `ww hub armed` and `ww hub disarm` (SRV-118).
+- `ww lifecycle show --json`: `last.failed` is a count; `failed_more`, `from_api` and `keeps_going` are gone (SRV-118).
+- `cmd::guard` is `cmd::arm::arm_while` and `cmd::hub_holds` is `cmd::hub_armed` (SRV-118).
 - `LevelView` has `arming` and `covered_by_arming`, `CheckView` has `checked`: code that builds them must set them (SRV-122).
 
 ### Features

@@ -135,7 +135,7 @@ pub trait WireWeaverAsyncApiBackend {
         Ok(None)
     }
 
-    /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (SRV-118): `Some(&mut
+    /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (API-85): `Some(&mut
     /// self.server)`. `None`, the default: nothing can be armed. Only a server with a table of armed levels asks
     /// (`ww_device::arming`).
     fn levels(&mut self) -> Option<&mut dyn lifecycle::Levels> {
@@ -236,7 +236,7 @@ pub trait WireWeaverApiBackend {
         Ok(None)
     }
 
-    /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (SRV-118): `Some(&mut
+    /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (API-85): `Some(&mut
     /// self.server)`. `None`, the default: nothing can be armed. Only a server with a table of armed levels asks
     /// (`ww_device::arming`).
     fn levels(&mut self) -> Option<&mut dyn lifecycle::Levels> {

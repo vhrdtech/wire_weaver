@@ -183,7 +183,7 @@ tv.hub                                 # the tree of the slot and of the API mou
 ```
 
 Write `api` for a resource of the mounted API that has a name of the slot or of a Python attribute, such as
-`tv.hub.api.presence`. Reads, writes, calls, streams, sinks, `observe()`, `arm()`, and `hold()` work as on the device's own
+`tv.hub.api.presence`. Reads, writes, calls, streams, sinks, `observe()`, and `arm()` work as on the device's own
 resources.
 
 - **Empty slot.** A resource of a slot with nothing mounted raises `ww.SlotEmpty`, a subclass of `WireWeaverError`. So

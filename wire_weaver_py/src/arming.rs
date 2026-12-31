@@ -9,9 +9,8 @@ use pyo3::types::PyTuple;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use wire_weaver_client::ww_arming::{End, Ended};
-use wire_weaver_client::ww_client_server::ErrorKindOwned;
 use wire_weaver_client::ww_si::Millis;
-use wire_weaver_client::{ArmingLoss, DynResource, Error};
+use wire_weaver_client::{ArmingLoss, DynResource};
 
 /// `ArmingLost` with when and why.
 pub(crate) fn lost_error(py: Python<'_>, lost: &wire_weaver_client::ArmingLost) -> PyErr {
@@ -50,36 +49,6 @@ fn name(res: &DynResource) -> &str {
         "" => "the API root",
         path => path,
     }
-}
-
-/// Refuses a hold on a level that the device arms instead. Where the level mounts the trait, the device is asked: a
-/// firmware that still serves holds there goes on serving them. The link answers that, also for a level in a slot that is
-/// empty now: the level itself says whether it is there.
-pub(crate) fn refuse_hold(py: Python<'_>, res: &DynResource, conn: &Conn) -> PyResult<()> {
-    if !res.can_arm() {
-        return Ok(());
-    }
-    let armed = || {
-        WireWeaverError::new_err(format!(
-            "'{}' is armed through the trait Arming, it takes no hold: use arm(who)",
-            name(res)
-        ))
-    };
-    let cmd = conn.client.cmd();
-    let described = res.prepare_hold(cmd, "").map_err(client_err)?.describe();
-    match py.detach(|| described.blocking_send()) {
-        Ok(description) if description.terms.is_some() => return Ok(()),
-        Ok(_) => {}
-        Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::OperationNotSupported) => {}
-        Err(e) => return Err(client_err(e)),
-    }
-    // an API that only names the trait has no such property
-    let state = res.arming().and_then(|arming| arming.child("state").ok());
-    if let Some(state) = state {
-        py.detach(|| state.read_blocking(cmd, None))
-            .map_err(client_err)?;
-    }
-    Err(armed())
 }
 
 /// Seconds as the time of an arming.
@@ -132,17 +101,8 @@ impl Armed {
         auto_ping: bool,
     ) -> PyResult<Self> {
         if !res.can_arm() {
-            let held = res
-                .item()
-                .and_then(|item| item.lifecycle(res.bundle()))
-                .is_some_and(|decl| decl.hold.is_some());
-            let hint = if held {
-                "; it takes holds: use hold(who)"
-            } else {
-                ""
-            };
             return Err(WireWeaverError::new_err(format!(
-                "'{}' can't be armed, the device serves no ww_arming::Arming there{hint}",
+                "'{}' can't be armed, the device serves no ww_arming::Arming there",
                 name(res)
             )));
         }

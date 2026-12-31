@@ -1,5 +1,5 @@
 """The program on the other side, a process of its own per test: `local_socket_server` of tests/local_socket, or the
-device with holds, `hold_pytest_device`, the one whose levels are armed, `examples/arming_pytest_device.rs` here,
+device whose levels are armed, `examples/arming_pytest_device.rs` here,
 the one with mount slots, `mount_pytest_device` of tests/mount_module, or the box that forwards to another program,
 `examples/forwarder_pytest_device.rs` here."""
 
@@ -27,11 +27,6 @@ def build(package, binary, kind="--bin"):
 @pytest.fixture(scope="session")
 def server_exe():
     return build("local_socket", "local_socket_server")
-
-
-@pytest.fixture(scope="session")
-def bench_exe():
-    return build("hold_pytest_device", "hold_pytest_device")
 
 
 @pytest.fixture(scope="session")
@@ -74,13 +69,6 @@ class Server:
 @pytest.fixture
 def server(server_exe, tmp_path):
     server = Server(server_exe, tmp_path / "scope.sock")
-    yield server
-    server.kill()
-
-
-@pytest.fixture
-def bench_server(bench_exe, tmp_path):
-    server = Server(bench_exe, tmp_path / "bench.sock")
     yield server
     server.kill()
 

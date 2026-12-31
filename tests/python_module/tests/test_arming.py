@@ -181,14 +181,9 @@ def test_a_second_block_on_an_arming_is_refused(rig):
     assert ended(rig.motor) == ("Closed", "bench")
 
 
-def test_a_level_that_is_armed_takes_no_hold(rig):
-    with pytest.raises(ww.WireWeaverError, match=r"use arm\(who\)"):
-        rig.motor.hold("bench")
-
-
-def test_a_level_that_only_has_holds_is_not_armed(bench):
-    with pytest.raises(ww.WireWeaverError, match=r"use hold\(who\)"):
-        bench.motor.arm("bench")
+def test_a_level_without_the_trait_is_not_armed(rig):
+    with pytest.raises(ww.WireWeaverError, match="can't be armed, the device serves no ww_arming::Arming there"):
+        rig.motor.arming.arm("bench")
 
 
 def test_a_property_the_device_does_not_observe(rig):

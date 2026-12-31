@@ -6,8 +6,6 @@ import wire_weaver as ww
 from server import (  # noqa: F401 (fixtures)
     arming_exe,
     arming_server,
-    bench_exe,
-    bench_server,
     box_exe,
     box_server,
     server,
@@ -26,12 +24,6 @@ def connect(server):
 @pytest.fixture
 def scope(connect):
     with connect(timeout=20.0) as dev:
-        yield dev
-
-
-@pytest.fixture
-def bench(bench_server):
-    with ww.connect(local_socket=bench_server.socket, timeout=20.0) as dev:
         yield dev
 
 

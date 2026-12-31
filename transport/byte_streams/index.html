@@ -4368,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4943,6 +4945,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Locking a device
 
     
   </span>
@@ -15654,6 +15683,8 @@ can serve several APIs, each a named service.</p>
 <li><code>StreamOpener::new(shown, open)</code> takes a closure that opens a new <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a> for every connection; <code>shown</code>
   names it in errors and in the device info. Wrap tokio's byte streams with <code>tokio_util::compat</code>. Two configs are
   equal when they hold the same opener.</li>
+<li>In a browser page (<code>wasm32-unknown-unknown</code>) only <code>stream</code> works, with <code>default-features = false, features =
+  ["byte_stream"]</code>; <code>tcp</code> and <code>command</code> answer an error there.</li>
 <li>The client opens the connection when it connects, so a refusal is an error at once, not a timeout. The error is
   <code>Error::HubRefused</code> with the server's status, such as <code>UnknownService</code> for a service the server doesn't have.</li>
 </ul>
@@ -15765,7 +15796,7 @@ do what with <a href="../../advanced/service_access/">listener policies and an a
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798727881">wire_weaver 0.32.0 · 5d09502 · built 2026-12-31 14:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798745008">wire_weaver 0.33.0 · c8ffc9b · built 2026-12-31 19:23 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -4368,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4943,6 +4945,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Locking a device
 
     
   </span>
@@ -16075,7 +16104,12 @@ steps and payload bytes, so one policy covers both; <code>tests/serve_trait</cod
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../service_requests/">Requests, limits and shutdown</a>: the order of <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a>, deadlines and what a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> holds.</li>
+<li>
+<p><a href="../lock/">Locking a device</a> protects a device without such a hook, by what a request does.</p>
+</li>
+<li>
+<p><a href="../service_requests/">Requests, limits and shutdown</a>: the order of <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">requests</a>, deadlines and what a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> holds.</p>
+</li>
 <li><a href="../serve_trait/">Serving a trait</a>: the door lock served with every <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> generated.</li>
 </ul>
 <div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-authorization-hook-8bd839" role="tooltip"><strong>authorization hook</strong>: A function in front of every handler of a server, or of a local implementation, that allows, denies or holds each request by its peer and the item's effects.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-listener-6be23a" role="tooltip"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-72c584" role="tooltip"><strong>mount</strong>: An API served by another process or a loaded module and attached into a device's API at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-forwarder-593d78" role="tooltip"><strong>forwarder</strong>: The part of a server with mount slots that sends each request below a slot on to its backend and the backend's answers back, rewriting only the paths.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-effect-48d8e2" role="tooltip"><strong>effect</strong>: Metadata on a method or property that says what calling it does to the device, such as editing or persisting a value, for tools to act on.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-multi-request-7c3265" role="tooltip"><strong>multi request</strong>: One request that reads, writes or calls several resources of one level, or one resource across an array, with each index answered on its own.</div><div class="vz-card vz-card-term" id="vz-card-term-principal-3bdd5c" role="tooltip"><strong>principal</strong>: Whom a request runs for, as an authorization hook named it with <code>Verdict::AllowFor</code>: an application's number, such as the person who approved the call; the peer stays who sent it.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-keyed-array-cb4ddc" role="tooltip"><strong>keyed array</strong>: An array of resources whose elements a host also finds by a key, declared with <code>keyed!</code> after the array.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div></div>
@@ -16171,7 +16205,7 @@ steps and payload bytes, so one policy covers both; <code>tests/serve_trait</cod
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798727881">wire_weaver 0.32.0 · 5d09502 · built 2026-12-31 14:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798745008">wire_weaver 0.33.0 · c8ffc9b · built 2026-12-31 19:23 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

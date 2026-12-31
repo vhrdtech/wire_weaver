@@ -97,6 +97,9 @@
         <loc>https://ww.vhrd.tech/advanced/link_sessions/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/lock/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/lossless/</loc>
       </url>
       <url>
@@ -1088,6 +1091,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/ww_onewire/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/std_library/ww_panel/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/std_library/ww_pin_diag/</loc>

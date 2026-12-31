@@ -80,6 +80,10 @@ Options:
           No level of this firmware can be armed (SRV-122): `holds = false` in ww_codegen!, no table of armed levels.
           What acts at a level with `hold = required` is then refused, one with `hold = optional` costs nothing
 
+      --lock
+          This firmware has a lock (CBUS-26): `lock = true` in ww_codegen!. While it is locked, what leaves a lasting
+          change is refused until a person at the device opens the lock
+
       --introspect <INTROSPECT>
           Introspection mode for ww_codegen!: `no_docs` or `with_docs`; absent: disabled
 

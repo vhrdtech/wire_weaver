@@ -4360,6 +4360,8 @@
       
         
       
+        
+      
     
     
     
@@ -4932,6 +4934,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../advanced/lock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Locking a device
 
     
   </span>
@@ -15674,6 +15703,9 @@ name, or <code>unknown API</code> with the hash when this machine has not seen t
 the node once with <code>ww introspect --can BUS:NODE</code>. <code>SERIAL</code> is the board's serial number, the same text as over USB. A
 node that sends none shows its 16-byte unique id in hex, which <code>ww bus ls</code> shows for every node.
 <a href="../hub/"><code>ww hub status</code></a> shows the product and serial of the <abbr title="Controller Area Network">CAN</abbr> nodes the hub has open.</p>
+<p>A note above the table names each <a href="../../../transport/can/#several-hosts-on-one-bus">other host</a> on the bus and what it
+does there. A warning tells when two hosts, or a host and a board, have one node id, or when two hosts hand out node
+ids.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ww<span class="w"> </span>list<span class="w"> </span>--can<span class="w">                            </span><span class="c1"># the CAN buses of this PC</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>ww<span class="w"> </span>list<span class="w"> </span>--can<span class="w"> </span>ww_can@1M<span class="w">                  </span><span class="c1"># listen only</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>ww<span class="w"> </span>list<span class="w"> </span>--can<span class="w"> </span>can0<span class="w"> </span>--roll-call<span class="w">           </span><span class="c1"># also read every node&#39;s product, serial and firmware</span>
@@ -15761,8 +15793,8 @@ example, with the doc comments left out, looks like this:</p>
 </span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="p">└─ </span><span class="mi">1</span> const <span class="k">property</span> <span class="nf">SERIAL</span><span class="p">:</span> <span class="kt">String</span> <span class="p">=</span> <span class="s">&quot;BS-0042&quot;</span>
 </span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a>
 </span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="m">15</span> resources, <span class="m">2</span> traits, <span class="m">27</span> types, <span class="m">17617</span> bytes full, <span class="m">2339</span> bytes sent
-</span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a>crates: <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>, <span class="nn">exact_units</span><span class="p">@</span><span class="m">0.3.1</span>, <span class="nn">ww_arming</span><span class="p">@</span><span class="m">0.1.0</span>
-</span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a>api hash: <span class="mh">b1928fe5e43c4c84</span>
+</span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a>crates: <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>, <span class="nn">exact_units</span><span class="p">@</span><span class="m">0.3.4</span>, <span class="nn">ww_arming</span><span class="p">@</span><span class="m">0.1.0</span>
+</span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a>api hash: <span class="mh">05e86212293b860a</span>
 </span></code></pre></div>
 <p>In a tree, <code>impl name[]: crate::Trait</code> is a nested trait, and <code>[]</code> marks an array of them. A property shows its access
 (<code>const</code>, <code>ro</code>, <code>rw</code>, <code>wo</code>) and whether it is observable. A <code>stream</code> runs from the device to the host, and a <code>sink</code>
@@ -16120,7 +16152,7 @@ can write the level.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798727881">wire_weaver 0.32.0 · 5d09502 · built 2026-12-31 14:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798745008">wire_weaver 0.33.0 · c8ffc9b · built 2026-12-31 19:23 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

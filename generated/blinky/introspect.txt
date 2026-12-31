@@ -11,5 +11,5 @@ trait BlinkyApi blinky_api@0.1.0
    /// How many times the LED went from off to on since the device started.
 
 4 resources, 0 traits, 5 types, 4882 bytes full, 460 bytes sent
-crates: blinky_api@0.1.0, exact_units@0.3.1
-api hash: aa078626322c337a
+crates: blinky_api@0.1.0, exact_units@0.3.4
+api hash: bbf00597ef90033c

@@ -4368,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4943,6 +4945,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Locking a device
 
     
   </span>
@@ -8840,6 +8869,23 @@
       </span>
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="How copies are told apart">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#copies-that-a-schedule-holds-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Copies that a schedule holds back
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -15492,6 +15538,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="How copies are told apart">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#copies-that-a-schedule-holds-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Copies that a schedule holds back
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15853,6 +15916,66 @@ It is the time that the 31 shortest frames take on the bus:</p>
 <p>The sender takes a waiting frame back once another bus sent it one window ago. The receiver remembers a frame for two
 windows. The difference leaves room for a frame that was on the wire when the sender took it back. Every node on the
 buses uses the same window.</p>
+<h3 id="copies-that-a-schedule-holds-back">Copies that a schedule holds back<a class="headerlink" href="#copies-that-a-schedule-holds-back" title="Permanent link">&para;</a></h3>
+<p>A <a href="../time_triggered/">schedule</a> holds ordinary frames back during a block, on each bus by itself. The copy on the second
+bus can then come one copy window and one block after the first copy. A node with the schedule and the bus's time does not
+count the time of a block. Any other receiver, such as a PC, learns the length of the blocks from the bus. Nothing is added
+to a frame for that.</p>
+<p>Two frames of priority 6 within one copy window on a bus are slots. The time between the ordinary frames before and after
+them is at least as long as the block. For two such times more than two copy windows, the receiver still knows an ordinary
+frame. It drops a later one as the copy only when all of these are true:</p>
+<ul>
+<li>The source, the priority, and the count are the same.</li>
+<li>An 8-bit checksum of the content is the same.</li>
+<li>The bus did not bring the frame yet, and no later frame of the same source and priority.</li>
+</ul>
+<p>The receiver does not use a longer window for every frame, because that would drop new frames. A count comes back after 64
+frames, and the shortest 64 frames take 2.06 copy windows. A receiver whose filters drop the 63 frames between sees a new
+frame with the same count after that time, and its content can be the same too.</p>
+<p>With the rules above, such a new frame is lost only when no bus brings it that brought the earlier one. The first bus
+broke in between, for example, and the second one had missed the earlier frame. The sender must also have started again, or
+have sent 64 frames of one priority within the time that a frame is known:</p>
+<table>
+<thead>
+<tr>
+<th>Bus</th>
+<th>Known at most</th>
+<th>Frames per second of one node and priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Classic <abbr title="Controller Area Network">CAN</abbr>, 1 Mbit/s</td>
+<td>37 ms</td>
+<td>More than 1710</td>
+</tr>
+<tr>
+<td>Classic <abbr title="Controller Area Network">CAN</abbr>, 500 kbit/s</td>
+<td>75 ms</td>
+<td>More than 855</td>
+</tr>
+<tr>
+<td><abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr>, 500 kbit/s and 2 Mbit/s</td>
+<td>64 ms</td>
+<td>More than 1005</td>
+</tr>
+</tbody>
+</table>
+<p>These are the longest times. With a block of 4.5 ms on the <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> bus and ordinary frames in every cycle, a frame is known
+for 16 ms, and it takes more than 3970 frames per second. Without a schedule nothing changes: a frame is known for two copy
+windows.</p>
+<p>The receiver has these limits:</p>
+<ul>
+<li>A block counts for at most 8 copy windows, which is 28 ms on the <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> bus above.</li>
+<li>The free time between two blocks has to be at least half a copy window.</li>
+<li>At least two slots of a block have to carry a frame, and the filters of the receiver have to let them pass.</li>
+<li>A node without the schedule that sends in a block makes the block look shorter. The receiver goes on with the length of the
+  blocks before, which it forgets by an eighth with each block.</li>
+<li>The number of remembered frames must have room for the slots of a block too.</li>
+<li>It reports a missing copy later, up to the longest time in the table.</li>
+<li>A receiver that <a href="#voting-with-three-buses">votes</a> doesn't learn the blocks. It takes no frame twice. With one of three
+  buses broken, it loses a frame whose second copy waited for longer than two copy windows.</li>
+</ul>
 <h2 id="wiring-the-buses">Wiring the buses<a class="headerlink" href="#wiring-the-buses" title="Permanent link">&para;</a></h2>
 <p>Each bus is a complete <abbr title="Controller Area Network">CAN</abbr> bus of its own:</p>
 <ol>
@@ -16083,8 +16206,8 @@ should report it.</p>
 </thead>
 <tbody>
 <tr>
-<td>Two buses, on a Cortex-M0+ at <code>fw-z</code></td>
-<td>8.2 <abbr title="kilobyte">KB</abbr> of flash and 0.9 <abbr title="kilobyte">KB</abbr> of RAM</td>
+<td>Two buses instead of one, on a Cortex-M0+ at <code>fw-z</code></td>
+<td>13.1 <abbr title="kilobyte">KB</abbr> of flash and 1.3 <abbr title="kilobyte">KB</abbr> of RAM</td>
 </tr>
 <tr>
 <td>One bus, without redundant <abbr title="Controller Area Network">CAN</abbr></td>
@@ -16234,7 +16357,7 @@ by hand beside the Rust code, so it checks the rules and not the code itself.</p
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798727881">wire_weaver 0.32.0 · 5d09502 · built 2026-12-31 14:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798745008">wire_weaver 0.33.0 · c8ffc9b · built 2026-12-31 19:23 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

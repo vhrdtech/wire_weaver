@@ -13,5 +13,5 @@ trait Thermo thermometer_api@1.0.0
    └─ 0 #[effect(edit)] rw property mode: IndicationMode
 
 11 resources, 2 traits, 29 types, 21827 bytes full, 2445 bytes sent
-crates: thermometer_api@1.0.0, exact_units@0.3.1
-api hash: 1a5ef3ab00469488
+crates: thermometer_api@1.0.0, exact_units@0.3.4
+api hash: f42f5da29604927b

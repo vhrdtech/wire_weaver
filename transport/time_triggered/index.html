@@ -4368,6 +4368,8 @@
       
         
       
+        
+      
     
     
     
@@ -4943,6 +4945,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Locking a device
 
     
   </span>
@@ -16021,8 +16050,9 @@ the block at the latest, so nothing piles up. On STM32, each controller is split
 <p>A block can be longer than the <a href="../redundant_can/#how-copies-are-told-apart">copy window</a>. The node therefore does not
 count the time of a block when it decides that a bus is stuck or that a copy is too old. It does so also while it doesn't
 use its slots, as long as its clock has the bus's time.</p>
-<p>Every receiver needs the schedule and the bus's time for that. A receiver without the schedule or without any clock may
-take a late copy for a new frame.</p>
+<p>A receiver without the schedule or without a clock, such as a PC, learns the length of the blocks from the bus. It then takes
+no copy that a block held back for a new frame. See
+<a href="../redundant_can/#copies-that-a-schedule-holds-back">Copies that a schedule holds back</a> for the limits.</p>
 <p>After a restart, the first frame of a node can be lost when one with the same transfer count came less than two copy
 windows before. The time of a block doesn't count there either, so by the clock this lasts longer by each block. It
 applies to a stop too.</p>
@@ -16042,6 +16072,9 @@ takes a node out of its slots later, no value is kept back. <code>is_joining</co
 <p>Without a time leader, the nodes stay in their slots by their own clocks for up to 10 s. A standby takes over within 3.3 s.</p>
 <p>The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
 slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.</p>
+<p>A node with a <a href="../can/#whose-time-a-node-takes">limit on time steps</a> leaves its slots while it refuses the leader's time,
+because the others may go by it. After a takeover from a leader that went, and after the node was away, it takes any time and
+returns to its slots as without a limit.</p>
 <p>A node with a better time of its own, from a sync line or a host, sends in its slots by the bus's time until it takes over.
 Then it waits for 3.2 s until the others have its time, with the default period of the time sync.</p>
 <p>Receivers never see an older value of a property after a newer one. When a node changes to its slots, it drops the ordinary
@@ -16352,7 +16385,7 @@ shorted five times for 30 to 80 ms: the second bus carried every slot of that ti
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798727881">wire_weaver 0.32.0 · 5d09502 · built 2026-12-31 14:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798745008">wire_weaver 0.33.0 · c8ffc9b · built 2026-12-31 19:23 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

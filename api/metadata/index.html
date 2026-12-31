@@ -16,7 +16,7 @@
       
       
       
-        <link rel="prev" href="../../advanced/lifecycle/">
+        <link rel="prev" href="../../advanced/lock/">
       
       
         <link rel="next" href="../claims/">
@@ -4370,6 +4370,8 @@
       
         
       
+        
+      
     
     
     
@@ -4945,6 +4947,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Locking a device
 
     
   </span>
@@ -15588,6 +15617,8 @@
       
         
       
+        
+      
     
     
     
@@ -15729,6 +15760,8 @@
   <code>outbound</code> or <code>destructive</code> call until a person approves it
   (<a href="../../advanced/service_access/#waiting-for-an-answer">Waiting for an answer</a>), and read the call's arguments as
   text first (<a href="../../advanced/service_access/#what-a-request-carries">What a request carries</a>).</li>
+<li>A device with a <a href="../../advanced/lock/">lock</a> refuses an item with <code>persist</code>, <code>destructive</code>, <code>permanent</code> or <code>reset</code> until a
+  person at the device opens it.</li>
 <li><code>ww info --effects</code> lists the device's items that change something, by effect; <code>ww api tree</code> shows the attribute
   in front of each item, rustdoc of a <code>#[ww_trait]</code> notes it.</li>
 </ul>
@@ -15829,7 +15862,7 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../advanced/lifecycle/" class="md-footer__link md-footer__link--prev" aria-label="Previous: When the host goes away">
+          <a href="../../advanced/lock/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Locking a device">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -15839,7 +15872,7 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
                 Previous
               </span>
               <div class="md-ellipsis">
-                When the host goes away
+                Locking a device
               </div>
             </div>
           </a>
@@ -15878,7 +15911,7 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798727881">wire_weaver 0.32.0 · 5d09502 · built 2026-12-31 14:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798745008">wire_weaver 0.33.0 · c8ffc9b · built 2026-12-31 19:23 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

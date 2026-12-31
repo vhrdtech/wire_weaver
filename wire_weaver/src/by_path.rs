@@ -26,6 +26,7 @@ use crate::CallContext;
 use crate::authorize::{Access, PayloadKind};
 use crate::call::{BoxFuture, CallError, Error, ErrorKind, ItemSource, ItemStream};
 use crate::observe::{Observable, Observation, ObserveProperty};
+use crate::slot::TaggedApi;
 use crate::stream::{Cursor, Positioned, Timed};
 
 /// What a request by path does, with its bytes.
@@ -50,6 +51,10 @@ pub enum PathOp {
     /// Observes properties of the trait level at the path (the root: an empty path), which [observable] lists:
     /// answers [PathAnswer::Observed] (CLT-111).
     Observe(Vec<ObserveProperty>),
+    /// Asks which API is mounted in the slot whose `api` is at the path: answers [PathAnswer::Api] (SRV-130). It needs
+    /// no [PathOp::InMount] for that slot; with one the slot answers only for that API. A hook in front of a slot asks
+    /// it of the slot's backend, to judge a request into a slot further in.
+    Introspect,
     /// Does `op` in a mount slot the path goes into, which refuses it unless the API with the tag `api` is mounted
     /// there (SRV-129). [PathOp::in_mount] makes it. Who decides by what a request does looks at [PathOp::innermost].
     InMount {
@@ -70,6 +75,7 @@ impl core::fmt::Debug for PathOp {
             PathOp::Resume(cursor) => f.debug_tuple("Resume").field(cursor).finish(),
             PathOp::Sink(_) => f.debug_tuple("Sink").finish_non_exhaustive(),
             PathOp::Observe(properties) => f.debug_tuple("Observe").field(properties).finish(),
+            PathOp::Introspect => f.write_str("Introspect"),
             PathOp::InMount { api, op } => f
                 .debug_struct("InMount")
                 .field("api", api)
@@ -129,7 +135,7 @@ impl PathOp {
             PathOp::Call(args) | PathOp::Open(args) => Some((PayloadKind::Args, args)),
             PathOp::Resume(_) => Some((PayloadKind::Args, &[])),
             PathOp::Write(value) => Some((PayloadKind::Value, value)),
-            PathOp::Read | PathOp::Sink(_) | PathOp::Observe(_) => None,
+            PathOp::Read | PathOp::Sink(_) | PathOp::Observe(_) | PathOp::Introspect => None,
             PathOp::InMount { op, .. } => op.payload(),
         }
     }
@@ -149,6 +155,7 @@ impl PathOp {
             // a sink's open, as a server asks it; each item is then asked as a write
             PathOp::Open(_) | PathOp::Resume(_) | PathOp::Sink(_) => Access::Stream,
             PathOp::Observe(_) => Access::Observe,
+            PathOp::Introspect => Access::Introspect,
             PathOp::InMount { op, .. } => op.access(),
         }
     }
@@ -179,6 +186,8 @@ pub enum PathAnswer {
     },
     /// Properties being observed (CLT-111).
     Observed(Observation),
+    /// The API mounted in a slot (SRV-130).
+    Api(TaggedApi),
 }
 
 impl core::fmt::Debug for PathAnswer {
@@ -196,6 +205,7 @@ impl core::fmt::Debug for PathAnswer {
             PathAnswer::Observed(observation) => {
                 f.debug_tuple("Observed").field(observation).finish()
             }
+            PathAnswer::Api(api) => f.debug_tuple("Api").field(api).finish(),
         }
     }
 }
@@ -214,6 +224,9 @@ impl PathAnswer {
             )),
             PathAnswer::Observed(_) => Err(Error::internal(
                 "an observation answered where a value was expected",
+            )),
+            PathAnswer::Api(_) => Err(Error::internal(
+                "an API's model answered where a value was expected",
             )),
         }
     }
@@ -249,6 +262,9 @@ impl PathAnswer {
             PathAnswer::Observed(_) => Err(Error::internal(
                 "an observation answered where a stream was expected",
             )),
+            PathAnswer::Api(_) => Err(Error::internal(
+                "an API's model answered where a stream was expected",
+            )),
         }
     }
 
@@ -269,6 +285,9 @@ impl PathAnswer {
             PathAnswer::Observed(_) => Err(Error::internal(
                 "an observation answered where a stream was expected",
             )),
+            PathAnswer::Api(_) => Err(Error::internal(
+                "an API's model answered where a stream was expected",
+            )),
         }
     }
 
@@ -285,6 +304,26 @@ impl PathAnswer {
             )),
             PathAnswer::Stream { .. } | PathAnswer::Positioned { .. } => Err(Error::internal(
                 "a stream answered where an observation was expected",
+            )),
+            PathAnswer::Api(_) => Err(Error::internal(
+                "an API's model answered where an observation was expected",
+            )),
+        }
+    }
+
+    /// The API mounted in a slot; an error for anything else.
+    ///
+    /// # Errors
+    ///
+    /// [ErrorKind::Internal] when the answer is anything else.
+    pub fn into_api(self) -> Result<TaggedApi, Error> {
+        match self {
+            PathAnswer::Api(api) => Ok(api),
+            PathAnswer::Bytes(_)
+            | PathAnswer::Stream { .. }
+            | PathAnswer::Positioned { .. }
+            | PathAnswer::Observed(_) => Err(Error::internal(
+                "another answer came where an API's model was expected",
             )),
         }
     }
@@ -389,6 +428,7 @@ pub fn not_done(op: &PathOp, path: &[u32]) -> Error {
         PathOp::Resume(_) => "resumed",
         PathOp::Sink(_) => "written as a sink",
         PathOp::Observe(_) => "a level to observe",
+        PathOp::Introspect => "the API in a mount slot",
         PathOp::InMount { .. } => "in a mount slot",
     };
     Error::unimplemented(format!("the item at the path {path:?} isn't {what}"))

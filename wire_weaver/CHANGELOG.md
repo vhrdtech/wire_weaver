@@ -13,6 +13,10 @@
 
 ### Breaking
 
+- `Resource::with_mount` is `with_mounts` with every slot passed; `Resource::mount` is the innermost one (SRV-130).
+- `authorize::walk` takes a lookup of the mounted APIs, `Walk::slots` replaces `mount_at` and `mounted` (SRV-130).
+- `PathOp::Introspect` and `PathAnswer::Api` are new variants: add arms to exhaustive matches (SRV-130).
+- `slot::TaggedApi` has a field `load`: add it where you build or take apart one (SRV-130).
 - `global_into_mount` returns `Result<Option<&[u8]>, ShrinkWrapError>`: write `Ok(None)` for `None`, pass on what `ModuleTraits` returns (SRV-129).
 - A `SlotView` that names no API gets `MountChanged` from a slot that counts loads: call `api` or `for_api` first (SRV-129).
 - Streams and observations opened through a `MountCell` end when its backend leaves or is replaced: open them again (SRV-129).
@@ -33,6 +37,7 @@
 
 ### Features
 
+- `Resource::mounts` tells a hook each mount slot a request passes, with its API, tag and load (SRV-130).
 - `SlotView::route` passes a request on into a slot for a hand-written `ByPath`, and keeps the slot's refusal (SRV-129).
 - `SlotView::api_with_tag` answers the model and its API's tag together; `for_tag` names that API in requests (SRV-129).
 - `MountCell` counts its loads in its presence, so clients name the API of their requests (SRV-129).

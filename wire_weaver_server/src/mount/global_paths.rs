@@ -13,10 +13,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use wire_weaver::authorize::Passed;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefBox, UNib32};
+use wire_weaver::ww_api::mount::LoadCount;
 use wire_weaver::ww_version::{FullVersionOwned, VersionOwned};
 use ww_client_server::extended::ExtendedKind;
-use ww_client_server::mount::{ApiTag, RewriteError, request_at};
+use ww_client_server::mount::{ApiTag, MOUNT_LAYERS_MAX, RewriteError, request_at};
 use ww_client_server::{PathKind, Request, RequestKind, ResourceIndex};
 use ww_self::{ApiBundleOwned, ApiLevelOwned};
 
@@ -35,6 +37,30 @@ struct Learned {
     /// `None` when the backend tells no introspection data, or too much.
     api: Option<Arc<ApiBundleOwned>>,
     tag: ApiTag,
+    /// The load the slot's presence counts, `None` until the slot is up.
+    load: Option<LoadCount>,
+}
+
+/// A request that goes into a slot of the server's own.
+pub(super) struct Entered {
+    /// The front's absolute path.
+    pub path: Vec<u32>,
+    /// The slot, and what is behind it.
+    pub module: Passed,
+    /// The APIs the request names, of the outermost slot first.
+    pub tags: Vec<ApiTag>,
+    /// It asks which API is there: the root of one is introspected.
+    pub asks_which: bool,
+}
+
+impl Entered {
+    /// Whether the slot's API isn't the one the request was built for, or the request doesn't say for which. An
+    /// `Introspect` at the slot's `api` needn't say: it asks which API is there.
+    pub fn is_for_other_api(&self) -> bool {
+        let asks_here =
+            self.asks_which && self.tags.is_empty() && self.path.len() == self.module.at;
+        !asks_here && self.tags.first().copied() != self.module.tag
+    }
 }
 
 impl MountedTraits {
@@ -50,14 +76,30 @@ impl MountedTraits {
     /// (with the types it left out put back): it replaces what was mounted there. `tag` is of the hash the slot's
     /// presence announces: what requests into the slot carry (SRV-129).
     pub fn mount(&mut self, api_path: &[ResourceIndex], api: Arc<ApiBundleOwned>, tag: ApiTag) {
-        let api = Some(api);
-        self.slots.insert(ids(api_path), Learned { api, tag });
+        self.insert(api_path, Some(api), tag);
     }
 
     /// As [mount](Self::mount), for a backend whose API couldn't be learned: global paths don't reach into the slot,
     /// and requests into it still carry `tag`.
     pub(crate) fn mount_unlearned(&mut self, api_path: &[ResourceIndex], tag: ApiTag) {
-        self.slots.insert(ids(api_path), Learned { api: None, tag });
+        self.insert(api_path, None, tag);
+    }
+
+    fn insert(
+        &mut self,
+        api_path: &[ResourceIndex],
+        api: Option<Arc<ApiBundleOwned>>,
+        tag: ApiTag,
+    ) {
+        let load = None;
+        self.slots.insert(ids(api_path), Learned { api, tag, load });
+    }
+
+    /// The slot whose `api` is at `api_path` counts `load` for the backend in it.
+    pub(crate) fn set_load(&mut self, api_path: &[ResourceIndex], load: LoadCount) {
+        if let Some(learned) = self.slots.get_mut(&ids(api_path)) {
+            learned.load = Some(load);
+        }
     }
 
     /// The slot whose `api` is at `api_path` has nothing mounted any more.
@@ -65,32 +107,35 @@ impl MountedTraits {
         self.slots.remove(&ids(api_path));
     }
 
-    /// The API learned at the slot whose `api` the front's absolute path `path` goes below, with that slot's path.
-    pub(crate) fn mounted(&self, path: &[u32]) -> Option<(Vec<u32>, Arc<ApiBundleOwned>)> {
-        self.slots
-            .iter()
-            .find(|(slot, _)| path.len() > slot.len() && path.starts_with(slot))
-            .and_then(|(slot, learned)| Some((slot.clone(), learned.api.clone()?)))
+    /// Whether a backend is mounted at the slot whose `api` is at `path`.
+    pub(super) fn has_slot(&self, path: &[u32]) -> bool {
+        self.slots.contains_key(path)
     }
 
-    /// Whether `request` goes into a slot whose API here isn't the one the request was built for, or the request
-    /// doesn't say for which: by its absolute path, or by a global one of a trait of the server's own that has the
-    /// slot. An `Introspect` at the slot's `api` needn't say: it asks which API is there. False for a request that
-    /// doesn't decode, which others answer.
+    /// The slot that `request` goes into, by its absolute path, or by a global one of a trait of the server's own that
+    /// has the slot. `None` for any other request, and for one that doesn't decode, which others answer.
+    pub(super) fn entered(&self, request: &[u8]) -> Option<Entered> {
+        let request = Request::from_ww_bytes(request).ok()?;
+        let path = self.path_in_own_tree(&request.path_kind)?;
+        let (slot, learned) = self.slots.iter().find(|(slot, _)| path.starts_with(slot))?;
+        Some(Entered {
+            module: Passed {
+                at: slot.len(),
+                api: learned.api.clone(),
+                tag: Some(learned.tag),
+                load: learned.load,
+            },
+            path,
+            tags: tags_of(&request.kind),
+            asks_which: matches!(request.kind.innermost(), Ok(RequestKind::Introspect)),
+        })
+    }
+
+    /// Whether `request` goes into a slot whose API here isn't the one the request was built for ([Entered]).
+    #[cfg(test)]
     pub(crate) fn is_for_other_api(&self, request: &[u8]) -> bool {
-        let Ok(request) = Request::from_ww_bytes(request) else {
-            return false;
-        };
-        let Some(path) = self.path_in_own_tree(&request.path_kind) else {
-            return false;
-        };
-        let Some((slot, learned)) = self.slots.iter().find(|(slot, _)| path.starts_with(slot))
-        else {
-            return false;
-        };
-        let asks_which =
-            path.len() == slot.len() && matches!(request.kind, RequestKind::Introspect);
-        !asks_which && tag_of(&request.kind) != Some(learned.tag)
+        self.entered(request)
+            .is_some_and(|entered| entered.is_for_other_api())
     }
 
     /// The front's absolute path of `path`: a global one is of a trait the server's own tree has, else `None`.
@@ -168,20 +213,35 @@ impl MountedTraits {
     }
 }
 
-/// The API `kind` says it was built for in the outermost slot it goes into, also when it waits for a time.
-fn tag_of(kind: &RequestKind<'_>) -> Option<ApiTag> {
-    match kind {
-        RequestKind::At { kind, .. } => match kind.read().ok()? {
-            // never valid, and not followed
-            RequestKind::At { .. } => None,
-            kind => tag_of(&kind),
+/// The APIs `kind` says it was built for in the slots it goes into, the outermost first, also when it waits for a time.
+fn tags_of(kind: &RequestKind<'_>) -> Vec<ApiTag> {
+    let mut tags = Vec::new();
+    let mut kind = match kind {
+        RequestKind::At { kind, .. } => match kind.read() {
+            Ok(kind) => kind,
+            Err(_) => return tags,
         },
-        RequestKind::Extended { op } => match op.read().ok()? {
-            ExtendedKind::InMount { api, .. } => Some(api),
-            _ => None,
-        },
-        _ => None,
+        kind => kind.clone(),
+    };
+    // a time in a time is never valid, and not followed
+    while let RequestKind::Extended { op } = &kind {
+        let Ok(ExtendedKind::InMount { api, kind: inside }) = op.read() else {
+            break;
+        };
+        if tags.len() == MOUNT_LAYERS_MAX {
+            break;
+        }
+        tags.push(api);
+        let Ok(inside) = inside.read() else {
+            break;
+        };
+        // a commit's load is right inside of its slot's tag
+        kind = match inside.in_load() {
+            Ok(Some((_, inside))) => inside,
+            _ => inside,
+        };
     }
+    tags
 }
 
 /// `request` at `path`, built for the API `tag`, written into `buf`. The time of a timed request stays outside, where
@@ -665,10 +725,12 @@ pub(super) mod tests {
         assert!(!other(RequestKindOwned::Read.in_mount(hub_tag)));
         assert!(other(RequestKindOwned::Read.in_mount(other_tag)));
         assert!(other(RequestKindOwned::Read));
-        assert!(
-            traits.mounted(&[0, 1, 4]).is_none(),
-            "no items for the hook"
-        );
+        let path_kind = PathKindOwned::Absolute {
+            path: resource_path([0, 1, 4]).to_vec(),
+        };
+        let entered = traits.entered(&request(path_kind, RequestKindOwned::Read));
+        let module = entered.expect("into the slot").module;
+        assert!(module.api.is_none(), "no items for the hook");
         assert_eq!(
             resolved(&traits, &full("player_api", 3, "Player", &[])),
             None

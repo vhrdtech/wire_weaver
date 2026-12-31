@@ -5,7 +5,8 @@
 //! only at run time, so a view reaches it by path ([crate::by_path]), reads its presence and its model. Behind
 //! [Authorized](crate::authorize::Authorized) the view asks the hook before each of them, with the path and items a
 //! server's hook sees for the same request (SRV-79): below the slot's `api`, the mounted API's items with the
-//! effects its backend declares, and [Resource::mount](crate::authorize::Resource::mount) set.
+//! effects its backend declares, and [Resource::mounts](crate::authorize::Resource::mounts) set. For a request that goes
+//! on into a slot of the mounted API, the view asks the backend which API is there ([PathOp::Introspect], SRV-130).
 //!
 //! A path means something only in the API it was read from. A view therefore remembers the API it handed out last
 //! ([SlotView::api]), and the backend refuses its requests with [MountChanged] once another API is mounted
@@ -24,8 +25,8 @@ use ww_version::ApiHashPairOwned;
 
 use crate::CallContext;
 use crate::authorize::{
-    Access, Authorize, Denied, Mounted, Payload, PayloadKind, Place, Resource, Step, Verdict,
-    check_items, walk,
+    Access, Authorize, Denied, Passed, Payload, PayloadKind, Place, Resource, Slot, Step, Verdict,
+    check_items, mounts_on, walk,
 };
 use crate::by_path::{ByPath, PathAnswer, PathOp, Written, sink_payload_kind};
 use crate::call::{BoxFuture, Error, ItemSource, ItemStream};
@@ -373,6 +374,13 @@ fn tag_and_model(
     Err(MountChanged::new(None, tag))
 }
 
+/// The API of the slot whose `api` is at a path of the length `at`, when it is known.
+fn known_at(passed: &[Passed], at: usize) -> Option<&ApiBundleOwned> {
+    // the view's own slot is before every path in its API, not at the empty one
+    let mut inner = passed.iter().skip(1);
+    inner.find(|slot| slot.at == at)?.api.as_deref()
+}
+
 /// One hook a view asks: the [Authorized](crate::authorize::Authorized) wrapper that handed it out.
 #[derive(Clone)]
 struct Gate<'a> {
@@ -389,12 +397,9 @@ enum Below<'p> {
     Slot,
     /// Introspects the slot's `api`.
     Api,
-    /// A request at `path` in the mounted API, described by `api`, with its payload.
-    Request(
-        &'p [u32],
-        Option<&'p ApiBundleOwned>,
-        Option<(PayloadKind, &'p [u8])>,
-    ),
+    /// A request at `path` in the mounted API, with its payload. The slots it passes, the view's own first: their
+    /// places are lengths of `path`.
+    Request(&'p [u32], &'p [Passed], Option<(PayloadKind, &'p [u8])>),
 }
 
 impl Gate<'_> {
@@ -416,7 +421,8 @@ impl Gate<'_> {
                 None,
             )
         };
-        let mut api_at = None;
+        let mut slots = Vec::new();
+        let mut modules = Vec::new();
         match below {
             Below::Slot => {}
             Below::Presence => {
@@ -431,11 +437,27 @@ impl Gate<'_> {
                     items.push(fixed(mount::API, Effects::NONE));
                 }
             }
-            Below::Request(below, api, _) => {
+            Below::Request(below, passed, _) => {
                 path.push(mount::API);
-                api_at = Some(path.len());
+                let at = path.len();
                 path.extend_from_slice(below);
-                let inner = api.and_then(|api| walk(api, below, None).items);
+                modules.extend(passed.iter().cloned().map(|mut module| {
+                    module.at += at;
+                    module
+                }));
+                let own = passed.first().and_then(|own| own.api.as_deref());
+                slots.push(Slot::new(at, own));
+                let mut inner = None;
+                if let Some(api) = own {
+                    let walked = walk(api, below, |to| known_at(passed, to.len()));
+                    slots.extend(
+                        walked
+                            .slots
+                            .iter()
+                            .map(|slot| Slot::new(at + slot.at, slot.api)),
+                    );
+                    inner = walked.items;
+                }
                 items = match (items, inner) {
                     (Some(mut items), Some(inner)) => {
                         items.push(fixed(mount::API, Effects::NONE));
@@ -450,10 +472,7 @@ impl Gate<'_> {
         let Place::Absolute(path) = &place else {
             unreachable!("built absolute above")
         };
-        let mounted = match (api_at, below) {
-            (Some(at), Below::Request(_, api, _)) => Some(Mounted::new(&path[..at], *api)),
-            _ => None,
-        };
+        let mounts = mounts_on(path, &slots, &modules);
         let payload = match below {
             Below::Request(_, _, payload) => {
                 payload.map(|(kind, bytes)| Payload::wire(kind, bytes))
@@ -463,7 +482,7 @@ impl Gate<'_> {
         self.hook.check(
             cx,
             &Resource::new(access, &place, Some(path), false, items.as_deref(), None)
-                .with_mount(mounted)
+                .with_mounts(&mounts)
                 .with_payload(payload),
         )
     }
@@ -523,6 +542,8 @@ pub struct TaggedApi {
     pub model: Arc<ApiBundleOwned>,
     /// What names the API in requests with those paths, `None` for one whose hash isn't known.
     pub tag: Option<ApiTag>,
+    /// Which load of the slot it is, `None` for a slot that counts none.
+    pub load: Option<LoadCount>,
 }
 
 impl SlotView<'static> {
@@ -666,7 +687,7 @@ impl<'a> SlotView<'a> {
     ///
     /// `Denied` by a hook, `Unavailable` with the cause [MountChanged] when one API after another came meanwhile.
     pub async fn api(&self, cx: &CallContext) -> Result<Option<Arc<ApiBundleOwned>>, Error> {
-        let Some(TaggedApi { model, tag }) = self.api_with_tag(cx).await? else {
+        let Some(TaggedApi { model, tag, .. }) = self.api_with_tag(cx).await? else {
             // the caller got no new paths: the ones it has are of the API before
             return Ok(None);
         };
@@ -683,10 +704,108 @@ impl<'a> SlotView<'a> {
     /// As [Self::api].
     pub async fn api_with_tag(&self, cx: &CallContext) -> Result<Option<TaggedApi>, Error> {
         self.ask(cx, Access::Introspect, Below::Api).await?;
+        Ok(self.mounted_now()?)
+    }
+
+    /// The API that is mounted, unasked; `None` when there is none or its model isn't known.
+    fn mounted_now(&self) -> Result<Option<TaggedApi>, MountChanged> {
+        // before the model: a load that comes meanwhile has another count
+        let load = load_of(&self.backend.presence());
         // one backend is asked for both, whatever the slot gets meanwhile
         let serving = self.backend.serving();
         let (tag, model) = tag_and_model(serving.backend(&self.backend))?;
-        Ok(model.map(|model| TaggedApi { model, tag }))
+        Ok(model.map(|model| TaggedApi { model, tag, load }))
+    }
+
+    /// The answer to [PathOp::Introspect] of the slot itself.
+    async fn introspected(
+        &self,
+        cx: &CallContext,
+        built_for: BuiltFor,
+    ) -> Result<PathAnswer, Error> {
+        self.ask(cx, Access::Introspect, Below::Api).await?;
+        // an API that isn't known is no other one: who asks for a hook has it decide on an unknown one
+        let Some(api) = self.mounted_now()? else {
+            return Err(Error::unavailable("no API is known in the slot"));
+        };
+        match built_for.tag() {
+            Some(tag) if api.tag != Some(tag) => Err(MountChanged::new(Some(tag), api.tag).into()),
+            _ => Ok(PathAnswer::Api(api)),
+        }
+    }
+
+    /// The slots that a request passes at `path`, the view's own `module` first, each with the API its slot has. `layers`
+    /// are the APIs that the request names for the slots further in; one that names none gets the API found, as the hook
+    /// decides on that one, unless its slot counts its loads and so refuses it.
+    ///
+    /// The last slot has no API when the backend doesn't tell it, or when nothing names it: then nothing is known of
+    /// what the request does.
+    ///
+    /// # Errors
+    ///
+    /// With the cause [MountChanged] when a slot has another API than the request names, or the request has to name one.
+    async fn passed(
+        &self,
+        cx: &CallContext,
+        judged: &Judged,
+        module: Passed,
+        (path, asks_which): (&[u32], bool),
+        layers: &mut Vec<ApiTag>,
+    ) -> Result<Vec<Passed>, Error> {
+        // the root of a mounted API is in the slot too, but for the question which API it is
+        let mut path = path.to_vec();
+        if !asks_which {
+            path.push(0);
+        }
+        let mut passed = std::vec![module];
+        loop {
+            let depth = passed.len() - 1;
+            let Some(own) = passed[0].api.as_deref() else {
+                return Ok(passed);
+            };
+            let walked = walk(own, &path, |to| known_at(&passed, to.len()));
+            let at = match walked.slots.get(depth) {
+                Some(slot) if slot.api.is_none() => slot.at,
+                _ => return Ok(passed),
+            };
+            let named = layers.get(depth).copied();
+            let around = &layers[..depth.min(layers.len())];
+            let op = match named {
+                Some(tag) => PathOp::Introspect.in_mount(tag),
+                None => PathOp::Introspect,
+            };
+            let asked = self
+                .serve(cx, judged, &path[..at], op.with_mounts(around))
+                .await;
+            let api = match asked.and_then(PathAnswer::into_api) {
+                Ok(api) => Some(api),
+                Err(error) if MountChanged::of(&error).is_some() => return Err(error),
+                // an empty slot, or a backend that doesn't tell: the hook sees a slot it knows nothing of
+                Err(_) => None,
+            };
+            let Some((TaggedApi { model, load, .. }, tag)) =
+                api.and_then(|api| api.tag.map(|tag| (api, tag)))
+            else {
+                passed.push(Passed {
+                    at,
+                    api: None,
+                    tag: None,
+                    load: None,
+                });
+                return Ok(passed);
+            };
+            match named {
+                Some(_) => {}
+                None if load.is_some() => return Err(MountChanged::new(None, Some(tag)).into()),
+                None => layers.push(tag),
+            }
+            passed.push(Passed {
+                at,
+                api: Some(model),
+                tag: Some(tag),
+                load,
+            });
+        }
     }
 
     /// [Self::request] with an `op` that may name this slot's API itself: its outermost [PathOp::InMount] is taken off
@@ -751,6 +870,9 @@ impl<'a> SlotView<'a> {
         op: PathOp,
     ) -> Result<PathAnswer, Error> {
         let built_for = *self.built_for();
+        if path.is_empty() && matches!(op, PathOp::Introspect) {
+            return self.introspected(cx, built_for).await;
+        }
         if self.gates.is_empty() {
             return self.backend.request_for(cx, built_for, path, op).await;
         }
@@ -758,6 +880,8 @@ impl<'a> SlotView<'a> {
         let serving = self.backend.serving();
         let backend = serving.backend(&self.backend);
         let was_up = is_up(&backend.presence());
+        // before the API: a load that comes meanwhile has another count
+        let load = load_of(&self.backend.presence());
         let (mounted, api) = tag_and_model(backend)?;
         if mounted.is_none() && !was_up && built_for.tag().is_some() {
             return Err(empty());
@@ -771,14 +895,25 @@ impl<'a> SlotView<'a> {
         };
         let judged = &judged;
         // the hook is asked about what is done, also in a slot of the mounted API
-        let (op, layers) = op.without_mounts();
-        let below = Below::Request(path, api.as_deref(), op.payload());
+        let (op, mut layers) = op.without_mounts();
+        let module = Passed {
+            at: 0,
+            api,
+            tag: mounted,
+            load,
+        };
+        let asks_which = matches!(op, PathOp::Introspect);
+        let passed = self
+            .passed(cx, judged, module, (path, asks_which), &mut layers)
+            .await?;
+        let passed = passed.as_slice();
+        let below = Below::Request(path, passed, op.payload());
         let mut cx = self.ask(cx, op.access(), below).await?;
         if let PathOp::Observe(properties) = &op {
             let mut path = path.to_vec();
             for property in properties {
                 path.push(property.index);
-                let below = Below::Request(&path, api.as_deref(), None);
+                let below = Below::Request(&path, passed, None);
                 cx = self.ask(&cx, Access::Read, below).await?;
                 path.pop();
             }
@@ -787,11 +922,11 @@ impl<'a> SlotView<'a> {
             let op = op.with_mounts(&layers);
             return self.serve(&cx, judged, path, op).await;
         };
-        let api = api.as_deref();
-        let kind = sink_payload_kind(api, path);
+        let innermost = passed.last().expect("the view's own slot is the first");
+        let kind = sink_payload_kind(innermost.api.as_deref(), &path[innermost.at..]);
         let cx = &cx;
         let ask = |item: Vec<u8>| async move {
-            let below = Below::Request(path, api, Some((kind, &item)));
+            let below = Below::Request(path, passed, Some((kind, &item)));
             let allowed = self.ask_hooks(cx, Access::Write, &below).await.map(drop);
             (item, allowed)
         };
@@ -1321,7 +1456,8 @@ fn until_left(answer: PathAnswer, api: Option<ApiTag>, left: Option<Changed>) ->
         return answer;
     };
     match answer {
-        PathAnswer::Bytes(bytes) => PathAnswer::Bytes(bytes),
+        // nothing of them stays open
+        answer @ (PathAnswer::Bytes(_) | PathAnswer::Api(_)) => answer,
         PathAnswer::Stream { opened, items } => PathAnswer::Stream {
             opened,
             items: UntilLeft::of(items, api, left, stream_left),

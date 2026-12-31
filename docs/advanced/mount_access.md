@@ -22,6 +22,30 @@ The media box refuses everything destructive, in its own items and in its slots 
 
 A stricter policy refuses such a request with one more check, `resource.mount.is_some_and(|m| m.api.is_none())`. That check also refuses every request into an empty slot, with `Denied` instead of `Unavailable`.
 
+### A slot inside a mounted API
+
+A mounted API can have slots of its own. A [[request]] that goes on into one of them passes two slots or more, up to eight, and the hook sees through all of them. `Resource::items`, `effects()`, `item_model()` and `payload_text` are those of the innermost API.
+
+`Resource::mounts` lists the slots on the way, the outermost first, and `Resource::mount` is the last of them. Each one has:
+
+| Field | Tells |
+|---|---|
+| `api_path` | the path of the slot's `api`, from the front's root |
+| `path_around` | the same path in the API around the slot |
+| `api` | the API in the slot, `None` when the front doesn't know it |
+| `tag` | the `ApiTag` of that API |
+| `load` | which load of the slot the module is: the same API loaded again has another count |
+
+A policy that remembers an approval for one module keeps `tag` and `load` of every slot with it.
+
+The front asks a backend about its inner slots only when the first request goes into one. That request waits up to 5 s for the answer, or until its own deadline. The front then follows the inner slot's presence, so later requests don't wait. In one process, a `SlotView` asks the module in its slot for each request.
+
+Some inner APIs stay unknown: the slot is empty, the backend doesn't answer, or the inner slot doesn't count its loads over the wire. The slot is then the last one in `mounts`, its `api` is `None`, and so are the items. `effects()` is empty as well, so a policy must not read that as harmless. The check above refuses these requests too.
+
+When the request names another API than an inner slot has, the front answers `MountChanged` and doesn't ask the hook. The inner slot checks again when the request arrives, so a module that is replaced while the hook decides never serves what the hook allowed for the one before.
+
+### What the front relies on
+
 The front trusts the backend's word on its effects. A hostile backend can misstate them, and the front's hook then judges its calls by the wrong effects. It still reaches nothing of the front's own tree, since every path it sends gets the slot's path in front.
 
 ## The backend learns who called

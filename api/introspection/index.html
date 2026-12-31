@@ -15866,8 +15866,17 @@ its types. So try that first. The bundles of two real APIs, plain and with <a hr
 <h2 id="api-hashes-and-the-cache">API hashes and the cache<a class="headerlink" href="#api-hashes-and-the-cache" title="Permanent link">&para;</a></h2>
 <p><code>API_HASH_NO_DOCS</code> and <code>API_HASH_WITH_DOCS</code> (<code>api_hash()</code>, <code>API_ID</code>) are the hashes of the bundle without and with
 docs, as a device would send it uncompressed. A device reports them at link setup. Before it downloads anything, a
-<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> looks the bundle up by these hashes, the one with docs first. <code>Introspect::get</code> and the connection's own
-lookup do this, while <code>download</code> and <code>download_promise</code> always ask the device and store what they got.</p>
+<a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> looks the bundle up by these hashes, the one with docs first. <code>Introspect::get</code> looks in every source below
+and may take tens of seconds, while <code>download</code> and <code>download_promise</code> always ask the device and store what they got.</p>
+<p>To find the bundle, a connection does not wait for the slow sources. Its first look asks the quick ones
+(<code>Resolver::device_bundle_nearby</code>): sources 1-3 below and the crates the <code>Cargo.lock</code> places. Then it asks the device,
+and searches everywhere only when the device sends nothing or the download fails. When the data it got has no doc
+strings, a background thread looks for the documented bundle and copies it into the cache, so the next connect has the
+docs. A program that exits first ends the thread, and a later connect searches again.</p>
+<p>Putting back the definitions a bundle skipped is another lookup, and here a connection can wait. A device may leave
+out a definition whose snapshot is not embedded in the host, not in the cache and not placed by <code>Cargo.lock</code>. The
+connection then waits for the search of <code>CARGO_HOME</code> or for the fetch, which a log line at info level names. What it
+finds is copied into the cache, so it waits once.</p>
 <p>A bundle is kept as a file of its bytes, named after its root crate, its version and its hash, for example
 <code>blinky_api_0_1_2.44f8762679cf4380.swb</code>. The resolver of <code>ww_snapshots</code> (<code>Resolver::device_bundle</code>) looks for the
 file in the <code>bundles/</code> directory of every source of its <a href="../../evolution/snapshots/#the-chain">chain</a>, in the same
@@ -16062,7 +16071,7 @@ Clients built before INT-16 don't check the magic: they fail to decode compresse
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

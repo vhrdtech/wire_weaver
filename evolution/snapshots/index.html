@@ -16082,7 +16082,8 @@ source that has it wins.</p>
    and is replaced.</li>
 <li><strong>Cargo's sources on this machine.</strong> First comes the workspace that a <code>Cargo.lock</code> above the current
    directory names, with its members and <code>[patch]</code>es. Then come the registry crates and git checkouts that Cargo
-   fetched under <code>CARGO_HOME</code>. <code>ww_snapshots</code> adds a hit to the cache, and
+   fetched under <code>CARGO_HOME</code>. A registry crate is opened by its name and version first, and the git checkouts
+   are read only when none has the snapshot. <code>ww_snapshots</code> adds a hit to the cache, and
    replaces no snapshot the cache has. The packages of each git checkout Cargo finished are read once and kept in
    <code>~/.wire_weaver/snapshots/cargo_checkouts.txt</code>, so a lookup that finds nothing costs milliseconds instead of a
    read of every manifest under <code>CARGO_HOME</code>.</li>
@@ -16287,7 +16288,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

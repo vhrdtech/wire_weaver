@@ -16,8 +16,8 @@ Usage: ww arm [OPTIONS] [DEVICE] LEVEL -- <COMMAND>...
 
 Arguments:
   <TARGET>...
-          [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
-          ww.toml selects it; then the path to a trait level that can be armed, e.g. "motor" or "supply[0]"
+          [DEVICE] LEVEL: the device's serial number or a key `ww list` shows, left out when a flag, variable or ww.toml
+          selects it; then the path to a trait level that can be armed, e.g. "motor" or "supply[0]"
 
   <COMMAND>...
           The program and its arguments, after `--`

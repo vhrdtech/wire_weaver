@@ -15949,7 +15949,10 @@ compares it before the commit runs. When the count is another one, the slot appl
 <p>A slot that forwards to another process has a link to that <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> for each client. When the link fails, the values
 that the client staged through it count as lost, even if the backend itself goes on: it may keep them for each
 connection. The next commit that names the count of that time is answered <code>MountChanged</code>, and the slot counts one more
-load.</p>
+load for this client. The other clients have links of their own, so their count and their values stay. A link that no
+write went through loses nothing.</p>
+<p>A host server's slot therefore answers its <code>presence</code> with <code>Forwarder::presence</code>, which knows the count of the client.
+<code>Mounts::backend_presence</code> tells the state of the backend alone, for logs and status lines.</p>
 <p>A commit by a <a aria-describedby="vz-card-term-global-trait-path-ee0609" class="vz-ref vz-term" data-vz-card="vz-card-term-global-trait-path-ee0609" href="/glossary/#term-global-trait-path">global trait path</a> names no count. The slot can't tell which load its values were staged in, so nothing
 protects it. After the module was replaced, such a commit applies what is staged in the new module, and it answers
 <code>Written</code> even when that is nothing. A slot in firmware refuses it only while no write has reached the module since its
@@ -16255,7 +16258,7 @@ know, because a write to a staged property does nothing visible until a commit.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

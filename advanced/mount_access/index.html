@@ -6809,6 +6809,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The front&#x27;s hook">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-slot-inside-a-mounted-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A slot inside a mounted API
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-front-relies-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the front relies on
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15457,6 +15485,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The front&#x27;s hook">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-slot-inside-a-mounted-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A slot inside a mounted API
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-front-relies-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the front relies on
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15711,6 +15767,44 @@
 </span></code></pre></div>
 <p><code>Resource::mount</code> says that a request goes into a slot. Its <code>api_path</code> is the path of the slot's <code>api</code>, and its <code>api</code> the learned API. <code>Resource::payload_text</code> reads a mounted call's arguments by that API (<a href="../service_access/#what-a-request-carries">What a request carries</a>). The front may fail to learn an API, because the backend turned <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> off or its data is longer than 4 MiB. <code>api</code> is then <code>None</code>, and so are the items. The front knows nothing of what such a request does, so <code>effects()</code> is empty.</p>
 <p>A stricter policy refuses such a request with one more check, <code>resource.mount.is_some_and(|m| m.api.is_none())</code>. That check also refuses every request into an empty slot, with <code>Denied</code> instead of <code>Unavailable</code>.</p>
+<h3 id="a-slot-inside-a-mounted-api">A slot inside a mounted API<a class="headerlink" href="#a-slot-inside-a-mounted-api" title="Permanent link">&para;</a></h3>
+<p>A mounted API can have slots of its own. A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> that goes on into one of them passes two slots or more, up to eight, and the hook sees through all of them. <code>Resource::items</code>, <code>effects()</code>, <code>item_model()</code> and <code>payload_text</code> are those of the innermost API.</p>
+<p><code>Resource::mounts</code> lists the slots on the way, the outermost first, and <code>Resource::mount</code> is the last of them. Each one has:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Tells</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>api_path</code></td>
+<td>the path of the slot's <code>api</code>, from the front's root</td>
+</tr>
+<tr>
+<td><code>path_around</code></td>
+<td>the same path in the API around the slot</td>
+</tr>
+<tr>
+<td><code>api</code></td>
+<td>the API in the slot, <code>None</code> when the front doesn't know it</td>
+</tr>
+<tr>
+<td><code>tag</code></td>
+<td>the <code>ApiTag</code> of that API</td>
+</tr>
+<tr>
+<td><code>load</code></td>
+<td>which load of the slot the module is: the same API loaded again has another count</td>
+</tr>
+</tbody>
+</table>
+<p>A policy that remembers an approval for one module keeps <code>tag</code> and <code>load</code> of every slot with it.</p>
+<p>The front asks a backend about its inner slots only when the first request goes into one. That request waits up to 5 s for the answer, or until its own deadline. The front then follows the inner slot's presence, so later requests don't wait. In one process, a <code>SlotView</code> asks the module in its slot for each request.</p>
+<p>Some inner APIs stay unknown: the slot is empty, the backend doesn't answer, or the inner slot doesn't count its loads over the wire. The slot is then the last one in <code>mounts</code>, its <code>api</code> is <code>None</code>, and so are the items. <code>effects()</code> is empty as well, so a policy must not read that as harmless. The check above refuses these requests too.</p>
+<p>When the request names another API than an inner slot has, the front answers <code>MountChanged</code> and doesn't ask the hook. The inner slot checks again when the request arrives, so a module that is replaced while the hook decides never serves what the hook allowed for the one before.</p>
+<h3 id="what-the-front-relies-on">What the front relies on<a class="headerlink" href="#what-the-front-relies-on" title="Permanent link">&para;</a></h3>
 <p>The front trusts the backend's word on its effects. A hostile backend can misstate them, and the front's hook then judges its calls by the wrong effects. It still reaches nothing of the front's own tree, since every path it sends gets the slot's path in front.</p>
 <h2 id="the-backend-learns-who-called">The backend learns who called<a class="headerlink" href="#the-backend-learns-who-called" title="Permanent link">&para;</a></h2>
 <p>The <a aria-describedby="vz-card-term-backend-65c035" class="vz-ref vz-term" data-vz-card="vz-card-term-backend-65c035" href="/glossary/#term-backend">backend</a> sees a <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> from the front, not from the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. To let the backend decide by the client, the <a aria-describedby="vz-card-term-forwarder-593d78" class="vz-ref vz-term" data-vz-card="vz-card-term-forwarder-593d78" href="/glossary/#term-forwarder">forwarder</a> names the client in each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>'s context, in <code>RequestContext::forwarded_for</code>. It names the <a aria-describedby="vz-card-term-peer-57e854" class="vz-ref vz-term" data-vz-card="vz-card-term-peer-57e854" href="/glossary/#term-peer">peer</a> that the front's <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> saw, <code>cx.call().peer</code>: a unix user, a key, an address, or <code>Unknown</code>. It replaces whatever the client put there. A call from the front's own process names nobody.</p>
@@ -15843,7 +15937,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15668,7 +15668,7 @@ command acts on a device.</p>
 <td><code>-s</code>, <code>--serial</code></td>
 <td><code>WW_SERIAL</code></td>
 <td><code>serial</code></td>
-<td>its serial number contains the value</td>
+<td>its serial number contains the value, or the key is its own</td>
 </tr>
 <tr>
 <td><code>-l</code>, <code>--label</code></td>
@@ -15710,6 +15710,10 @@ command acts on a device.</p>
 </table>
 <p>Matching the serial number, the <a aria-describedby="vz-card-term-device-label-23ec79" class="vz-ref vz-term" data-vz-card="vz-card-term-device-label-23ec79" href="/glossary/#term-device-label">device label</a>, the product and the manufacturer ignores case.
 The API name is matched as written.</p>
+<p><code>--serial</code> also takes a key <code>ww list</code> shows, such as <code>ipc:/tmp/sim.sock</code>, <code>usbsim:/tmp/sim.sock</code>,
+<code>can:can0:3</code> or <code>usb:c0de:cafe:A1</code>, and so does a command's <code>DEVICE</code> argument. Any key but a <code>usb:</code> one reaches the
+device through the ww hub, whose clients see it under that key. A <code>usb:</code> key narrows the USB devices as the other
+filters do.</p>
 <p>The requirement in <code>--api</code> uses Cargo's
 <a href="https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#version-requirement-syntax">version syntax</a>.
 For example, <code>thermometer_api@^1.0</code> accepts version 1.0 and later versions below 2.0. Without a requirement, every
@@ -15745,7 +15749,8 @@ like the filters.</p>
 </tr>
 </tbody>
 </table>
-<p>Raise the second one if connecting fails with <code>LinkSetup was not received from device after several retries</code>.</p>
+<p>Raise the second one if connecting fails with <code>LinkSetup was not received from device after several retries</code>, or with
+<code>no answer to the preamble within 2s</code> from a local socket or the ww hub.</p>
 <h2 id="completing-values-in-the-shell">Completing values in the shell<a class="headerlink" href="#completing-values-in-the-shell" title="Permanent link">&para;</a></h2>
 <p><code>ww</code> completes its own commands and flags in the shell, so the completions always match the installed version. It
 also completes the values of the filters from the devices connected right now. Each suggestion shows the product and
@@ -15857,7 +15862,7 @@ spaces or quotes is inserted in quotes. Values complete after <code>@</code> and
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

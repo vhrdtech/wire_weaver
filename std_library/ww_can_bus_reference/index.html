@@ -15769,7 +15769,7 @@
 </span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>
 </span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="w">    </span><span class="sd">/// Error state and counters of the controller. The device sends it to observers when the error state changes</span>
 </span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="w">    </span><span class="sd">/// (and may on counter changes), so a bus-off or a wake-up reaches the host without polling.</span>
-</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">status</span><span class="p">:</span><span class="w"> </span><span class="nc">Status</span><span class="p">);</span>
+</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">status</span><span class="p">:</span><span class="w"> </span><span class="nc">Status</span><span class="p">);</span>
 </span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>
 </span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="w">    </span><span class="sd">/// Received frames, in the order they were received. A counted stream, unit: frame; the head&#39;s time is when</span>
 </span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a><span class="w">    </span><span class="sd">/// the frame was received (see [`Capabilities::timestamps`]), and the head counts the frames the device lost (a</span>
@@ -15830,7 +15830,7 @@
 </span><span id="__span-0-89"><a id="__codelineno-0-89" name="__codelineno-0-89" href="#__codelineno-0-89"></a>
 </span><span id="__span-0-90"><a id="__codelineno-0-90" name="__codelineno-0-90" href="#__codelineno-0-90"></a><span class="w">    </span><span class="sd">/// Bus load the device measures over [`BusLoad::window`], sent to observers once per window.</span>
 </span><span id="__span-0-91"><a id="__codelineno-0-91" name="__codelineno-0-91" href="#__codelineno-0-91"></a><span class="w">    </span><span class="cp">#[optional]</span>
-</span><span id="__span-0-92"><a id="__codelineno-0-92" name="__codelineno-0-92" href="#__codelineno-0-92"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">bus_load</span><span class="p">:</span><span class="w"> </span><span class="nc">BusLoad</span><span class="p">);</span>
+</span><span id="__span-0-92"><a id="__codelineno-0-92" name="__codelineno-0-92" href="#__codelineno-0-92"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">bus_load</span><span class="p">:</span><span class="w"> </span><span class="nc">BusLoad</span><span class="p">);</span>
 </span><span id="__span-0-93"><a id="__codelineno-0-93" name="__codelineno-0-93" href="#__codelineno-0-93"></a>
 </span><span id="__span-0-94"><a id="__codelineno-0-94" name="__codelineno-0-94" href="#__codelineno-0-94"></a><span class="w">    </span><span class="sd">/// Finds the bit timing of a running bus: listens without acknowledging ([`Mode::ListenOnly`]) at each of</span>
 </span><span id="__span-0-95"><a id="__codelineno-0-95" name="__codelineno-0-95" href="#__codelineno-0-95"></a><span class="w">    </span><span class="sd">/// `candidates` in turn for up to `per_candidate`, and answers the first one a frame was received at without</span>
@@ -15896,7 +15896,7 @@
 </span><span id="__span-0-155"><a id="__codelineno-0-155" name="__codelineno-0-155" href="#__codelineno-0-155"></a>
 </span><span id="__span-0-156"><a id="__codelineno-0-156" name="__codelineno-0-156" href="#__codelineno-0-156"></a><span class="w">    </span><span class="sd">/// Transceiver mode and the bus wiring faults it detects; sent to observers when a fault appears or clears.</span>
 </span><span id="__span-0-157"><a id="__codelineno-0-157" name="__codelineno-0-157" href="#__codelineno-0-157"></a><span class="w">    </span><span class="cp">#[optional(transceiver)]</span>
-</span><span id="__span-0-158"><a id="__codelineno-0-158" name="__codelineno-0-158" href="#__codelineno-0-158"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">transceiver_state</span><span class="p">:</span><span class="w"> </span><span class="nc">TransceiverState</span><span class="p">);</span>
+</span><span id="__span-0-158"><a id="__codelineno-0-158" name="__codelineno-0-158" href="#__codelineno-0-158"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="o">+</span><span class="n">observe</span><span class="w"> </span><span class="n">transceiver_state</span><span class="p">:</span><span class="w"> </span><span class="nc">TransceiverState</span><span class="p">);</span>
 </span><span id="__span-0-159"><a id="__codelineno-0-159" name="__codelineno-0-159" href="#__codelineno-0-159"></a>
 </span><span id="__span-0-160"><a id="__codelineno-0-160" name="__codelineno-0-160" href="#__codelineno-0-160"></a><span class="w">    </span><span class="sd">/// Switches the terminator and answers the one in effect. `Unsupported` for a value not in</span>
 </span><span id="__span-0-161"><a id="__codelineno-0-161" name="__codelineno-0-161" href="#__codelineno-0-161"></a><span class="w">    </span><span class="sd">/// [`Capabilities::termination`].</span>
@@ -15995,7 +15995,7 @@
 <tr>
 <td><code>bus_load</code></td>
 <td></td>
-<td>Bus load the device measures, sent once per window</td>
+<td>Bus load the device measures, observable, sent once per window</td>
 </tr>
 <tr>
 <td><code>detect_timing</code></td>
@@ -16025,7 +16025,7 @@
 <tr>
 <td><code>set_transceiver</code>, <code>transceiver_state</code> (<code>transceiver</code>)</td>
 <td></td>
-<td>Transceiver standby / silent / sleep, bus wiring faults</td>
+<td>Transceiver standby / silent / sleep, bus wiring faults (observable)</td>
 </tr>
 <tr>
 <td><code>set_termination</code>, <code>termination</code> (<code>terminator</code>)</td>
@@ -16480,7 +16480,7 @@ warning, error, severe).</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

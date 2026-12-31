@@ -10,6 +10,8 @@ Commands:
   status    Show the running hub: version, process, who started it, uptime, devices, programs, idle timers. Exits with 1
             when no hub runs
   stop      Stop the running hub: programs connected through it see their devices go, devices are released
+  replace   Hand the running hub over to this `ww`'s newer one: programs connected through it lose their link for a
+            moment and connect again. A level armed or held through the hub stays so while its time lasts
   who       Who holds each device: the hub, a ww program using it directly, or another program (Linux only, from /proc)
   lend      Lend a device to a program that isn't a WireWeaver one (probe-rs, dfu-util, a serial terminal): the hub
             closes it (programs reaching it through the hub see their connection end and wait), runs the command, and

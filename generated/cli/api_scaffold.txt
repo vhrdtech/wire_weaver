@@ -62,6 +62,11 @@ Options:
           `#[optional]` items or groups to leave out (`i2c.pullups`, `reset`): no stubs, `omit = [..]` in ww_codegen!.
           Repeat or separate with commas
 
+      --not-observed <TRAIT_ITEM.PROPERTY>
+          `+observe` properties, or traits with them, this firmware doesn't observe (`status`, `bus.errors`, `bus`):
+          `not_observed = [..]` in ww_codegen!, no state for them; observing them is refused with `NotObservable`.
+          Repeat or separate with commas
+
       --observe-cells <LEVEL>
           Levels with `+batched` properties to sample through observe cells (API-50), by their `ObserveState` field
           (`root_foc`): a static `<Level>Cells` per level and `observe_cells = ".."` in ww_codegen!. Repeat or separate

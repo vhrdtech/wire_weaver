@@ -16096,7 +16096,19 @@ layers keep that working, each under the <a href="../../evolution/crate_layers/#
 busy.</p>
 <h2 id="handover-to-a-newer-hub">Handover to a newer hub<a class="headerlink" href="#handover-to-a-newer-hub" title="Permanent link">&para;</a></h2>
 <p>Only a strictly newer <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> replaces an older one. So the hub on a PC converges on the newest one and never flaps
-between two.</p>
+between two. It happens in two cases:</p>
+<ul>
+<li>A program connects to a device through the hub and can host a newer hub.</li>
+<li><code>ww hub replace</code> is run. It names the old and the new version and process id. While a program has a level armed or
+  holds one through the hub, it refuses and names that program, unless <code>--force</code> is given.</li>
+</ul>
+<p>Commands that only look (<code>ww list</code>, <code>ww hub status</code>, <code>who</code>, <code>armed</code>, <code>holds</code>) never replace the hub. They warn that it
+is older and name <code>ww hub replace</code>. <code>ww hub stop</code> stops the hub that runs. When a program starts a new hub while
+<code>ww hub stop</code> waits, it says that the old one stopped and which one runs now.</p>
+<p>What survives a handover: every arming and hold (<a href="../arming/">Arming</a>, <a href="../holds/">Holds</a>), for the hub tells the
+device nothing and each program reconnects by itself and goes on. What goes safe: a level whose time is shorter than
+the gap, since the device's deadline runs on meanwhile, and every level of a program that doesn't reconnect
+(<code>connect_blocking</code>), at its deadline.</p>
 <ol>
 <li>A program that can host a hub newer than the one running takes <code>hub.start.lock</code> and starts itself with
    <code>WW_HUB_SERVE</code> and <code>WW_HUB_HANDOVER</code> set.</li>
@@ -16207,7 +16219,7 @@ third hub. A hub that can't hand over answers <code>Unimplemented</code>: the ne
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798675686">wire_weaver 0.29.0 · c66fa06 · built 2026-12-31 00:08 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798690611">wire_weaver 0.30.0 · 535d926 · built 2026-12-31 04:16 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15,8 +15,8 @@ Usage: ww lifecycle test [OPTIONS] [DEVICE] LEVEL
 
 Arguments:
   <TARGET>...
-          [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
-          ww.toml selects it; then the path to a trait level that can be armed or held, e.g. "motor"
+          [DEVICE] LEVEL: the device's serial number or a key `ww list` shows, left out when a flag, variable or ww.toml
+          selects it; then the path to a trait level that can be armed or held, e.g. "motor"
 
 Options:
       --set <PROPERTY=VALUE>

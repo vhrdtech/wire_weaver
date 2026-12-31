@@ -157,6 +157,9 @@ round_trips! {
     observe: "tests/observe_api", "Observe";
     observe_arrays: "tests/observe_arrays_api", "Arrays";
     observe_batched: "tests/observe_batched_api", "ObserveBatched";
+    observe_gained_gained_bench: "tests/observe_gained_api", "gained::Bench";
+    observe_gained_none_bench: "tests/observe_gained_api", "none::Bench";
+    observe_gained_some_bench: "tests/observe_gained_api", "some::Bench";
     own_tests: "tests/own_tests_api", "OwnTests";
     properties: "tests/properties_api", "Properties";
     quantities: "tests/quantities_api", "Quantities";

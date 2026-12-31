@@ -2201,6 +2201,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   generated bus client, `ww bus watch --api`; tests in `wire_weaver_client` (`can::tests::discovery`). Missing: the
   first check of the workspace, and a run on boards. Left out: a node outside the role's groups that never published is
   not known to have the role. [Docs](docs/api/chorus.md#nodes-that-stop-publishing).
+- 🚧 **CBUS-25 Limits on the bus's time and trials of a node's bit rate** — `NodeTime::set_leaders` lists the time leaders
+  a node may follow, and `set_step_max` limits the step it takes while it follows one (feature `time-limits` of
+  `ww_device`, both allow all by default). A refused leader or step is told by `refused_leader` and `refused_step`. After
+  a real takeover, or when the node was away, any time is taken. `BusNode::set_bit_rate` is on trial like a switch of the
+  whole bus: without `keep_bit_rate`, or after a restart, the node is back at its old bit rates (EVO-121). Missing: the check
+  of the workspace, the measured flash. Left out: a list for the host (`BusTime`), a refusal that the node reports on
+  the bus by itself. Tests: `ww_chorus` (`time`, `bit_rate`, `discovery`), `tests/chorus` (`time`, `bus`).
+  [Docs](docs/transport/can.md#whose-time-a-node-takes).
 - 💡 **CBUS-11 Cyphal gateway** — A role that bridges Cyphal subjects and services to Chorus roles.
 - 📋 **CBUS-12 Who may re-address a node** — Discovery has no access control: any sender can re-address a node,
   change its bit rate, answer in the allocator's place or forge a heartbeat. A security review of the checks in
@@ -2456,6 +2464,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   nothing in the crate names, still needs a new wire line, unless `[package.metadata.wire_weaver.removed_with]` says
   that it left with the variant, as an answer does. [Rules](docs/evolution/rules.md#unsized-types), tests
   `wire_weaver_evolution` `tests::removed_types`.
+- 🚧 **EVO-121 A node's bit rate set on trial** — Wire break of CBUS-25: `BusNode::set_bit_rate` no longer stores the bit
+  rates, the new item 5, `keep_bit_rate`, does. An older node stores them at once and ignores `keep_bit_rate`; a newer
+  node with an older host returns after 4 s. The bytes of all other items stay. Missing: the snapshot of
+  `ww_chorus_api`. [Docs](docs/transport/can.md#the-bit-rate-of-one-node).
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

@@ -27,6 +27,7 @@
 
 ### Breaking
 
+- `BusDiscovery::set_bit_rate` is a trial of 4 s: call the new `keep_bit_rate` after it (CBUS-25, EVO-121).
 - `prepare_hold`, `Hold`, `PreparedHold` and `DynResource::held_write` are gone: arm the level with `prepare_arm` (SRV-118).
 - `Error::HoldLost` is gone: match `Error::ArmingLost`, whose `why()` is an `ArmingLoss` (SRV-118).
 - `LevelLost`, `Loss`, `HoldLost` and `HoldLoss` are gone: `ArmingLost` and `ArmingLoss` replace them (SRV-118).

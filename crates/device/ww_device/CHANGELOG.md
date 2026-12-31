@@ -39,6 +39,7 @@
 
 ### Features
 
+- Feature `time-limits`: a node takes the time of listed leaders only, and no step over a limit (CBUS-25).
 - `with_arming` serves an API without `ww_arming::Arming` too: its safe values are written at the start and before a restart (SRV-122).
 - `LinkTable::is_gone` and `ModuleSlot::connection_lost`: tell and end what a gone client left open (SRV-81).
 - `ModuleSlot` counts its loads in its presence, and refused requests in `ModuleCounters::stale` (SRV-129).

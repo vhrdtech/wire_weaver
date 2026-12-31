@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- `set_bit_rate` gives `Event::TryBitRate`, and `SetBitRate` only after `request::keep_bit_rate` (CBUS-25, EVO-121).
 - `time`: the time master is the time leader, `TimeMaster` is `TimeLeader`, `Mastership` is `Leadership` (STD-51).
 - `NodeConfig` gains `serial`: set it to the text of the board's USB serial number, or `None`.
 - `NodeTime` and `TimeLeader` take a `Candidate`, was a `NodeId`, and `poll_at` only the time (STD-51).
@@ -17,6 +18,8 @@
 
 ### Features
 
+- `NodeTime::set_leaders` lists the time leaders a node may follow; feature `time-limits` (CBUS-25).
+- `NodeTime::set_step_max` refuses larger time steps while a leader is followed; feature `time-limits` (CBUS-25).
 - `BoundedClock::read` tells the bus's time also in a node with a time of its own; `BusClock::overhear` (TR-51).
 - `time::Divisor`: exact division by a fixed number without a division; reading the shared clock uses it (CBUS-23).
 - `time::BoundedClock`: a shared clock that tells how far it may be from the bus's time (CBUS-23).

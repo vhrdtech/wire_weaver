@@ -20,7 +20,10 @@
 //!   together the lower hash gets the id. A node with a movable id uses it at once.
 //! - **Conflict:** a heartbeat from this node's own id, of another board. A fixed id beats a movable one. Of two alike,
 //!   the one that listens gives way to the one there; when both use the id, the lower unique-id hash keeps it and
-//!   sends a heartbeat at once. A node with a movable id drops it and asks the allocator for a new one. A node with a
+//!   sends a heartbeat at once. A node gives way only to the second heartbeat of the other board within 3.5 periods:
+//!   after the first it sends one of its own at once, or listens on, and a single stray or false one changes nothing.
+//!   The node counts what it hears from its own id ([NodeDiscovery::own_id_heard]) and reports it
+//!   ([Event::OwnIdHeard]). A node with a movable id drops it and asks the allocator for a new one. A node with a
 //!   fixed id falls silent: it sends only [Allocator::id_conflict](ww_chorus_api::Allocator) from an anonymous source
 //!   until a person gives it an id, and [NodeDiscovery::conflict] says so for a fault lamp. Two boards with one hash
 //!   that use the id already look to each other like their own frames; the host catches them in a roll call. Two boards
@@ -55,7 +58,9 @@ use ww_client_server::held::SharedTime;
 use ww_client_server::util::ErrorBytes;
 use ww_client_server::{ErrorKindDiscriminants, err_seq};
 use ww_si::origins::{DeviceMicros, UnixMicros};
-use ww_si::{Micros, Millis};
+use ww_si::prefix::One;
+use ww_si::units::Frame;
+use ww_si::{Fixed, Micros, Millis};
 use ww_version::{ApiHash, GlobalTypeId, Version, WireVersion};
 
 use crate::wire::{self, Claim, Refusal, kind};
@@ -87,6 +92,10 @@ const RETRY_JITTER_MASK: u32 = 0xf_ffff;
 /// one node id answer at other times, so the requester gets both answers whole rather than their frames interleaved
 /// from one source (on CAN the link takes them for repeats and gaps).
 const INFO_JITTER_MASK: u32 = 0xffff;
+
+/// A node gives up its id only to a second heartbeat of the same other board within this many half heartbeat periods of
+/// the first: 3.5 periods, after which a silent node counts as offline.
+const DOUBT_HALF_PERIODS: u64 = 2 * roster::OFFLINE_AFTER + 1;
 
 /// The replies a node holds before it sends them; one more is dropped and its requester asks again.
 const REPLIES_MAX: usize = 4;
@@ -171,6 +180,9 @@ pub enum Event {
     /// Another board uses the node's fixed id: the node is silent until a person gives it one. Show it on the fault
     /// lamp ([NodeDiscovery::conflict]), and leave the id kept over reboots.
     IdConflict(NodeId),
+    /// Another board sent a heartbeat from the node's own id, which the node keeps, at least until a second one: for a
+    /// counter or a log. [NodeDiscovery::own_id_heard] counts them.
+    OwnIdHeard(NodeId),
     /// Take these bit rates, unless the node is at them already, and keep them over reboots: told alone
     /// ([ww_chorus_api::BusNode::set_bit_rate]), or at the end of a switch of the whole bus.
     SetBitRate(BusBitRates),
@@ -302,6 +314,9 @@ pub struct NodeDiscovery<'a> {
     second_at: u64,
     replies: [Option<Reply>; REPLIES_MAX],
     switch: Switch,
+    /// The board that would take the node's id with a second heartbeat until then, raw µs since boot
+    doubt: Option<(Claim, u64)>,
+    own_id_heard: u16,
 }
 
 impl<'a> NodeDiscovery<'a> {
@@ -345,6 +360,8 @@ impl<'a> NodeDiscovery<'a> {
             second_at: 0,
             replies: [None; REPLIES_MAX],
             switch: Switch::Idle,
+            doubt: None,
+            own_id_heard: 0,
         };
         discovery.pseudo = PseudoId(discovery.random());
         discovery
@@ -385,6 +402,12 @@ impl<'a> NodeDiscovery<'a> {
         self.uid_hash
     }
 
+    /// How many messages to every node came from the node's own id while it used it: another sender has it too. It stays
+    /// at `u16::MAX`. Frames of all kinds are counted by the medium (on CAN `ww_link::can::CanStats::own_source`).
+    pub const fn own_id_heard(&self) -> Fixed<Frame, One, u16> {
+        Fixed::new(self.own_id_heard)
+    }
+
     /// The health the next heartbeat tells.
     pub fn set_health(&mut self, health: Health) {
         self.health = health;
@@ -423,6 +446,11 @@ impl<'a> NodeDiscovery<'a> {
         message: &[u8],
         shared: impl FnOnce() -> SharedTime,
     ) -> Taken {
+        if let (Id::Used(own), Source::Node(from)) = (self.id, source)
+            && own == from
+        {
+            self.own_id_heard = self.own_id_heard.saturating_add(1);
+        }
         if let Some(claim) = wire::heartbeat_claim(message) {
             return Taken::Mine(self.heard(now, source, claim));
         }
@@ -607,11 +635,22 @@ impl<'a> NodeDiscovery<'a> {
             },
             _ => return None,
         };
+        let used = matches!(self.id, Id::Used(_));
         if keeps {
             // the other board hears this one at once and gives way
             self.next_at = Some(now.raw());
-            return None;
+            return used.then_some(Event::OwnIdHeard(from));
         }
+        if !self.repeated(now.raw(), other) {
+            // a board that is there answers this heartbeat, or sends its next one while this node still listens
+            self.next_at = Some(if used {
+                now.raw()
+            } else {
+                now.raw() + self.listen().get()
+            });
+            return used.then_some(Event::OwnIdHeard(from));
+        }
+        self.doubt = None;
         self.pseudo = PseudoId(self.random());
         self.replies = [None; REPLIES_MAX];
         if fixed {
@@ -624,6 +663,19 @@ impl<'a> NodeDiscovery<'a> {
         self.mode = Mode::Initialization;
         self.next_at = Some(now.raw() + self.retry().get());
         Some(Event::NodeId(None))
+    }
+
+    /// Whether the board of `claim` was heard on the node's id before, not long ago. If not it is remembered.
+    fn repeated(&mut self, now: u64, claim: Claim) -> bool {
+        if self
+            .doubt
+            .is_some_and(|(doubted, until)| doubted == claim && now <= until)
+        {
+            return true;
+        }
+        let half_period = u64::from(self.config.heartbeat_period.get()) * 500;
+        self.doubt = Some((claim, now + DOUBT_HALF_PERIODS * half_period));
+        false
     }
 
     /// Takes the node id of a `set_node_id` for this node: a movable one at once, a fixed one after listening.
@@ -656,6 +708,7 @@ impl<'a> NodeDiscovery<'a> {
         self.preferred = Some(node);
         let mut from = now.raw();
         if self.id != Id::Used(node) {
+            self.doubt = None;
             if self.fixed() {
                 self.id = Id::Listening(node);
                 from += self.listen().get();

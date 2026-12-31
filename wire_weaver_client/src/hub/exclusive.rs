@@ -8,7 +8,7 @@ use std::path::Path;
 use anyhow::{Context, bail};
 use ww_hub_api::{ClaimEntryOwned, ClaimErrorOwned, ClientEntryOwned, DeviceStateOwned};
 
-use super::{HubClient, ensure_running, hub_running};
+use super::{HubClient, HubMode, ensure_running, hub_running};
 use crate::{CallError, ClientMeta};
 
 /// The whole device to this program: the hub answers every other program's calls and property writes with
@@ -21,7 +21,8 @@ pub struct Exclusive {
 impl Exclusive {
     /// Takes the device `key` (`usb:<vid>:<pid>:<serial>`, as the hub's registry names it) when a hub of this user
     /// holds it, for `purpose` (shown to others). `None` when no hub runs or it doesn't hold the device: a program
-    /// that reaches it then holds it directly, which is exclusive by itself.
+    /// that reaches it then holds it directly, which is exclusive by itself. `None` with `WW_HUB=off` too, without
+    /// asking the hub: the program connects directly, and finds the device busy if the hub holds it.
     ///
     /// `meta` is the [ClientMeta] the program's device connection was made with
     /// ([ClientConfig::client_meta](crate::ClientConfig::client_meta)): a claim belongs to its instance id, so that
@@ -31,7 +32,8 @@ impl Exclusive {
         meta: &ClientMeta,
         purpose: &str,
     ) -> anyhow::Result<Option<Exclusive>> {
-        if !hub_running() {
+        // `WW_HUB=off` keeps the program away from the hub, as it does when it connects
+        if HubMode::from_env() == HubMode::Direct || !hub_running() {
             return Ok(None);
         }
         let socket = ensure_running(false).await?;
@@ -88,9 +90,10 @@ pub struct Lend {
 
 impl Lend {
     /// Has the user's hub lend the device `key` for `purpose` (the command it is lent to, shown to others), and waits
-    /// until it closed the device. `None` when no hub runs: nothing of the hub holds the device then.
+    /// until it closed the device. `None` when no hub runs, and with `WW_HUB=off`: a hub that holds the device then
+    /// keeps it, and opening it finds it busy. [Self::take_at] asks a hub whatever `WW_HUB` says.
     pub async fn take(key: &str, purpose: &str) -> anyhow::Result<Option<Lend>> {
-        if !hub_running() {
+        if HubMode::from_env() == HubMode::Direct || !hub_running() {
             return Ok(None);
         }
         let socket = ensure_running(false).await?;

@@ -1040,6 +1040,13 @@ impl ClientConfig {
         c
     }
 
+    /// The mode `connect()` takes: the one set with [Self::hub], else what `WW_HUB` says, else [HubMode::Auto]. For
+    /// a program that talks to the hub beside its connection, which leaves the hub alone when this is
+    /// [HubMode::Direct].
+    pub fn hub_mode(&self) -> HubMode {
+        self.hub_mode.unwrap_or_else(HubMode::from_env)
+    }
+
     /// Whether a connection through the ww hub reconnects by itself when its link goes (CLT-40): the hub exited,
     /// crashed or handed over to a newer one, or lent the device for a while. `Some(give_up)`: connect again
     /// (starting a hub if none runs, except with [HubMode::Direct]), resume counted and reliable streams, observed

@@ -12,7 +12,7 @@ use console::{measure_text_width, style};
 use tracing::level_filters::LevelFilter;
 use wire_weaver_client::ClientConfig;
 use wire_weaver_client::holders::{self, DeviceRef, Holder};
-use wire_weaver_client::hub::hub_running;
+use wire_weaver_client::hub::{ensure_running, hub_running};
 use ww_hub::client::HubClient;
 use ww_hub_api::{ClientEntryOwned, DeviceEntryOwned, DeviceStateOwned};
 
@@ -328,7 +328,13 @@ async fn lend(device: &str, command: &[String]) -> Result<()> {
     let key = device_key(device).await?;
     let shown = command.join(" ");
     let purpose: String = shown.chars().take(LEND_PURPOSE_CHARS).collect();
-    let lent = wire_weaver_client::hub::Lend::take(&key, &purpose).await?;
+    // this command is about the hub, so it asks one whatever `WW_HUB` says about reaching devices
+    let lent = if hub_running() {
+        let socket = ensure_running(false).await?;
+        Some(wire_weaver_client::hub::Lend::take_at(&socket, &key, &purpose).await?)
+    } else {
+        None
+    };
     match &lent {
         Some(_) => eprintln!(
             "{} {key} lent to `{shown}`, the hub opens it again after",

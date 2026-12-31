@@ -7,7 +7,7 @@ use crate::device::{Selection, Source};
 use anyhow::{Result, anyhow};
 use std::ffi::OsString;
 use wire_weaver_client::ClientMeta;
-use wire_weaver_client::hub::Exclusive;
+use wire_weaver_client::hub::{Exclusive, HubMode};
 
 /// Environment variable set for a plugin asked for completions: its value is `1`, its arguments are the words after
 /// its name with the one being completed last (maybe empty), it prints one candidate per line, `value`, a tab and the
@@ -46,7 +46,8 @@ pub fn complete_if_requested(factory: fn() -> clap::Command) {
 
 /// The whole device for a command that changes it, when a ww hub of this user serves it to other programs too (the hub
 /// refuses other programs' calls and writes meanwhile and doesn't steer its clock). `None` when no hub holds it:
-/// the program then holds it directly. `meta` is what the device was connected with; the claim is this client
+/// the program then holds it directly. `None` too, without asking the hub, when the selection connects directly
+/// (`WW_HUB=off`): a hub that holds the device then makes the connection fail as busy. `meta` is what the device was connected with; the claim is this client
 /// instance's, and holds across a reset of the device.
 pub async fn take_exclusive(
     selection: &Selection,
@@ -54,7 +55,10 @@ pub async fn take_exclusive(
     purpose: &str,
 ) -> Result<Option<Exclusive>> {
     // a hub serves USB, RTT and CAN devices, never a WebSocket address
-    if selection.websocket().is_some() || !wire_weaver_client::hub::hub_running() {
+    if selection.websocket().is_some()
+        || selection.client_config().hub_mode() == HubMode::Direct
+        || !wire_weaver_client::hub::hub_running()
+    {
         return Ok(None);
     }
     let key = match (selection.rtt(), selection.can_key()) {

@@ -133,7 +133,8 @@ empty path. Every other program's calls and writes anywhere on the device are re
 the device while the claim lasts.
 
 `wire_weaver_client::hub::Exclusive::take(key, meta, purpose)` takes such a claim when a hub runs and holds the device.
-Otherwise the program holds the device directly, which is exclusive by itself, and gets `None`. `meta` must be the
+Otherwise the program holds the device directly, which is exclusive by itself, and gets `None`. With `WW_HUB=off` it
+gets `None` without asking the hub, and finds the device busy if the hub holds it. `meta` must be the
 `ClientMeta` the device connection was made with, so that this [[connection]]'s calls go through. `ww dfu` takes the
 whole device this way, and keeps the claim across the device's reset into a trial image, since the claim is by
 [[device key]].
@@ -152,7 +153,8 @@ probe-rs, dfu-util or a serial terminal can't go through the hub: they open the 
    the programs that were connected find it when they reconnect. A borrower that crashes returns the device the same
    way.
 
-`wire_weaver_client::hub::Lend::take(key, purpose)` does the same from a program. Programs that reconnect wait while
+`wire_weaver_client::hub::Lend::take(key, purpose)` does the same from a program; with `WW_HUB=off` it gets `None`,
+while `ww hub lend` asks the hub whatever `WW_HUB` says. Programs that reconnect wait while
 the device is lent and come back when it is returned, as [Handover](hub_handover.md#reconnect-after-a-hub-restart)
 describes. For example, a board lent to probe-rs for a reset:
 

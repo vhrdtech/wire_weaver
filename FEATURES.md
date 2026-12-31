@@ -979,7 +979,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   holder, and `Hub::steering_paused` covers the hub's clock steering (SRV-31 skips the device while the claim holds,
   `tests/hub` `a_root_claim_pauses_steering`). `wire_weaver_client::hub::Exclusive` takes it when a hub holds the
   device, and is `None` when the program holds it directly. `ww dfu reboot | flash | confirm | revert` take it, `flash`
-  across the device's reset. Lending: `Claims::lend` (a root claim marked lent) closes the device, so tunnels get
+  across the device's reset. With `WW_HUB=off` they don't ask the hub (`tests/hub_reconnect` `hub_off`). Lending: `Claims::lend` (a root claim marked lent) closes the device, so tunnels get
   `Disconnect(Other(DISCONNECT_LENT))`. Until it is released, the hub refuses tunnels with `Status::Lent` and others'
   claims naming it; then it opens the device again if the hub held it. `Lent` / `Returned` events report it, and a
   crashed borrower or a ttl returns it. `ww hub lend DEVICE -- CMD` lends for one command (Ctrl+C reaches the command,

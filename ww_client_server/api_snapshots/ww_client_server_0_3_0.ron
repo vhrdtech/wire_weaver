@@ -1,6 +1,6 @@
 // ww_client_server 0.3.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 4ae8f55d6169bd2aae9aef00b0c347dab8332400cd5a048a013d61002677eaff
+// shrink_wrap sha256: c8a20b2e6c6c74b98b2f52415122ac9df925b19524c9e9afd742d71cef4dfc69
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
@@ -1570,7 +1570,7 @@
     (crate_id: "ww_client_server", version: (major: 0, minor: 3, patch: 0, pre: None, build: None)),
     (crate_id: "exact_units", version: (major: 0, minor: 3, patch: 1, pre: None, build: None)),
     (crate_id: "shrink_wrap", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),
-    (crate_id: "ww_api", version: (major: 0, minor: 30, patch: 1, pre: None, build: None)),
+    (crate_id: "ww_api", version: (major: 0, minor: 31, patch: 0, pre: None, build: None)),
     (crate_id: "ww_error", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
     (crate_id: "ww_si", version: (major: 0, minor: 5, patch: 0, pre: None, build: None)),
     (crate_id: "ww_version", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),

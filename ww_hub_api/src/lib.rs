@@ -57,7 +57,7 @@ pub trait Hub {
     /// CAN buses several programs share (CBUS-22).
     ww_impl!(buses: Buses);
 
-    // was `holds`, the hold requests of SRV-118: hubs up to 0.30 serve it, and a newer one answers `Unimplemented`
+    // was `holds`, the hold requests of SRV-118: hubs up to 0.30 serve it, a newer one says that it has no such item
     reserved!(11..=11);
 
     /// Who has armed the levels of a device, and stopping a program there (SRV-122).

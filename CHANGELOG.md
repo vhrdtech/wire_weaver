@@ -13,6 +13,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - Breaking: a node's bit rate set alone is undone after 4 s unless confirmed (CBUS-25, EVO-121). See `ww_chorus_api`, `wire_weaver_client`.
 - A node can take the bus's time from listed leaders only, and refuse large steps (CBUS-25). See `ww_chorus`, `ww_device`.
+
+## [0.32.0] - 2026-12-31
+
+- STM32H7: reading flash through `EccSafeFlash` no longer leaves all interrupts off (SRV-19). See `ww_ecc_flash`.
 - A late older hello no longer fails link setup: the client greets again (CLT-124). See `ww_client_core`, `wire_weaver_client`, `ww_device`.
 
 ## [0.31.1] - 2026-12-31

@@ -25,10 +25,10 @@ const WORDS: usize = 64;
 /// Odd words whose second program is all zeros (chunky's one allowed second write).
 const ZERO_SECOND: usize = 4;
 
-/// FLASH_SR1 / FLASH_CCR1 (bank 1, the only bank of the H72x/H73x): single ECC error, corrected (bit 15).
+/// FLASH_SR1 / FLASH_CCR1 (bank 1, the only bank of the H72x/H73x): single ECC error, corrected (bit 25).
 const FLASH_SR1: *const u32 = 0x5200_2010 as *const u32;
 const FLASH_CCR1: *mut u32 = 0x5200_2014 as *mut u32;
-const SNECCERR: u32 = 1 << 15;
+const SNECCERR: u32 = 1 << 25;
 
 #[entry]
 fn main() -> ! {
@@ -69,6 +69,7 @@ fn main() -> ! {
 
     // zeros mode
     let mut failed = [false; WORDS];
+    let mut was_corrected = [false; WORDS];
     let (mut corrected, mut clean) = (0, 0);
     let mut zero_second_failed = 0;
     for i in 0..WORDS {
@@ -76,8 +77,9 @@ fn main() -> ! {
         clear_sneccerr();
         let mut w = [0xAA; WORD];
         flash.read(word_offset(i), &mut w).unwrap();
+        assert_exceptions_on(i);
         failed[i] = ww_ecc_flash::ecc_errors() != before;
-        let single = sneccerr();
+        was_corrected[i] = sneccerr();
         // embassy's next program or erase fails while the flag is set
         clear_sneccerr();
         let expected: [u8; WORD] = core::array::from_fn(|b| first[i][b] & second[i][b]);
@@ -92,13 +94,9 @@ fn main() -> ! {
                 zero_second_failed += 1;
             }
         } else {
-            assert_eq!(
-                w, expected,
-                "word {} passed ECC with other data than written",
-                i
-            );
+            assert_data(i, &w, &expected, was_corrected[i]);
             if i % 2 == 1 {
-                if single {
+                if was_corrected[i] {
                     corrected += 1;
                 } else {
                     clean += 1;
@@ -146,6 +144,7 @@ fn main() -> ! {
         let mut w = [0xAA; WORD];
         // a single byte in the middle of the word is enough to hit it
         let r = flash.read(word_offset(i) + 13, &mut w[..1]);
+        assert_exceptions_on(i);
         if failed[i] {
             let e = r.unwrap_err();
             assert!(
@@ -161,7 +160,7 @@ fn main() -> ! {
             r.unwrap();
             flash.read(word_offset(i), &mut w).unwrap();
             let expected: [u8; WORD] = core::array::from_fn(|b| first[i][b] & second[i][b]);
-            assert_eq!(w, expected, "strict read of word {}", i);
+            assert_data(i, &w, &expected, was_corrected[i]);
         }
     }
     info!(
@@ -183,6 +182,37 @@ fn main() -> ! {
     loop {
         cortex_m::asm::bkpt();
     }
+}
+
+/// The data of a word that passed its ECC check.
+///
+/// The ECC corrects one wrong bit and detects two. A word programmed twice may have more: the flash can take it for one
+/// with a single wrong bit and flips a good one.
+fn assert_data(i: usize, read: &[u8; WORD], expected: &[u8; WORD], is_corrected: bool) {
+    let wrong_bits: u32 = read
+        .iter()
+        .zip(expected)
+        .map(|(a, b)| (a ^ b).count_ones())
+        .sum();
+    let wrong_bits_max = u32::from(is_corrected && i % 2 == 1);
+    assert!(
+        wrong_bits <= wrong_bits_max,
+        "word {} passed ECC with {} wrong bits: {:?} instead of {:?}",
+        i,
+        wrong_bits,
+        read,
+        expected
+    );
+}
+
+/// A read masks all exceptions for a moment: none may stay masked after it.
+fn assert_exceptions_on(i: usize) {
+    // `is_active` is about the exceptions, not about the mask
+    let are_on = cortex_m::register::faultmask::read().is_active();
+    // the panic handler needs them
+    // SAFETY: outside a critical section
+    unsafe { core::arch::asm!("cpsie f", options(nomem, nostack, preserves_flags)) };
+    assert!(are_on, "the read of word {} left all interrupts off", i);
 }
 
 fn word_offset(i: usize) -> u32 {

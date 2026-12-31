@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A link through the hub that goes while `connect()` learns the device is reconnected (CLT-40). See `wire_weaver_client`.
+
 ## [0.31.0] - 2026-12-31
 
 - A type that leaves with a removed enum variant needs no new wire line any more (EVO-120). See `wire_weaver_evolution`.

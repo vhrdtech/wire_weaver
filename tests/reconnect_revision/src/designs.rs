@@ -450,3 +450,53 @@ async fn calls_through_the_hub() {
     hub.await.expect("the hub ends");
     std::fs::remove_dir_all(&dir).expect("the test's own directory");
 }
+
+/// The device behind the hub goes while `connect()` asks it for its API: the client is made all the same, connects
+/// again by itself once the device is back, and asks for the API again. On one thread, where the keeper always sees
+/// the link go before the connect goes on.
+#[tokio::test]
+async fn the_first_learning_loses_the_link_through_the_hub() {
+    const PATH: &str = "reconnect_design/first_learning";
+    let (device, _) = start(PATH, Design::After, On::Hub);
+    let dir = std::env::temp_dir().join(format!("ww-first-learning-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory of the test's own");
+    let socket = dir.join(ww_local_socket::files::HUB_SOCKET);
+    let (hub, shutdown) = bind(&dir);
+    device.hold_requests(true);
+    let connecting = tokio::spawn(
+        Client::config(|c| {
+            c.hub_device_at(socket.display().to_string(), format!("inproc:{PATH}"))
+                .resolver(unknowing("first_learning"))
+        })
+        .connect(),
+    );
+    // the first request asks for the API
+    device.request_held().await;
+    drop(device);
+    let client = connecting.await.expect("no panic").expect("connect");
+    assert!(client.cmd.device_introspect().is_none(), "never answered");
+
+    let mut state = client.cmd.connection_state().expect("a keeper");
+    let gone = state.wait_for(|state| !matches!(state, ConnectionState::Connected { .. }));
+    let gone = gone.await.expect("the keeper runs").clone();
+    assert!(
+        matches!(gone, ConnectionState::Connecting { .. }),
+        "{gone:?}"
+    );
+    let (_device, ran) = start(PATH, Design::After, On::Hub);
+    let back = state.wait_for(|state| matches!(state, ConnectionState::Connected { .. }));
+    back.await.expect("the keeper runs");
+    assert!(client.cmd.device_introspect().is_some(), "asked again");
+    let answer = client.close().call().await;
+    assert!(is_refused(&answer), "{answer:?}");
+    client
+        .ping()
+        .call()
+        .await
+        .expect("the same in both designs");
+    assert_eq!(*ran.locked(), ["ping"]);
+
+    shutdown.shutdown();
+    hub.await.expect("the hub ends");
+    std::fs::remove_dir_all(&dir).expect("the test's own directory");
+}

@@ -28,10 +28,17 @@ fn free_udp_port() -> u16 {
         .port()
 }
 
-fn start_device(listener: TcpListener) -> tests_common::TestDevice {
+/// What the server at the second address counts from: a read from it tells it apart from the first one.
+const MOVED_TICKS: u32 = 1_000_000;
+
+/// A server on `listener` that counts from `ticks`.
+fn start_device(listener: TcpListener, ticks: u32) -> tests_common::TestDevice {
     tests_common::start_device_async_ws_tcp(
         listener,
-        server::Server::new(),
+        server::Server {
+            ticks,
+            ..server::Server::new()
+        },
         keep_trying_api::COUNTER_FULL_GID,
         keep_trying_api::COUNTER_WIRE_VERSION,
         tests_common::api!(server::api_impl),
@@ -107,7 +114,7 @@ async fn a_discovered_server_is_followed_to_its_new_address() {
             let changed = std::sync::Arc::new(Notify::new());
             let notify = changed.clone();
             assert!(discovery.on_change(move || notify.notify_one()));
-            let device = start_device(listener);
+            let device = start_device(listener, 0);
             let responder = MdnsResponder::with_options(&mdns).unwrap();
             let mut advertiser = Advertiser::new(responder, record(port, first)).unwrap();
             found_at(&discovery, &changed, first).await;
@@ -145,7 +152,7 @@ async fn a_discovered_server_is_followed_to_its_new_address() {
                 ConnectionEvent::Disconnected { reconnecting, .. } => assert!(reconnecting),
                 event => panic!("expected Disconnected, got {event:?}"),
             }
-            let _device = start_device(moved);
+            let _device = start_device(moved, MOVED_TICKS);
             assert!(advertiser.set_addresses([second]).unwrap());
             found_at(&discovery, &changed, second).await;
             match outcome(&mut events).await {
@@ -160,7 +167,8 @@ async fn a_discovered_server_is_followed_to_its_new_address() {
                 }
             );
             let read = client.read_ticks().read().await.expect("calls go through");
-            assert!(read.value > 0);
+            // it may answer before its first poll, which counts the first tick
+            assert!(read.value >= MOVED_TICKS, "from the first server: {read:?}");
 
             // withdrawn: the server goes from the list
             drop(advertiser);

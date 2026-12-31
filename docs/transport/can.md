@@ -646,15 +646,20 @@ sender that has a node id and asks for a reply. It ignores the request otherwise
 of it. One exception is the answer of the allocator to a node that asked for an id.
 
 A node with a [lock](../advanced/lock.md) gives it to discovery with `NodeDiscovery::with_lock`. While the node is locked
-and its lock is closed, it answers `Denied` to these two requests and to `BusNode::switch_bit_rate`. One such node
-therefore keeps the whole bus at its bit rate, because the host calls a switch off when a node refuses it. A locked node
-still does what discovery needs:
+and its lock is closed, it answers `Denied` to these two requests and to `BusNode::switch_bit_rate`. One such node with a
+node id therefore keeps the whole bus at its bit rate, because the host calls a switch off when a node refuses it. A
+locked node without a node id can't send a refusal, so it goes along with the switch. It would otherwise stay alone at
+the old bit rate and disturb the bus. A locked node still does what discovery needs:
 
 - It asks the allocator for an id and takes the answer.
 - It gives its id up in a conflict, and reports the conflict if the id is fixed.
 - It returns from a bit rate switch that failed.
 
 A silent board without a node id can't send the refusal of a new id. Open its lock before you give it one.
+
+The allocator can't move a locked node either. When two boards whose unique ids have the same hash use one node id, the
+allocator gives one of them another id. A locked board answers `Denied` and keeps the id, so the conflict stays until a
+person opens its lock.
 
 Give the sender of such a request a `seq` other than 0. The host's `BusDiscovery` does so.
 

@@ -1813,4 +1813,8 @@ impl<P: SwitchTo<K>, K: SessionKey, L: LaterReplies<K>> BlockingMessageSink
     fn max_message_len(&self) -> usize {
         self.ctx.link.table().longest_message()
     }
+
+    fn is_gone(&self, connection: ConnectionId) -> bool {
+        self.ctx.link.table().is_gone(connection)
+    }
 }

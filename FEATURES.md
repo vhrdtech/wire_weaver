@@ -621,9 +621,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `the_fronts_hook_sees_effects_and_arguments_inside_the_mount`.
 - ✅ **SRV-81 Mount slot served in process** — `ww_device::mount` serves a mount slot (SRV-76) from a module in the
   firmware itself, a wasm module or a linked server, with no link and no heap, rewriting paths like SRV-77. Everything
-  the module says is checked, and a fault unloads it. A call takes 4 180 instructions and 1.6 KB of stack on a Cortex-M3
-  at `fw-z`; effect caps go in `ModuleSlot::forward` with TR-24. Pointers: [Docs](docs/advanced/module_slot.md),
-  `tests/mount_module`, `ww_device` `mount::tests`, `examples_mcu/mcu_qemu` `qemu-mount-module`.
+  the module says is checked, and a fault unloads it. What several clients have open ends when the last one closes it or
+  is gone. A call takes 5 581 instructions and 1.8 KB of stack on a Cortex-M3 at `fw-z`; effect caps go in
+  `ModuleSlot::forward` with TR-24. Pointers: [Docs](docs/advanced/module_slot.md), `tests/mount_module`, `ww_device`
+  `mount::tests`, `examples_mcu/mcu_qemu` `qemu-mount-module`.
 - ✅ **SRV-92 Mount slot from a model built at run time** — `ww_device::mount::ModelModule` (feature `model`, on a host)
   serves a mount slot from a `ww_self` model built at run time, such as a plugin's settings table: a root of `const`,
   `ro`, `rw` and `wo` properties whose values a `PropertyTable` reads and writes by id. Requests get a generated
@@ -670,7 +671,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   slot was replaced can reach another item of the new module, whose ids start again. The request then carries the first
   4 bytes of the API's hash (`ExtendedKind::InMount`, `ApiTag`), and the slot refuses one for another API, or without a
   tag, with `MountChanged` before anything runs. `presence` has a load counter, so a reload of the same API shows too.
-  A commit names the load its values were staged in too (`ExtendedKind::InLoad`).
+  A commit names the load its values were staged in too (`ExtendedKind::InLoad`). A forwarding slot counts a link that
+  failed after a write as one more load, for the client of that link alone (`Forwarder::presence`).
   Works: the types, their wire form (w3.3, feature `mounts`), clients and their mount views, the hub with its live
   handover, generated servers, `ModuleSlot`, the host's forwarder and `SlotView` in process, `ww` and Python through a
   `ModuleSlot` and over the forwarder. A request built for the module before is refused on every way into a slot, a
@@ -683,6 +685,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   path, API, tag and load. An inner API that isn't known is shown as unknown, and one that was replaced answers
   `MountChanged`. Docs `docs/advanced/mount_access.md#a-slot-inside-a-mounted-api`.
   Pointers: `wire_weaver_server` `mount/inner.rs`, `mount/routes.rs`, `wire_weaver` `slot`, `tests/mounts` `inner_slots`.
+- 💡 **SRV-131 A forwarded commit is refused only for a real loss** — when a client's link through the forwarder fails, its
+  staged values count as lost, also when the backend lives on and keeps them past the link. A backend could name a
+  staging session at link setup: an optional number in `ww_link`'s `DeviceInfo`, `None` from older devices, set on
+  `ww_device`'s and `wire_weaver_server`'s `Server` by a program whose `StagedState` outlives its connections. The
+  forwarder would hold the commit until the next link is set up, and refuse it only when that link names another session
+  or none. No backend known keeps staged values past a link, so the refusal is the safe answer until one does. After
+  SRV-129.
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:

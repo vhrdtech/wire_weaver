@@ -277,8 +277,10 @@ impl<C: Connect> Mounts<C> {
         true
     }
 
-    /// Presence of the slot whose `api` is at `api_path`: `Absent` when nothing is mounted or its backend is not up.
-    pub fn presence(&self, api_path: &[ResourceIndex]) -> MountPresenceOwned {
+    /// Presence of the backend at the slot whose `api` is at `api_path`, for logs and status lines: `Absent` when nothing
+    /// is mounted or it is not up. A slot's `presence` handler answers [Forwarder::presence](super::Forwarder::presence)
+    /// instead: the load there counts what the connection lost, and commits must name that one.
+    pub fn backend_presence(&self, api_path: &[ResourceIndex]) -> MountPresenceOwned {
         locked(&self.table)
             .slots
             .get(&ids(api_path))
@@ -330,30 +332,6 @@ impl<C: Connect> Mounts<C> {
         let table = locked(&self.table);
         let up = table.slots.get(&ids(api_path))?.up.as_ref()?;
         Some(up.now())
-    }
-
-    /// Values staged in the load `lost` went with a front link, and a client still counts on them: the slot counts
-    /// another load, unless it did since. The backend stays up, with every link to it.
-    pub(crate) fn count_again(&self, api_path: &[ResourceIndex], lost: UpNow) {
-        let key = ids(api_path);
-        {
-            let mut guard = locked(&self.table);
-            let table = &mut *guard;
-            let Some(slot) = table.slots.get_mut(&key) else {
-                return;
-            };
-            let Some(up) = slot.up.as_mut().filter(|up| up.now() == lost) else {
-                return;
-            };
-            up.load = up.load.next();
-            if let MountPresenceOwned::Up { load, .. } = &mut slot.presence {
-                *load = Some(up.load);
-            }
-            table.loads.insert(key, up.load);
-        }
-        self.events.send(MountEvent::Presence {
-            api_path: api_path.to_vec(),
-        });
     }
 
     /// Keeps a control link to each mounted backend: its presence follows the link, its API is learned for global
@@ -623,15 +601,13 @@ impl Drop for Learning<'_> {
     }
 }
 
-/// What tells a backend that is up, and its load, from the ones before.
+/// What tells a backend that is up from the ones before.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct UpNow {
     /// [Up::id].
     pub id: u64,
     /// [Up::tag].
     pub tag: ApiTag,
-    /// [Up::load].
-    pub load: LoadCount,
 }
 
 /// A backend that is up, as its slot's control link found it: what a front link needs of it.
@@ -641,7 +617,8 @@ pub(crate) struct Up {
     pub id: u64,
     /// The tag a request into the slot must carry: of the hash the slot's presence announces (SRV-129).
     pub tag: ApiTag,
-    /// The load the slot's presence announces: a commit that names another one is refused (SRV-129).
+    /// How often a backend came up in the slot. A front connection announces it with its own losses added
+    /// ([Forwarder::presence](super::Forwarder::presence)), and refuses a commit that names another sum (SRV-129).
     pub load: LoadCount,
     /// The API a front link must find at the backend.
     pub api: ServedApi,
@@ -656,7 +633,6 @@ impl Up {
         UpNow {
             id: self.id,
             tag: self.tag,
-            load: self.load,
         }
     }
 }
@@ -803,7 +779,7 @@ mod tests {
             mounts.mount(slot, Silent, MountOptions::default());
             mounts.came_up(slot, device_info(&[1; 8], 1));
         };
-        let load = |slot: &[ResourceIndex]| match mounts.presence(slot) {
+        let load = |slot: &[ResourceIndex]| match mounts.backend_presence(slot) {
             MountPresenceOwned::Up { load, .. } => load,
             MountPresenceOwned::Absent | MountPresenceOwned::Unknown(_) => None,
         };

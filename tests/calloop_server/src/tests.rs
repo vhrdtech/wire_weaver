@@ -322,7 +322,7 @@ async fn mounts_on_the_loop_reach_a_unix_socket() {
             event_loop
                 .dispatch(Some(Duration::from_millis(10)), &mut ())
                 .expect("the loop runs");
-            let presence = mounts.presence(&slot);
+            let presence = mounts.backend_presence(&slot);
             if matches!(presence, MountPresenceOwned::Up { .. })
                 || std::time::Instant::now() > deadline
             {

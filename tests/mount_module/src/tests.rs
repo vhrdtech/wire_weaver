@@ -26,6 +26,7 @@ mod registry;
 mod reload;
 mod replaced;
 mod staged;
+mod two_clients;
 mod ww;
 
 mod clients {

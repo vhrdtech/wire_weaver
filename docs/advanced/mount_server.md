@@ -44,7 +44,7 @@ When a backend comes up, `run` learns its [[introspection]] data, and the slot's
 
 ## One connection
 
-Each [[client]] [[connection]] gets its own [[backend]]: a `MediaBox` with a clone of the table and a `Forwarder`. The [[forwarder]] opens that connection's own link to each backend it uses.
+Each [[client]] [[connection]] gets its own [[backend]]: a `MediaBox` with a `Forwarder`. The [[forwarder]] opens that connection's own link to each backend it uses. The slot's `presence` handler asks the forwarder too, because its count of loads can differ between connections ([Staged values in a mount slot](staged.md#staged-values-in-a-mount-slot)).
 
 ```rust
 --8<-- "examples/media_box/src/tv.rs:state"

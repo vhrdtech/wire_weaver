@@ -6,6 +6,7 @@
 
 - `mount::MountedTraits::mount` takes the tag of the mounted API: pass `ApiTag::of_owned` of the hash its presence announces (SRV-129).
 - `mount::Forwarder` refuses requests without the mounted API's tag with `MountChanged`: rebuild programs that use mount slots (SRV-129).
+- `Mounts::presence` is now `backend_presence`: answer a slot's `presence` with the new `Forwarder::presence`, which counts per connection (SRV-129).
 - `mount::LinkDown` has a variant `OtherApi`: add it where you match every variant (SRV-129).
 
 ### Features
@@ -13,7 +14,7 @@
 - The hook sees items, effects and arguments of requests into a slot inside a mounted API (SRV-130).
 - `Forwarder` answers `MountChanged` to requests built for another API, also those that waited for the link (SRV-129).
 - `Forwarder` answers `MountChanged` to a commit for another load of its slot than the one there (SRV-129).
-- `Forwarder` answers `MountChanged` to a commit of values staged through a link that failed since (SRV-129).
+- `Forwarder` answers `MountChanged` to a commit after a link that took a write failed, to that client alone (SRV-129).
 - Mount slots announce how often a backend came up, and a random hash for a backend without one (SRV-129).
 - Requests rerouted from a global path into a mount slot carry the mounted API's tag (SRV-129).
 - A request built for another API than its slot's is refused before the authorization hook is asked (SRV-129).

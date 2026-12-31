@@ -261,7 +261,8 @@ async fn an_unknown_inner_api_stays_unknown() {
     let on = send(client.cmd(), &[LAMP, ON], in_both(RequestKindOwned::Read)).await;
     on.expect("a read goes through");
     let loads = seen.loads.lock().unwrap().split_off(before);
-    let MountPresenceOwned::Up { load, .. } = chain.middle.mounts.presence(&hub_api_path()) else {
+    let MountPresenceOwned::Up { load, .. } = chain.middle.mounts.backend_presence(&hub_api_path())
+    else {
         panic!("the hub is up");
     };
     assert_eq!(loads, [load]);

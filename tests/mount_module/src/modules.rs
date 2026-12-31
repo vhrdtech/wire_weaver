@@ -37,6 +37,8 @@ pub struct HubControl {
     pub switch_lamp: bool,
     /// Requests of `hang` the module holds.
     pub hung: usize,
+    /// Times the module was told to close `ticks`.
+    pub closes: usize,
 }
 
 /// The hub of `mount_backend_api` as a module: a blocking `no_alloc` server whose poll sends the ticks the test
@@ -81,6 +83,7 @@ impl HubModule {
 
     fn close_ticks(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) {
         self.ticking = false;
+        self.control.lock().unwrap().closes += 1;
     }
 
     fn sideband_ticks(

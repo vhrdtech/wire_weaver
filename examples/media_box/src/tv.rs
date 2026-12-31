@@ -38,8 +38,6 @@ pub struct Settings {
 // --8<-- [start:state]
 /// The backend of one client connection to the box.
 pub struct MediaBox {
-    /// The box's mount table, shared by every connection.
-    mounts: Mounts<LocalSocket>,
     /// This connection's own links to the backends.
     forwarder: Forwarder<LocalSocket, TokioClock>,
     /// The names of the apps, by slot index.
@@ -58,7 +56,7 @@ impl MediaBox {
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
     ) -> GetResult<MountPresenceOwned, CommonError<'_>> {
-        Value(self.mounts.presence(&api_impl::HUB_API_PATH))
+        Value(self.forwarder.presence(&api_impl::HUB_API_PATH))
     }
 
     async fn hub_request(
@@ -80,7 +78,10 @@ impl MediaBox {
         _cx: &mut Context<'_, impl EventOut>,
         index_chain: [ResourceIndex; 1],
     ) -> GetResult<MountPresenceOwned, CommonError<'_>> {
-        Value(self.mounts.presence(&api_impl::apps_api_path(index_chain)))
+        Value(
+            self.forwarder
+                .presence(&api_impl::apps_api_path(index_chain)),
+        )
     }
 
     async fn apps_request(
@@ -281,7 +282,6 @@ where
     // --8<-- [start:connection]
     let routes = mounts.routes();
     let make = move |connection: &Connection| MediaBox {
-        mounts: mounts.clone(),
         forwarder: Forwarder::new(&mounts, connection, clock),
         apps: apps.clone(),
         settings: settings.clone(),

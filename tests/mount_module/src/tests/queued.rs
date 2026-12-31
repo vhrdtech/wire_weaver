@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
+use wire_weaver::ConnectionId;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::ww_api::mount::LoadCount;
@@ -20,7 +21,9 @@ use ww_device::timed::Timed;
 use ww_device::waiting::{RequestQueue, Waiting};
 use ww_device::ww_link::can::CanNodeId;
 use ww_device::ww_link::{Hello, Kind, LinkSetup, Message, Role};
-use ww_device::{Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server};
+use ww_device::{
+    Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, SessionEvent,
+};
 use ww_si::origins::UnixMicros;
 
 use super::reload::{Answer, LEVEL, cell, counted, is_changed, is_written, supply, tag_of, write};
@@ -30,21 +33,25 @@ use crate::tv::{MSG, Served, api_impl, tv};
 
 /// The shared time when the device's clock is at 0, in ms.
 const EPOCH_MS: u64 = 1_700_000_000_000;
-const HOST: CanNodeId = CanNodeId::new(1).unwrap();
+/// The host of most tests, and a second one.
+pub(super) const HOST: CanNodeId = CanNodeId::new(1).unwrap();
+pub(super) const OTHER: CanNodeId = CanNodeId::new(2).unwrap();
+/// Hosts connected at once.
+const HOSTS: usize = 2;
 const TOKEN: u64 = 0x5EED;
 
-/// Whole messages between the host and the device.
+/// Whole messages between the hosts and the device, each with its host.
 #[derive(Default)]
 struct Wire {
-    to_device: VecDeque<(u8, Vec<u8>)>,
-    to_host: Vec<(u8, Vec<u8>)>,
+    to_device: VecDeque<(CanNodeId, u8, Vec<u8>)>,
+    to_host: Vec<(CanNodeId, u8, Vec<u8>)>,
 }
 
 type SharedWire = Rc<RefCell<Wire>>;
 
 struct Rx {
     wire: SharedWire,
-    current: Option<(u8, Vec<u8>)>,
+    current: Option<(CanNodeId, u8, Vec<u8>)>,
 }
 
 impl MessageRx for Rx {
@@ -62,8 +69,8 @@ impl MessageRx for Rx {
     }
 
     fn message(&self) -> Option<(CanNodeId, u8, &[u8])> {
-        let (kind, bytes) = self.current.as_ref()?;
-        Some((HOST, *kind, bytes))
+        let (host, kind, bytes) = self.current.as_ref()?;
+        Some((*host, *kind, bytes))
     }
 
     fn consume(&mut self) {
@@ -81,7 +88,10 @@ impl MessageRx for Rx {
     }
 }
 
-struct Tx(SharedWire);
+struct Tx {
+    wire: SharedWire,
+    to: CanNodeId,
+}
 
 impl MessageTx for Tx {
     type Error = ();
@@ -89,7 +99,8 @@ impl MessageTx for Tx {
     type PeerState = ();
 
     async fn write_message(&mut self, kind: u8, _: Priority, message: &[u8]) -> Result<(), ()> {
-        self.0.borrow_mut().to_host.push((kind, message.to_vec()));
+        let message = (self.to, kind, message.to_vec());
+        self.wire.borrow_mut().to_host.push(message);
         Ok(())
     }
 
@@ -99,7 +110,10 @@ impl MessageTx for Tx {
 
     fn reset(&mut self) {}
 
-    fn switch_to(&mut self, _to: CanNodeId, _state: ()) {}
+    fn switch_to(&mut self, to: CanNodeId, state: ()) {
+        self.to = to;
+        state
+    }
 }
 
 /// A clock the test moves.
@@ -132,15 +146,15 @@ type Shared = Box<dyn Fn() -> SharedTime>;
 type Queues = Waiting<'static, Timed<'static, Shared, 4, 256>, 8, 512>;
 
 /// A device that keeps requests for their time and serves the others by priority.
-struct Device {
-    server: Server<'static, Tx, Rx, HandClock, (), 1, Queues>,
+pub(super) struct Device {
+    server: Server<'static, Tx, Rx, HandClock, (), HOSTS, Queues>,
     wire: SharedWire,
     clock: HandClock,
-    tv: Served,
+    pub(super) tv: Served,
 }
 
 impl Device {
-    fn connected() -> Self {
+    pub(super) fn connected() -> Self {
         Self::with_scratch(MSG)
     }
 
@@ -164,7 +178,14 @@ impl Device {
             SharedTime::Locked(UnixMicros::from_raw((EPOCH_MS + time.0.get()) * 1000))
         });
         let (scratch, events) = (vec![0; scratch_len].leak(), leak([0; MSG]));
-        let server = Server::new(config, Tx(wire.clone()), rx, clock.clone(), scratch, events)
+        let tx = Tx {
+            wire: wire.clone(),
+            to: HOST,
+        };
+        let server: Server<'static, Tx, Rx, HandClock> =
+            Server::new(config, tx, rx, clock.clone(), scratch, events);
+        let server = server
+            .with_sessions::<HOSTS>()
             .with_timed(leak(AtQueue::<4, 256>::new()), shared)
             .with_waiting(leak(RequestQueue::<8, 512>::new()));
         let mut device = Device {
@@ -173,35 +194,57 @@ impl Device {
             clock,
             tv: Served(tv(Default::default())),
         };
-        device.push(&Message::Hello(Hello::new(
-            Role::Host,
-            ww_client_server::GENERATION,
-            TOKEN,
-        )));
-        device.push(&Message::LinkSetup(LinkSetup {
+        device.connect(HOST);
+        device
+    }
+
+    /// Connect `host`: a new session, also for one that was connected before. The id of its connection.
+    pub(super) fn connect(&mut self, host: CanNodeId) -> ConnectionId {
+        let hello = Hello::new(Role::Host, ww_client_server::GENERATION, TOKEN);
+        self.push(host, &Message::Hello(hello));
+        let setup = LinkSetup {
             host_user_version: mounts_api::TV_FULL_GID,
             host_max_message_len: MSG as u32,
             token: TOKEN,
             client_meta: None,
             host_user_wire: Some(mounts_api::TV_WIRE_VERSION),
             host_model_wire: None,
-        }));
-        let mut is_up = false;
-        while let Some(event) = device.step() {
-            is_up |= event == Some(LinkEvent::Up);
+        };
+        self.push(host, &Message::LinkSetup(setup));
+        let mut connection = None;
+        while let Some(event) = self.step() {
+            if let Some(event) = event.filter(|event| event.event == LinkEvent::Up) {
+                connection = Some(event.connection);
+            }
         }
-        assert!(is_up);
-        device
+        connection.expect("the link comes up")
     }
 
-    fn load(&mut self, module: Loaded) {
+    /// `host` says nothing anymore until its session times out, while `others` keep theirs.
+    pub(super) fn lose(&mut self, host: CanNodeId, others: &[CanNodeId]) {
+        for _ in 0..2 {
+            self.clock.0.set(self.clock.0.get() + 2_000_000);
+            for other in others {
+                self.push(*other, &Message::Ping);
+            }
+            let is_down = |event: &SessionEvent| matches!(event.event, LinkEvent::Down(_));
+            while let Some(event) = self.step() {
+                if event.as_ref().is_some_and(is_down) {
+                    return;
+                }
+            }
+        }
+        panic!("the session of {host:?} is still up");
+    }
+
+    pub(super) fn load(&mut self, module: Loaded) {
         assert!(self.tv.0.hub.load(module).is_ok(), "the module loads");
     }
 
-    fn push(&self, message: &Message<'_>) {
+    fn push(&self, host: CanNodeId, message: &Message<'_>) {
         let mut buf = [0; MSG];
         let (kind, payload) = message.encode(&mut buf).unwrap();
-        let message = (kind, payload.to_vec());
+        let message = (host, kind, payload.to_vec());
         self.wire.borrow_mut().to_device.push_back(message);
     }
 
@@ -212,6 +255,17 @@ impl Device {
 
     fn send_at(
         &self,
+        seq: u32,
+        priority: Priority,
+        path_kind: PathKindOwned,
+        kind: RequestKindOwned,
+    ) {
+        self.send_from(HOST, seq, priority, path_kind, kind);
+    }
+
+    pub(super) fn send_from(
+        &self,
+        host: CanNodeId,
         seq: u32,
         priority: Priority,
         path_kind: PathKindOwned,
@@ -228,26 +282,47 @@ impl Device {
         .unwrap();
         ww_client_server::Request::set_seq(&mut bytes, seq).unwrap();
         let bytes = &bytes;
-        self.push(&Message::Data { channel: 0, bytes });
+        self.push(host, &Message::Data { channel: 0, bytes });
     }
 
     /// One turn of the server's loop, `None` when nothing is ready.
-    fn step(&mut self) -> Option<Option<LinkEvent>> {
+    fn step(&mut self) -> Option<Option<SessionEvent>> {
         let Poll::Ready(ready) = poll(pin!(self.server.wait())) else {
             return None;
         };
         let Poll::Ready(event) = poll(pin!(self.server.handle(ready, &mut self.tv))) else {
             panic!("this medium never waits");
         };
-        Some(event.map(|event| event.event))
+        Some(event)
     }
 
-    fn run(&mut self) {
+    pub(super) fn run(&mut self) {
         while self.step().is_some() {}
     }
 
+    /// The device's turn between two requests: what a module sends goes to every host.
+    pub(super) fn turn(&mut self) {
+        let mut out = self.server.sink();
+        let turn = poll(pin!(self.tv.turn(&mut out)));
+        assert!(turn.is_ready(), "this medium never waits");
+    }
+
+    /// What `host` got since the last call, without link messages.
+    pub(super) fn take_events(&self, host: CanNodeId) -> Vec<EventOwned> {
+        let mut wire = self.wire.borrow_mut();
+        let sent = std::mem::take(&mut wire.to_host).into_iter();
+        let (taken, kept): (Vec<_>, Vec<_>) = sent.partition(|(to, ..)| *to == host);
+        wire.to_host = kept;
+        let events = taken
+            .iter()
+            .filter(|(_, kind, _)| *kind == Kind::Data2 as u8);
+        events
+            .map(|(.., bytes)| EventOwned::from_ww_bytes_owned(bytes).unwrap())
+            .collect()
+    }
+
     /// The last answer to the request `seq`.
-    fn answer(&self, seq: u32) -> Answer {
+    pub(super) fn answer(&self, seq: u32) -> Answer {
         let event = self.answer_event(seq)?;
         Some(event.result.map_err(|error| error.kind))
     }
@@ -256,8 +331,8 @@ impl Device {
         let wire = self.wire.borrow();
         let events = wire.to_host.iter().rev();
         let mut events = events
-            .filter(|(kind, _)| *kind == Kind::Data2 as u8)
-            .map(|(_, bytes)| EventOwned::from_ww_bytes_owned(bytes).unwrap());
+            .filter(|(_, kind, _)| *kind == Kind::Data2 as u8)
+            .map(|(.., bytes)| EventOwned::from_ww_bytes_owned(bytes).unwrap());
         events.find(|event| event.seq.0 == seq)
     }
 }

@@ -11,6 +11,7 @@ use wire_weaver::shrink_wrap::RefBox;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, Error as ShrinkWrapError, SerializeShrinkWrap, UVlq32, UVlq32Backfill,
 };
+use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use wire_weaver::ww_version::WireVersion;
 use wire_weaver::{CallContext, EventOut, EventWriter, MessageSink, Priority, Route};
 use ww_client_server::forwarded::forwarded_context;
@@ -25,7 +26,7 @@ use ww_device::{Clock, Instant};
 
 use super::connect::Connect;
 use super::link::{BackendLink, LinkDown, LinkEvent, LinkParams};
-use super::table::{MountEvent, Mounts, UpNow, ids};
+use super::table::{MountEvent, Mounts, ids};
 use crate::Connection;
 use crate::fanout::Subscription;
 
@@ -75,12 +76,14 @@ const PATH_ID_LEN_MAX: usize = 6;
 /// other API is known by then, else `Unavailable`: whether the link or the table notices first decides that. Requests
 /// that went out on the link are answered `Unavailable`, as they may have run.
 ///
-/// A commit can name the load of the slot that its values were staged in. It goes to that load only, also when it waits
-/// for the link: once the table knows of another load, the commit is answered `MountChanged`.
+/// A commit can name the load of the slot that its values were staged in, as [presence](Self::presence) announces it. It
+/// goes to that load only, also when it waits for the link: once the table knows of another load, the commit is answered
+/// `MountChanged`.
 ///
 /// Values staged through a link go with it when it fails: the backend may have started again, and one that lives on may
-/// keep them for each connection. A commit that names the load of that time is answered `MountChanged`, and the slot
-/// counts another load.
+/// keep them for each connection. After a link that took a write, a commit that names the load of that time is answered
+/// `MountChanged`, and the slot counts another load for this front connection. The other connections have links of
+/// their own, so their count stays.
 pub struct Forwarder<C: Connect, K: Clock> {
     mounts: Mounts<C>,
     clock: K,
@@ -93,9 +96,8 @@ pub struct Forwarder<C: Connect, K: Clock> {
     message_len_max: usize,
     model_wire: Option<WireVersion>,
     links: BTreeMap<Vec<u32>, FrontLink<C>>,
-    /// The load of each slot when a link to it failed last: what this connection staged in it is lost. At most one
-    /// for each slot of the table that the connection used.
-    lost: BTreeMap<Vec<u32>, UpNow>,
+    /// What this connection lost with links that failed, by slot: one entry for each slot where that happened.
+    losses: BTreeMap<Vec<u32>, Losses>,
     /// Errors this side answers with itself, sent in the next [poll](Self::poll).
     answers: VecDeque<(u32, Route, u32, ErrorKind<'static>)>,
     /// Paths (the front's) of streams and trait levels whose backend is gone, sent a `Close` in the next
@@ -103,6 +105,14 @@ pub struct Forwarder<C: Connect, K: Clock> {
     closes: Vec<Vec<u32>>,
     /// Requests and events are rewritten here.
     buf: GrowBuffer,
+}
+
+/// What one front connection lost in one slot with its own links.
+struct Losses {
+    /// [Up::id](super::table::Up::id) of the backend whose link failed with values that a commit may still count on.
+    untold: Option<u64>,
+    /// Added to the load of the table: one more for each loss that a commit was refused for.
+    told: LoadCount,
 }
 
 /// One front connection's link to one slot's backend.
@@ -120,6 +130,7 @@ struct FrontLink<C: Connect> {
     /// Requests sent on and not answered yet, with the route of their replies.
     in_flight: BTreeMap<u32, Route>,
     opened: Opened,
+    writes: Writes,
     /// Seqs of the commits that name the slot's load and came before the link was up. At most [WAITING_MAX].
     commits: BTreeSet<u32>,
 }
@@ -134,6 +145,31 @@ struct Opened {
     /// the requests themselves.
     held: Vec<Held>,
     paths: BTreeSet<Vec<u32>>,
+}
+
+/// Whether values may be staged at the backend through one link.
+#[derive(Default)]
+struct Writes {
+    /// A write came before the link was up. When the link never comes up, its answer says that it didn't run.
+    waited: bool,
+    /// A write went to the backend, or nothing tells the client that it didn't.
+    sent: bool,
+}
+
+impl Writes {
+    /// A write was given to the link, which `was_up`, under `seq`: 0 gets no answer.
+    fn given(&mut self, seq: u32, was_up: bool) {
+        if was_up || seq == 0 {
+            self.sent = true;
+        } else {
+            self.waited = true;
+        }
+    }
+
+    /// The link came up: what waited for it went out.
+    fn link_up(&mut self) {
+        self.sent |= self.waited;
+    }
 }
 
 /// A request that waits for the link, by what it does at its path.
@@ -236,11 +272,31 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 .as_ref()
                 .and_then(|version| version.model_wire),
             links: BTreeMap::new(),
-            lost: BTreeMap::new(),
+            losses: BTreeMap::new(),
             answers: VecDeque::new(),
             closes: Vec::new(),
             buf: GrowBuffer::new(connection.message_len_max),
         }
+    }
+
+    /// Presence of the slot whose `api` is at `api_path`, for this front connection: a slot's `presence` handler answers
+    /// it. The load in it counts the backends that came up there and what this connection lost with links of its own, so
+    /// it differs between connections. A loss that is told is a [MountEvent::Presence] of the next [poll](Self::poll).
+    pub fn presence(&self, api_path: &[ResourceIndex]) -> MountPresenceOwned {
+        let mut presence = self.mounts.backend_presence(api_path);
+        if let MountPresenceOwned::Up {
+            load: Some(load), ..
+        } = &mut presence
+        {
+            *load = self.count(&ids(api_path), *load);
+        }
+        presence
+    }
+
+    /// The load that this connection knows the slot `key` by when the table counts `load`.
+    fn count(&self, key: &[u32], load: LoadCount) -> LoadCount {
+        let told = self.losses.get(key).map_or(0, |losses| losses.told.0);
+        LoadCount(load.0.wrapping_add(told))
     }
 
     /// Send `request` on to the backend mounted at its slot; for a slot's `<slot>_request` handler, with its
@@ -275,7 +331,8 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         }
         // a wrapper that doesn't decode goes on as it is: the backend knows no loads and refuses it
         let in_load = request.request.kind.in_load().ok().flatten();
-        if in_load.as_ref().is_some_and(|(load, _)| *load != up.load) {
+        let count = self.count(&key, up.load);
+        if in_load.as_ref().is_some_and(|(load, _)| *load != count) {
             return MountAnswer::Changed;
         }
         if self
@@ -286,8 +343,13 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             self.drop_link(&key);
         }
         // after a failed link was dropped: that may be the one the values went with
-        if in_load.is_some() && self.lost.get(&key) == Some(&up.now()) {
-            self.mounts.count_again(&prefix, up.now());
+        if in_load.is_some()
+            && let Some(losses) = self.losses.get_mut(&key)
+            && losses.untold.take_if(|id| *id == up.id).is_some()
+        {
+            losses.told = losses.told.next();
+            // what the connection shows of the slot changed, for it alone
+            self.changes.push(MountEvent::Presence { api_path: prefix });
             return MountAnswer::Changed;
         }
         let now = self.clock.now();
@@ -310,6 +372,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             message_len_max: usize::try_from(up.dev_max_message_len).unwrap_or(usize::MAX),
             in_flight: BTreeMap::new(),
             opened: Opened::default(),
+            writes: Writes::default(),
             commits: BTreeSet::new(),
         });
         let seq = request.request.seq.0;
@@ -363,6 +426,9 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             .expect("a Vec store holds any path"));
         // in a slot of the backend's own API it may be wrapped once more; one that doesn't open opens nothing
         let kind = request.request.kind.innermost();
+        if may_stage(kind.as_ref().ok()) {
+            front.writes.given(seq, front.opened.was_up);
+        }
         if let Some(effect) = kind.ok().as_ref().and_then(Effect::of) {
             front.opened.sent(seq, path, effect);
         }
@@ -539,8 +605,13 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             matches!(why, Some(LinkDown::OtherApi)) || up.is_some_and(|up| up.tag != front.tag);
         let has_other_load = up.is_some_and(|up| up.id != front.up);
         // the table knows of no other backend: the link failed by itself
-        if let Some(up) = up.filter(|up| up.id == front.up) {
-            self.lost.insert(ids(front.prefix.path()), up);
+        if front.writes.sent && !has_other_load && up.is_some() {
+            let key = ids(front.prefix.path());
+            let losses = self.losses.entry(key).or_insert(Losses {
+                untold: None,
+                told: LoadCount(0),
+            });
+            losses.untold = Some(front.up);
         }
         for (seq, route) in front.in_flight {
             let is_for_the_old = has_other_api || (has_other_load && front.commits.contains(&seq));
@@ -574,6 +645,17 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 .await;
         }
     }
+}
+
+/// Whether a request of `kind` may leave a value staged at the backend; `None` for a kind that doesn't decode, which
+/// may.
+fn may_stage(kind: Option<&RequestKind<'_>>) -> bool {
+    kind.is_none_or(|kind| {
+        matches!(
+            kind,
+            RequestKind::Write { .. } | RequestKind::MultiWrite { .. } | RequestKind::At { .. }
+        )
+    })
 }
 
 /// Whether `change` is about the slot of `front`.
@@ -621,6 +703,7 @@ async fn pass_on<C: Connect>(
         let bytes = match event {
             LinkEvent::Up => {
                 front.opened.link_up();
+                front.writes.link_up();
                 continue;
             }
             LinkEvent::Down(why) => return Some(why),
@@ -778,6 +861,7 @@ mod tests {
                 paths: BTreeSet::from([stream.clone()]),
                 ..Opened::default()
             },
+            writes: Writes::default(),
             commits: BTreeSet::new(),
         };
         forwarder.links.insert(slot, front);

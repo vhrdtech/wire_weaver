@@ -96,7 +96,11 @@ compares it before the commit runs. When the count is another one, the slot appl
 A slot that forwards to another process has a link to that [[backend]] for each client. When the link fails, the values
 that the client staged through it count as lost, even if the backend itself goes on: it may keep them for each
 connection. The next commit that names the count of that time is answered `MountChanged`, and the slot counts one more
-load.
+load for this client. The other clients have links of their own, so their count and their values stay. A link that no
+write went through loses nothing.
+
+A host server's slot therefore answers its `presence` with `Forwarder::presence`, which knows the count of the client.
+`Mounts::backend_presence` tells the state of the backend alone, for logs and status lines.
 
 A commit by a [[global trait path]] names no count. The slot can't tell which load its values were staged in, so nothing
 protects it. After the module was replaced, such a commit applies what is staged in the new module, and it answers

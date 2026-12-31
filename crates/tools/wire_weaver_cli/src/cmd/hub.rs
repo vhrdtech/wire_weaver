@@ -377,10 +377,12 @@ async fn running_hub() -> Result<Option<HubClient>> {
     if !hub_running() {
         return Ok(None);
     }
-    let client = tokio::time::timeout(Duration::from_secs(3), HubClient::config(|c| c).connect())
+    // the connection limits how long the hub may take to answer. No limit around all of it: this process may look
+    // up snapshots first, which takes long on a busy PC and says nothing of the hub
+    let client = HubClient::config(|c| c)
+        .connect()
         .await
-        .context("the hub holds hub.lock but did not answer within 3 s")?
-        .context("connecting to the hub")?;
+        .context("a hub runs (it holds hub.lock), but it can't be connected to")?;
     Ok(Some(client))
 }
 

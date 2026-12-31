@@ -222,3 +222,28 @@ fn a_bus_closes_after_its_last_node() {
     hub.call();
     assert_eq!(hub.stop(), "opened\nclosed\nopened\nclosed\n");
 }
+
+/// A hub that runs but answers nothing ends a command with an error, not a wait without end.
+#[cfg(unix)]
+#[test]
+fn a_hub_that_hangs_is_an_error() {
+    let hub = Hub::start("a_hub_that_hangs_is_an_error");
+    let process = rustix::process::Pid::from_child(&hub.process);
+    rustix::process::kill_process(process, rustix::process::Signal::STOP).expect("stopped");
+    let status = hub
+        .ww(&["hub", "status"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut status = status.expect("ww_loop runs");
+    wait_until("ww hub status ends", || {
+        status.try_wait().expect("a child").is_some()
+    });
+    let output = status.wait_with_output().expect("ended");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("a hub runs (it holds hub.lock)"),
+        "{stderr}"
+    );
+}

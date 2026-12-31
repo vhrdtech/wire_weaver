@@ -8,6 +8,7 @@
 
 ### Fixes
 
+- `ww hub` commands no longer fail on a busy PC when `ww` itself takes long to start (SRV-13).
 - `ww bus assign` tells why a board refuses, as `locked: press the button of the device` (CBUS-27).
 - `ww hub` commands print no log lines before their answer; `-v` or `RUST_LOG` (any command) shows them.
 - `ww hub stop` reports a hub restarted meanwhile; looking commands warn of an older hub (SRV-30).

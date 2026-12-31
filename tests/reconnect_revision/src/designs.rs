@@ -12,7 +12,7 @@ use tokio::sync::broadcast;
 use wire_weaver::prelude::*;
 use wire_weaver::ww_version::{FullVersion, Version, WireVersion};
 use wire_weaver_client::snapshots::Resolver;
-use wire_weaver_client::{ClientConfig, ConnectionEvent, Error, KeepTrying};
+use wire_weaver_client::{ClientConfig, ConnectionEvent, ConnectionState, Error, KeepTrying};
 use ww_client_server::{Request, RequestKind};
 use ww_si::Fixed;
 use ww_si::prefix::Centi;
@@ -163,11 +163,11 @@ async fn keep_trying(
     })
     .connect_keep_trying()
     .expect("the handle is made at once");
-    let mut events = client.cmd.connection_events();
-    until(&mut events, |e| {
-        matches!(e, ConnectionEvent::Connected { .. })
-    })
-    .await;
+    let events = client.cmd.connection_events();
+    // the state: on another thread it may have connected before the events were asked for
+    let mut state = client.cmd.connection_state().expect("it keeps trying");
+    let connected = state.wait_for(|state| matches!(state, ConnectionState::Connected { .. }));
+    connected.await.expect("the connection goes on");
     (client, events)
 }
 
@@ -430,8 +430,10 @@ async fn calls_through_the_hub() {
 
     let (_device, ran) = start(PATH, Design::After, On::Hub);
     // one call after the other: the first that the link takes is on its way before the new API is asked for
+    // the wait for the new API counts, and reading its snapshots takes long on a loaded PC
+    const NO_HURRY: Duration = Duration::from_secs(25);
     let answer = loop {
-        match clone.close().call().await {
+        match clone.close().with_timeout(NO_HURRY).call().await {
             // no link yet
             Err(Error::Disconnected | Error::EventLoopNotRunning) => {
                 tokio::task::yield_now().await;
@@ -440,7 +442,8 @@ async fn calls_through_the_hub() {
         }
     };
     assert!(is_refused(&answer), "{answer:?}");
-    clone.ping().call().await.expect("the same in both designs");
+    let ping = clone.ping().with_timeout(NO_HURRY);
+    ping.call().await.expect("the same in both designs");
     assert_eq!(*ran.locked(), ["ping"]);
 
     shutdown.shutdown();

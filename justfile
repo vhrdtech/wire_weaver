@@ -27,6 +27,8 @@ test-all:
     cargo test --workspace --doc
     # a server built as a firmware is, without ww_client_server's multi and streams, refuses their requests (SRV-60)
     just test-lean-server
+    # a device with the short link setup of a small firmware (CBUS-2)
+    just test-brief-device
     # a program with the client's default features reaches a device the hub holds (CLT-39)
     just test-default-client
     # the slots of a schedule with and without the start that sets itself (CBUS-23)
@@ -87,6 +89,10 @@ test-all:
 test-lean-server:
     cargo nextest run -p lean_server --run-ignored all
     cargo nextest run -p lean_server --run-ignored all --features brief-paths
+
+# A device whose link keeps nothing of the host and which serves no Chorus role, as a bootloader is built (CBUS-2)
+test-brief-device:
+    cargo nextest run -p ww_device --features chorus,brief-link
 
 # The slots of a schedule with the start offset that sets itself, and without it: a workspace build turns `slot-servo` on
 test-slot-servo:
@@ -320,6 +326,8 @@ check-core:
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting,arming,send-limit,lock
     @cargo check -p ww_device --features=defmt,embassy-time,arming
+    # a bootloader's server: discovery alone, a link that keeps nothing of the host, paths without names
+    @cargo check -p ww_device --features=embassy-time,chorus,brief-link,ww_client_server/brief-paths --target thumbv6m-none-eabi
     @cargo check -p ww_device --features=defmt,mounts --target thumbv6m-none-eabi
     @cargo check -p ww_device --features=defmt,embassy-time,timed,waiting,arming,send-limit,lock
     @cargo check -p ww_device --features=defmt,embassy-net,ws,udp

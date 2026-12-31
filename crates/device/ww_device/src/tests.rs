@@ -500,7 +500,10 @@ fn incompatible_and_dynamic_hosts() {
             &link_setup_on(host, Some(wire)),
             &mut scratch,
         );
+        #[cfg(not(all(feature = "brief-link", not(feature = "std"))))]
         assert_eq!(link.peer_version().map(|p| p.wire), Some(Some(wire)));
+        #[cfg(all(feature = "brief-link", not(feature = "std")))]
+        assert!(link.peer_version().is_none());
         connected(&mut link);
     }
 
@@ -541,6 +544,10 @@ fn no_wire_version_of_its_own() {
 
 /// The device says its wire version in DeviceInfo, the host's is kept with its crate version.
 #[test]
+#[cfg_attr(
+    all(feature = "brief-link", not(feature = "std")),
+    ignore = "brief-link keeps no version of the host"
+)]
 fn wire_versions_in_link_setup() {
     let now = Instant::from_millis(1);
     let mut link = DeviceLink::new(config(), 512);
@@ -1454,6 +1461,10 @@ mod async_server {
     /// a message ready at every turn. The other's reply still goes out when its accumulation window is over: a timer
     /// that is pending at its first poll would lose every turn to the message (SRV-111).
     #[test]
+    #[cfg_attr(
+        all(feature = "brief-link", not(feature = "std")),
+        ignore = "brief-link ignores loopback tests"
+    )]
     fn a_busy_server_does_not_hold_up_the_flush_of_another() {
         let now = Rc::new(Cell::new(Instant::from_millis(10)));
         let (busy_queue, queue) = (Queue::default(), Queue::default());
@@ -1545,6 +1556,10 @@ mod async_server {
     /// (SRV-110); every reply is sent once, and the host's next message is answered after them. A transport that
     /// comes up again in the middle starts with nothing sent.
     #[test]
+    #[cfg_attr(
+        all(feature = "brief-link", not(feature = "std")),
+        ignore = "brief-link ignores loopback tests"
+    )]
     fn loopback_batch_leaves_turns() {
         let queue = Queue::default();
         let log = Log::default();
@@ -1794,6 +1809,10 @@ mod async_server {
 }
 
 #[test]
+#[cfg_attr(
+    all(feature = "brief-link", not(feature = "std")),
+    ignore = "brief-link keeps nothing of the host"
+)]
 fn peer_meta_from_link_setup() {
     let now = Instant::from_millis(0);
     let mut link = DeviceLink::new(config(), 512);

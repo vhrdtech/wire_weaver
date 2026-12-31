@@ -6,8 +6,8 @@ use wire_weaver::ConnectionId;
 
 type Table = LinkTable<'static, u8, 2>;
 
-fn feed_from<'m>(
-    table: &mut Table,
+fn feed_from<'m, const N: usize>(
+    table: &mut LinkTable<'static, u8, N>,
     now: Instant,
     key: u8,
     msg: &Message<'_>,
@@ -21,7 +21,10 @@ fn feed_from<'m>(
 }
 
 /// Transmits of the table, each with its slot.
-fn drain_table(table: &mut Table, now: Instant) -> Vec<(usize, Option<Kind>)> {
+fn drain_table<const N: usize>(
+    table: &mut LinkTable<'static, u8, N>,
+    now: Instant,
+) -> Vec<(usize, Option<Kind>)> {
     let mut scratch = [0u8; 256];
     let mut out = vec![];
     while let Some((slot, t)) = table.poll_transmit(now, &mut scratch) {
@@ -38,7 +41,11 @@ fn drain_table(table: &mut Table, now: Instant) -> Vec<(usize, Option<Kind>)> {
 }
 
 /// Link setup of the host `key` at `now`, returns its session's event.
-fn connect_host(table: &mut Table, key: u8, now: Instant) -> SessionEvent {
+fn connect_host<const N: usize>(
+    table: &mut LinkTable<'static, u8, N>,
+    key: u8,
+    now: Instant,
+) -> SessionEvent {
     let mut scratch = [0u8; 256];
     assert!(feed_from(table, now, key, &get_device_info(), &mut scratch).is_none());
     drain_table(table, now);
@@ -152,6 +159,32 @@ fn a_hello_evicts_the_session_heard_from_longest_ago() {
     assert_eq!(table.slot_of(a.connection), Some(a.slot));
 }
 
+/// The same in a table of one session, which looks for no slot: the last hello wins.
+#[test]
+fn a_hello_evicts_the_only_session() {
+    let t0 = Instant::from_millis(100);
+    let mut table = LinkTable::<u8, 1>::new(config(), 512);
+    table.on_transport_up(t0);
+    let a = connect_host(&mut table, 1, t0);
+    let mut scratch = [0u8; 64];
+    assert!(feed_from(&mut table, t0, 2, &data(&[1]), &mut scratch).is_none());
+    assert_eq!(table.slot_of(a.connection), Some(0), "data does not evict");
+    let got = feed_from(&mut table, t0, 1, &data(&[1, 2]), &mut scratch);
+    assert!(matches!(got, Some((0, Received::Data(&[1, 2])))));
+
+    let b = connect_host_evicting(&mut table, 2, t0 + ACC);
+    assert_eq!(table.slot_of(a.connection), None);
+    assert_eq!(table.slot_of(b.connection), Some(0));
+
+    // an idle session goes without an event of its own
+    let silent = t0 + ACC + PEER_TIMEOUT;
+    table.handle_timeout(silent);
+    let down = table.poll_event().unwrap();
+    assert_eq!(down.event, LinkEvent::Down(DownReason::PeerTimeout));
+    let c = connect_host(&mut table, 1, silent);
+    assert_ne!(c.connection, a.connection);
+}
+
 /// A straggler of the evicted host takes no slot from the host in link setup: only a hello takes a slot that has a
 /// sender.
 #[test]
@@ -173,7 +206,11 @@ fn a_straggler_takes_no_slot_in_link_setup() {
     assert_eq!(table.key(0), Some(1), "host 2's data takes no slot");
 }
 
-fn connect_host_evicting(table: &mut Table, key: u8, now: Instant) -> SessionEvent {
+fn connect_host_evicting<const N: usize>(
+    table: &mut LinkTable<'static, u8, N>,
+    key: u8,
+    now: Instant,
+) -> SessionEvent {
     let mut scratch = [0u8; 256];
     assert!(feed_from(table, now, key, &get_device_info(), &mut scratch).is_none());
     let down = table.poll_event().unwrap();

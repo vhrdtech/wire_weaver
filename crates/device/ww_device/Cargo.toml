@@ -75,6 +75,9 @@ slot-servo = ["schedule"]
 time-limits = ["chorus", "ww_chorus/time-limits"]
 # how long the frames of a CAN node wait, `can::waits`: a probe for debugging a bus (TR-50)
 tx-waits = ["dep:ww_chorus_api"]
+# for a small firmware such as a bootloader: leaves out who the host is (`peer_meta` and `peer_version` give `None`) and
+# the loopback test. Not with `std`, which has them always
+brief-link = []
 # requests served by priority: `with_waiting` gives a server its queue (SRV-44)
 waiting = []
 # mount slots served by modules in the firmware's process: `mount::ModuleSlot` and global paths into them (SRV-81), and

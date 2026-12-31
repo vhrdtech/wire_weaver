@@ -21,8 +21,7 @@ use core::time::Duration;
 
 use ww_link::{
     ApiHashPair, CompactVersion, DeviceInfo, DisconnectReason, FullVersion, Generations, Hello,
-    ImageFacts, Kind, LinkSetup, Message, PEER_TIMEOUT_MS, PING_INTERVAL_MS, Role, WireVersion,
-    payload,
+    ImageFacts, Kind, PEER_TIMEOUT_MS, PING_INTERVAL_MS, Role, WireVersion, payload,
 };
 
 use wire_weaver::{ConnectionId, NodeId, Peer};
@@ -34,7 +33,7 @@ use crate::time::Instant;
 const GENERATIONS: Generations = Generations::this_build(ww_client_server::GENERATION);
 
 /// Deadlines this close to `now` are considered due, to avoid spinning on tiny sleeps.
-const TIMER_TOLERANCE: Duration = Duration::from_micros(10);
+const TIMER_TOLERANCE_US: u64 = 10;
 
 /// Everything that is reported to the host in [DeviceInfo] and link timings.
 #[derive(Clone)]
@@ -230,6 +229,7 @@ impl PeerMeta {
     /// Longest program, user and host kept; longer ones are cut at a character boundary.
     pub const STR_LEN: usize = 24;
 
+    #[cfg(not(all(feature = "brief-link", not(feature = "std"))))]
     fn set_from_wire(&mut self, meta: &ww_link::ClientMeta<'_>) {
         self.program = cut(meta.program);
         self.user = cut(meta.user);
@@ -263,6 +263,7 @@ impl PeerVersion {
     /// Longest crate id kept; a longer one is cut at a character boundary.
     pub const CRATE_ID_LEN: usize = 32;
 
+    #[cfg(not(all(feature = "brief-link", not(feature = "std"))))]
     fn from_wire(
         version: &ww_link::FullVersion<'_>,
         wire: Option<WireVersion>,
@@ -279,6 +280,7 @@ impl PeerVersion {
     }
 }
 
+#[cfg(not(all(feature = "brief-link", not(feature = "std"))))]
 fn cut<const N: usize>(s: &str) -> wire_weaver::shrink_wrap::ArrayString<N> {
     let mut end = s.len().min(N);
     while !s.is_char_boundary(end) {
@@ -290,6 +292,11 @@ fn cut<const N: usize>(s: &str) -> wire_weaver::shrink_wrap::ArrayString<N> {
         .and_then(|s| s.try_into().ok())
         .unwrap_or_default()
 }
+
+#[cfg(all(feature = "brief-link", not(feature = "std")))]
+use payload::{SetupBrief as Setup, setup_brief as read_setup};
+#[cfg(not(all(feature = "brief-link", not(feature = "std"))))]
+use {payload::link_setup as read_setup, ww_link::LinkSetup as Setup};
 
 /// One host's session in a [LinkTable]: link setup, its timers and what is waiting to be sent to it.
 struct Session<K> {
@@ -421,7 +428,7 @@ impl<K> Session<K> {
                 }
             }
             Kind::LinkSetup => {
-                let Ok(setup) = payload::link_setup(payload) else {
+                let Ok(setup) = read_setup(payload) else {
                     warn!("ignoring a malformed LinkSetup");
                     return None;
                 };
@@ -440,6 +447,9 @@ impl<K> Session<K> {
                     debug!("ignoring Disconnect while not connected");
                 }
             }
+            #[cfg(all(feature = "brief-link", not(feature = "std")))]
+            Kind::Loopback => debug!("ignoring a loopback test"),
+            #[cfg(not(all(feature = "brief-link", not(feature = "std"))))]
             Kind::Loopback => {
                 let Ok((repeat, seq, data)) = payload::loopback(kind, payload) else {
                     warn!("ignoring a malformed Loopback");
@@ -464,7 +474,7 @@ impl<K> Session<K> {
         None
     }
 
-    fn link_setup(&mut self, config: &LinkConfig<'_>, now: Instant, setup: &LinkSetup<'_>) {
+    fn link_setup(&mut self, config: &LinkConfig<'_>, now: Instant, setup: &Setup<'_>) {
         if setup.token != self.token || setup.token == 0 || !self.generations_match {
             if setup.token == 0 || setup.token == self.token {
                 // a host without a hello, or one whose generations differ and that goes on anyway
@@ -481,8 +491,12 @@ impl<K> Session<K> {
         // host must be of this API and on this device's wire line (EVO-25), whatever its crate version
         let dynamic_host = setup.host_user_version.crate_id.is_empty();
         let ours = config.user_api_wire;
+        let same_api = is_crate(
+            setup.host_user_version.crate_id,
+            config.user_api_version.crate_id,
+        );
         let compatible = dynamic_host
-            || (setup.host_user_version.crate_id == config.user_api_version.crate_id
+            || (same_api
                 && setup
                     .host_user_wire
                     .zip(ours)
@@ -493,16 +507,7 @@ impl<K> Session<K> {
                 setup.host_user_version, setup.host_user_wire
             );
             self.remote_max_message_len = setup.host_max_message_len;
-            // filled in place: a `PeerMeta` built and moved in is a 136-byte copy
-            match &setup.client_meta {
-                Some(meta) => self.peer_meta.get_or_insert_default().set_from_wire(meta),
-                None => self.peer_meta = None,
-            }
-            self.peer_version = Some(PeerVersion::from_wire(
-                &setup.host_user_version,
-                setup.host_user_wire,
-                setup.host_model_wire,
-            ));
+            self.set_peer(setup);
             self.pending.link_ready = true;
             if self.phase != Phase::Up {
                 self.phase = Phase::Up;
@@ -555,6 +560,23 @@ impl<K> Session<K> {
         earliest(earliest(peer_timeout, flush), self.next_ping_at)
     }
 
+    #[cfg(all(feature = "brief-link", not(feature = "std")))]
+    fn set_peer(&mut self, _setup: &Setup<'_>) {}
+
+    #[cfg(not(all(feature = "brief-link", not(feature = "std"))))]
+    fn set_peer(&mut self, setup: &Setup<'_>) {
+        // filled in place: a `PeerMeta` built and moved in is a 136-byte copy
+        match &setup.client_meta {
+            Some(meta) => self.peer_meta.get_or_insert_default().set_from_wire(meta),
+            None => self.peer_meta = None,
+        }
+        self.peer_version = Some(PeerVersion::from_wire(
+            &setup.host_user_version,
+            setup.host_user_wire,
+            setup.host_model_wire,
+        ));
+    }
+
     // out of line, as `handle` is
     #[inline(never)]
     fn poll_transmit<'s>(
@@ -568,9 +590,10 @@ impl<K> Session<K> {
             self.pending.new_session = false;
             return Some(Transmit::NewSession);
         }
-        let msg = if self.pending.nop {
+        // each kind is written where it is known: a message of any kind takes the code of all of them into the firmware
+        let (kind, bytes) = if self.pending.nop {
             self.pending.nop = false;
-            Message::Nop
+            (Kind::Nop, Ok(&[][..]))
         } else if self.pending.flush {
             self.on_flushed(config, now);
             return Some(Transmit::Flush);
@@ -584,44 +607,50 @@ impl<K> Session<K> {
             }));
         } else if self.pending.device_info {
             self.pending.device_info = false;
-            Message::DeviceInfo(DeviceInfo {
+            let info = DeviceInfo {
                 dev_link_version: ww_link::LINK_VERSION,
                 api_model_version: config.api_model_version,
                 user_api_version: config.user_api_version,
                 hash: config.api_hash,
                 dev_max_message_len: max_message_len,
-                packet_accumulation_time_us: config
-                    .accumulation_time
-                    .as_micros()
-                    .try_into()
-                    .unwrap_or(u16::MAX),
+                packet_accumulation_time_us: match config.accumulation_time {
+                    // not `as_micros`: its 128-bit product takes flash
+                    time if time.as_secs() == 0 => {
+                        time.subsec_micros().try_into().unwrap_or(u16::MAX)
+                    }
+                    _ => u16::MAX,
+                },
                 token: self.token,
                 image_facts: config.image_facts,
                 user_api_wire: config.user_api_wire,
                 request_context: config.request_context,
                 rx_frames: config.rx_frames,
-            })
+            };
+            let bytes = payload::write_device_info(&info, scratch);
+            (Kind::DeviceInfo, bytes)
         } else if self.pending.link_ready {
             self.pending.link_ready = false;
-            Message::LinkReady { token: self.token }
+            let bytes = payload::write_link_ready(self.token, scratch);
+            (Kind::LinkReady, bytes)
         } else if let Some(reason) = self.pending.disconnect.take() {
-            Message::Disconnect {
-                from: Role::Device,
-                reason,
-            }
+            let bytes = payload::write_disconnect(Role::Device, reason, scratch);
+            (Kind::Disconnect, bytes)
         } else if self.pending.ping {
             self.pending.ping = false;
-            Message::DevicePing
+            (Kind::DevicePing, Ok(&[][..]))
         } else {
             return None;
         };
         // control messages are flushed right away
         self.pending.flush = true;
-        match msg.encode(scratch) {
-            Ok((kind, bytes)) => Some(Transmit::Message { kind, bytes }),
+        match bytes {
+            Ok(bytes) => Some(Transmit::Message {
+                kind: kind as u8,
+                bytes,
+            }),
             Err(_) => {
                 // dropped, the next call goes on with the rest
-                error!("scratch buffer is too small for {:?}", msg.kind());
+                error!("scratch buffer is too small for {:?}", kind);
                 Some(Transmit::Flush)
             }
         }
@@ -637,6 +666,17 @@ impl<K> Session<K> {
         if self.phase == Phase::Up {
             self.next_ping_at = Some(now + config.ping_interval);
         }
+    }
+
+    /// Gives the session to a new sender.
+    fn assign(&mut self, key: K) {
+        self.key = Some(key);
+        self.pending = Pending::new();
+        self.peer_meta = None;
+        self.peer_version = None;
+        self.token = 0;
+        self.generations_match = false;
+        self.last_rx_at = None;
     }
 
     fn go_idle(&mut self, reason: DownReason) {
@@ -964,6 +1004,20 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// The slot for a message from `key`, see the [type docs](Self).
     fn slot_for(&mut self, key: K, starts_session: bool) -> Option<usize> {
+        if N == 1 {
+            // the only session, without the search below
+            let s = &mut self.sessions[0];
+            match s.key {
+                Some(k) if k == key => return Some(0),
+                None => {}
+                Some(_) if !starts_session || s.is_kept() => return None,
+                Some(_) if s.is_up() => s.go_idle(DownReason::Evicted),
+                Some(_) if s.pending.is_empty() => {}
+                Some(_) => return None,
+            }
+            s.assign(key);
+            return Some(0);
+        }
         // one pass, a plain loop: iterator chains over the table cost 300 bytes of flash on Cortex-M0+ (TR-28)
         let mut free = None;
         let mut idle: Option<(usize, Option<Instant>)> = None;
@@ -997,14 +1051,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
                 return None;
             }
         };
-        let s = &mut self.sessions[Self::idx(slot)];
-        s.key = Some(key);
-        s.pending = Pending::new();
-        s.peer_meta = None;
-        s.peer_version = None;
-        s.token = 0;
-        s.generations_match = false;
-        s.last_rx_at = None;
+        self.sessions[Self::idx(slot)].assign(key);
         Some(slot)
     }
 
@@ -1348,5 +1395,12 @@ pub(crate) fn earliest(a: Option<Instant>, b: Option<Instant>) -> Option<Instant
 }
 
 fn is_due(deadline: Option<Instant>, now: Instant) -> bool {
-    deadline.is_some_and(|d| d.saturating_duration_since(now) < TIMER_TOLERANCE)
+    // in microseconds: a `Duration` of them takes a 64-bit division
+    deadline.is_some_and(|d| d.as_micros().saturating_sub(now.as_micros()) < TIMER_TOLERANCE_US)
+}
+
+/// Whether `theirs`, a text or with `brief-link` its bytes, is the crate name `ours`.
+#[inline(always)]
+fn is_crate(theirs: impl AsRef<[u8]>, ours: &str) -> bool {
+    theirs.as_ref() == ours.as_bytes()
 }

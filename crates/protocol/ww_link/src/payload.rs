@@ -4,6 +4,7 @@
 //! payload there: it links nothing of the kinds it is never sent, and moves no [Message](crate::Message) around.
 
 use shrink_wrap::prelude::*;
+use wire_weaver::version_bytes::FullVersionBytes;
 
 use crate::{
     ApiHashPair, CompactVersion, DeviceInfo, DisconnectReason, Error, FullVersion, Hello, Kind,
@@ -112,6 +113,43 @@ pub fn link_setup(payload: &[u8]) -> Result<LinkSetup<'_>, Error> {
         .map_err(|_| Error::Malformed(Kind::LinkSetup))
 }
 
+/// What a device needs of a [LinkSetup] to connect a host: all but who the host is.
+#[derive(Clone, Debug)]
+pub struct SetupBrief<'i> {
+    /// [LinkSetup::host_user_version]
+    pub host_user_version: FullVersionBytes<'i>,
+    /// [LinkSetup::host_max_message_len]
+    pub host_max_message_len: u32,
+    /// [LinkSetup::token]
+    pub token: u64,
+    /// [LinkSetup::host_user_wire]
+    pub host_user_wire: Option<WireVersion>,
+}
+
+/// [link_setup] without who the host is, for a device that has no use for it.
+///
+/// A [LinkSetup::client_meta] is stepped over: a malformed one, which [link_setup] refuses, goes unnoticed.
+///
+/// # Errors
+/// [Error::Malformed].
+pub fn setup_brief(payload: &[u8]) -> Result<SetupBrief<'_>, Error> {
+    let mut rd = BufReader::new(payload);
+    // in the order of the fields of LinkSetup
+    let mut read = || {
+        let host_user_version = rd.read()?;
+        let host_max_message_len = rd.read_u32()?;
+        let token = or_default(rd.read_u64())?;
+        or_default(rd.read::<Option<Unread>>())?;
+        Ok(SetupBrief {
+            host_user_version,
+            host_max_message_len,
+            token,
+            host_user_wire: or_default(rd.read())?,
+        })
+    };
+    read().map_err(|_: shrink_wrap::Error| Error::Malformed(Kind::LinkSetup))
+}
+
 /// Of [Kind::LinkReady]: the token, 0 when there is none (a peer built before tokens existed).
 ///
 /// # Errors
@@ -151,6 +189,17 @@ pub fn disconnect(payload: &[u8]) -> Result<(Role, DisconnectReason), Error> {
     Ok((role.ok_or(Error::Malformed(Kind::Disconnect))?, reason))
 }
 
+/// Writes that of [Kind::DeviceInfo].
+///
+/// # Errors
+/// [Error::ScratchTooSmall].
+pub fn write_device_info<'s>(
+    info: &DeviceInfo<'_>,
+    scratch: &'s mut [u8],
+) -> Result<&'s [u8], Error> {
+    write(scratch, |wr| info.ser_shrink_wrap(wr))
+}
+
 /// Writes that of [Kind::LinkSetup].
 ///
 /// # Errors
@@ -159,11 +208,15 @@ pub fn write_link_setup<'s>(
     setup: &LinkSetup<'_>,
     scratch: &'s mut [u8],
 ) -> Result<&'s [u8], Error> {
-    let mut wr = BufWriter::new(scratch);
-    setup
-        .ser_shrink_wrap(&mut wr)
-        .map_err(|_| Error::ScratchTooSmall)?;
-    wr.finish_and_take().map_err(|_| Error::ScratchTooSmall)
+    write(scratch, |wr| setup.ser_shrink_wrap(wr))
+}
+
+/// Writes that of [Kind::LinkReady].
+///
+/// # Errors
+/// [Error::ScratchTooSmall].
+pub fn write_link_ready(token: u64, scratch: &mut [u8]) -> Result<&[u8], Error> {
+    write(scratch, |wr| wr.write_u64(token))
 }
 
 /// Writes that of [Kind::Disconnect].
@@ -175,11 +228,17 @@ pub fn write_disconnect(
     reason: DisconnectReason,
     scratch: &mut [u8],
 ) -> Result<&[u8], Error> {
-    let mut wr = BufWriter::new(scratch);
-    let mut write = || {
-        reason.ser_shrink_wrap(&mut wr)?;
+    write(scratch, |wr| {
+        reason.ser_shrink_wrap(wr)?;
         wr.write_u8(from.byte())
-    };
-    write().map_err(|_: shrink_wrap::Error| Error::ScratchTooSmall)?;
+    })
+}
+
+fn write(
+    scratch: &mut [u8],
+    ser: impl FnOnce(&mut BufWriter<'_>) -> Result<(), shrink_wrap::Error>,
+) -> Result<&[u8], Error> {
+    let mut wr = BufWriter::new(scratch);
+    ser(&mut wr).map_err(|_| Error::ScratchTooSmall)?;
     wr.finish_and_take().map_err(|_| Error::ScratchTooSmall)
 }

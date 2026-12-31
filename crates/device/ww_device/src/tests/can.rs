@@ -871,3 +871,206 @@ mod values {
         assert_eq!(*driver.0.borrow(), [true, false, false]);
     }
 }
+
+/// A blocking server that takes part in discovery and has no node of the bus API (`with_discovery_only`).
+#[cfg(feature = "chorus")]
+mod discovery_only {
+    use super::super::config;
+    use super::*;
+    use wire_weaver::shrink_wrap::prelude::*;
+    use wire_weaver::shrink_wrap::{BufReader, UNib32, tail_bytes::TailBytes};
+    use wire_weaver::{BlockingEventQueue, CallContext, WireWeaverApiBackend};
+    use ww_chorus::discovery::{
+        Event, IdPolicy, KeptId, MovableNode, NodeConfig, NodeDiscovery, request,
+    };
+    use ww_chorus::ww_chorus_api::{IdOrigin, NodeId, NodeInfo, UniqueId};
+    use ww_chorus::{ChorusMessage, ChorusTarget};
+    use ww_client_server::ResourceIndex;
+    use ww_client_server::ww_si::Millis;
+    use ww_version::{FullVersion, GlobalTypeId, Version, WireVersion};
+
+    use crate::chorus::DiscoveryOnly;
+
+    const DATA1: u8 = ww_link::Kind::Data1 as u8;
+    const BOARD: UniqueId = UniqueId([7; 16]);
+
+    /// Nothing is asked of it: no host has a session.
+    struct NoApi;
+
+    impl WireWeaverApiBackend for NoApi {
+        type Medium = ();
+
+        fn process_bytes<'a>(
+            &mut self,
+            _origin: &CallContext,
+            _out: &mut BlockingEventQueue<'_>,
+            _medium: (),
+            _data: &[u8],
+            _scratch: &'a mut [u8],
+        ) -> Result<&'a [u8], wire_weaver::shrink_wrap::Error> {
+            panic!("a request of the bus went to the API")
+        }
+
+        fn version(&self) -> FullVersion<'_> {
+            FullVersion::new("test_api", Version::new(0, 3, 1))
+        }
+    }
+
+    type Board<'a> = blocking::Server<
+        'a,
+        CanSink<Driver, CanFraming>,
+        (),
+        crate::timed::NoTimed,
+        DiscoveryOnly<'a, 'static, MovableNode>,
+        CanSource<(), 64, 3>,
+        3,
+    >;
+
+    /// `message` of host 0x3f to `to`, handled by the board.
+    fn hears(board: &mut Board<'_>, now: Instant, to: SourceId, message: &[u8]) {
+        let wire = Wire::default();
+        let driver = Driver {
+            wire: wire.clone(),
+            ..Driver::default()
+        };
+        let mut frame_buf = [0u8; CLASSIC_FRAME_LEN];
+        let mut sink = CanSink::<_, CanFraming>::new(driver, node(0x3f));
+        sink.switch_to(to);
+        let mut tx = FramedTx::new(sink, &mut frame_buf);
+        block(tx.write_message(DATA1, Priority::NORMAL, message)).unwrap();
+        block(tx.flush()).unwrap();
+        for (id, extended, data) in wire.take() {
+            let frame = CanRxFrame {
+                id,
+                extended,
+                len: data.len(),
+                stamp: None,
+            };
+            assert_eq!(board.on_can_frame(now, frame, &data, &mut NoApi), None);
+        }
+        // a round sends one message, and a heartbeat may be due too
+        for _ in 0..4 {
+            board.poll(now);
+            board.poll_timed(now, &mut NoApi);
+        }
+    }
+
+    /// The messages to the host on `wire` from node 9.
+    fn to_host(wire: &Wire) -> Vec<Vec<u8>> {
+        let driver = Driver {
+            wire: Rc::new(RefCell::new(wire.take())),
+            ..Driver::default()
+        };
+        let source = CanSource::<_, 64, 3>::new(driver, node(0x3f));
+        let mut buf = [0u8; 3 * 128 + CLASSIC_FRAME_LEN];
+        let mut rx: FramedRx<
+            _,
+            _,
+            crate::transport::RxFramer<CanFraming, ww_link::can::CanSender, 3>,
+        > = FramedRx::with_slots(source, &mut buf, 128);
+        let got = drain(&mut rx).into_iter();
+        got.filter(|(from, ..)| *from == sender(9))
+            .map(|(_, kind, bytes)| {
+                assert_eq!(kind, DATA1);
+                bytes
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_board_is_found_and_named_and_serves_no_role() {
+        let wire = Wire::default();
+        let mut discovery = NodeDiscovery::movable(
+            NodeConfig {
+                unique_id: BOARD,
+                api_hash: &[1, 2],
+                bus_wire: WireVersion::new(1, 0),
+                firmware: Version::new(0, 3, 1),
+                groups: &[],
+                serial: Some("B129"),
+                max_node_id: NodeId(UNib32(63)),
+                id_policy: IdPolicy::Movable,
+                heartbeat_period: Millis::new(1000),
+                can_run_at: |_| false,
+            },
+            None,
+            None,
+            1,
+        );
+        let mut tx_frame = [0u8; CLASSIC_FRAME_LEN];
+        let mut assembly = [0u8; 3 * 256 + CLASSIC_FRAME_LEN];
+        let mut scratch = [0u8; 256];
+        let mut event_scratch = [0u8; 256];
+        let driver = Driver {
+            wire: wire.clone(),
+            ..Driver::default()
+        };
+        let anonymous = AnonymousId::from_bits(1);
+        let mut board: Board<'_> = blocking::Server::on_bus(
+            config(),
+            CanSink::anonymous(driver, anonymous),
+            CanSource::unaddressed(()),
+            &mut tx_frame,
+            &mut assembly,
+            &mut scratch,
+            &mut event_scratch,
+        )
+        .with_discovery_only(&mut discovery);
+        let mut now = Instant::from_millis(10);
+        board.on_transport_up(now);
+        board.poll_timed(now, &mut NoApi);
+        assert_eq!(board.bus_mut().take_event(), None);
+
+        // a host names it by its unique id, and another board not
+        let all = SourceId::new(ALL).unwrap();
+        let mut buf = [0u8; 96];
+        for (unique_id, expected) in [
+            (UniqueId([8; 16]), None),
+            (
+                BOARD,
+                Some(Event::NodeId(Some(KeptId::set(NodeId(UNib32(9)))))),
+            ),
+        ] {
+            let (seq, id) = (UNib32(1), NodeId(UNib32(9)));
+            let set = request::set_node_id(seq, unique_id, id, IdOrigin::Set, &mut buf).unwrap();
+            hears(&mut board, now, all, set);
+            assert_eq!(board.bus_mut().take_event(), expected);
+        }
+        let named = to_host(&wire);
+        assert!(named.iter().any(|m| {
+            matches!(ChorusMessage::from_ww_bytes(m), Ok(ChorusMessage::Value { seq, .. }) if seq == UNib32(1))
+        }));
+
+        // read at its node id
+        now = now + core::time::Duration::from_millis(1);
+        let read = request::read_info(UNib32(2), &mut buf).unwrap();
+        hears(&mut board, now, sender(9), read);
+        assert!(to_host(&wire).is_empty(), "a random wait first");
+        now = now + core::time::Duration::from_millis(66);
+        board.poll(now);
+        board.poll_timed(now, &mut NoApi);
+        let answers = to_host(&wire);
+        assert_eq!(answers.len(), 1);
+        let Ok(ChorusMessage::Value { seq, data }) = ChorusMessage::from_ww_bytes(&answers[0])
+        else {
+            panic!("no value");
+        };
+        assert_eq!(seq, UNib32(2));
+        let info = NodeInfo::des_shrink_wrap(&mut BufReader::new(data.0)).unwrap();
+        assert_eq!(info.unique_id, BOARD);
+
+        // a role of the bus: no answer
+        let role = ChorusMessage::Call {
+            seq: UNib32(3),
+            target: ChorusTarget::Item {
+                trait_gid: GlobalTypeId::new(517),
+                item: ResourceIndex::new(UNib32(0)),
+            },
+            args: TailBytes(&[]),
+        };
+        let role = role.to_ww_bytes(&mut buf).unwrap().to_vec();
+        hears(&mut board, now, sender(9), &role);
+        assert!(to_host(&wire).is_empty());
+        assert!(board.timed_timeout().is_some(), "the next heartbeat");
+    }
+}

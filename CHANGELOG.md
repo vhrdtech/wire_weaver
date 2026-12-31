@@ -11,6 +11,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+### Changed
+
+- Less flash for a CAN bootloader: discovery alone, settings reader, blocking FDCAN (CBUS-2). See `ww_device`, `ww_settings`, `wire_weaver_can_mcan`.
+
 ## [0.33.2] - 2027-01-01
 
 - `ww api check` compares a transparent generic of a third crate across its versions (EVO-67). See `wire_weaver_evolution`.

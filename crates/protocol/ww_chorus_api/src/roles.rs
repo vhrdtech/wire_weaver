@@ -75,8 +75,8 @@ pub trait BusNode {
 
     /// Stages a switch of the whole bus to the bit rates `rates`. It is sent to All inside a timed request, whose
     /// time names the switch in [BusNode::switch_step]. It changes nothing by itself: a node that gets no
-    /// [SwitchStep::Commit] before that time forgets it.
-    #[effect(edit)]
+    /// [SwitchStep::Commit] before that time forgets it. A locked node (CBUS-26) refuses it, so the bus doesn't switch.
+    #[effect(edit, reset)]
     fn switch_bit_rate(rates: BusBitRates);
 
     /// The next step of the switch staged for the shared time `t`, sent to All. A committed node switches at `t` on

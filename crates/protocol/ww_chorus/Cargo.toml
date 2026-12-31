@@ -23,6 +23,8 @@ std = [
     "ww_si/std",
     "ww_version/std",
 ]
+# `NodeDiscovery::with_lock`: a locked node keeps its node id and bit rate (CBUS-26)
+lock = ["ww_client_server/lock"]
 
 [dependencies]
 # constants written with their unit, `fixed!(10 s)`; `q` is a proc-macro without dependencies, nothing of it in firmware

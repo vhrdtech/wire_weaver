@@ -37,8 +37,9 @@
 //! The host's side, also sans-IO: [roster::Roster] follows the nodes, [allocator::IdAllocator] serves the allocator
 //! role, [bit_rate::BitRateSwitch] changes the bit rate of the whole bus, [request] writes the other requests.
 //!
-//! Who may re-address a node: any sender on the bus. The checks a security pass looks at are listed in
-//! `docs/transport/can.md`.
+//! Who may re-address a node, or give it alone another bit rate: any sender with a node id that waits for the reply,
+//! and nobody while the node is locked (`NodeDiscovery::with_lock`, feature `lock`). The allocator's answer to a node
+//! that asked for an id is taken either way. What stays open is listed in `docs/transport/can.md`.
 
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::un::U23;
@@ -227,6 +228,8 @@ enum ReplyKind {
     BitRateNotSupported,
     NoSuchSwitch,
     SwitchRuns,
+    #[cfg(feature = "lock")]
+    Locked,
     ArgsDesFailed,
     Refused(Refusal),
 }
@@ -302,6 +305,8 @@ pub struct NodeDiscovery<'a> {
     second_at: u64,
     replies: [Option<Reply>; REPLIES_MAX],
     switch: Switch,
+    #[cfg(feature = "lock")]
+    lock: Option<&'a wire_weaver::lock::NodeLock>,
 }
 
 impl<'a> NodeDiscovery<'a> {
@@ -345,9 +350,48 @@ impl<'a> NodeDiscovery<'a> {
             second_at: 0,
             replies: [None; REPLIES_MAX],
             switch: Switch::Idle,
+            #[cfg(feature = "lock")]
+            lock: None,
         };
         discovery.pseudo = PseudoId(discovery.random());
         discovery
+    }
+
+    /// The node with the lock of its device (CBUS-26): while that is locked and closed, the node refuses another node
+    /// id, another bit rate and a bit-rate switch of the bus. It still takes the id it asked the allocator for, gives
+    /// way in an id conflict and returns from a switch that failed.
+    #[cfg(feature = "lock")]
+    #[must_use]
+    pub const fn with_lock(mut self, lock: &'a wire_weaver::lock::NodeLock) -> Self {
+        self.lock = Some(lock);
+        self
+    }
+
+    /// Why the node takes no lasting change now, if so.
+    #[cfg(feature = "lock")]
+    fn locked(&self) -> Option<ReplyKind> {
+        let closed = !self.lock?.permits_lasting_change();
+        closed.then_some(ReplyKind::Locked)
+    }
+
+    #[cfg(not(feature = "lock"))]
+    const fn locked(&self) -> Option<ReplyKind> {
+        None
+    }
+
+    /// Whether the node alone may be changed by this request: its sender has a node id and waits for the reply, and the
+    /// node is not locked, which the sender is told.
+    fn may_change(&mut self, now: DeviceMicros<u64>, source: Source, seq: u32) -> bool {
+        if matches!(source, Source::Anonymous(_)) || seq == 0 {
+            return false;
+        }
+        match self.locked() {
+            Some(refusal) => {
+                self.reply(now, source, seq, refusal);
+                false
+            }
+            None => true,
+        }
     }
 
     /// The id the node uses: `None` while it waits for the allocator, listens before it takes a fixed id, or is
@@ -497,6 +541,9 @@ impl<'a> NodeDiscovery<'a> {
                 }
         ) {
             ReplyKind::SwitchRuns
+        } else if let Some(refusal) = self.locked() {
+            // the host then calls the switch off for the whole bus
+            refusal
         } else if !matches!(shared(), SharedTime::Locked(_)) {
             ReplyKind::Refused(Refusal::ClockNotLocked)
         } else if !(self.config.can_run_at)(args.rates) {
@@ -685,6 +732,11 @@ impl<'a> NodeDiscovery<'a> {
                 if args.unique_id != self.config.unique_id {
                     return None;
                 }
+                // what the node asked the allocator for
+                let asked = self.id == Id::Wanted && args.origin == IdOrigin::Allocated;
+                if !asked && !self.may_change(now, source, seq) {
+                    return None;
+                }
                 let kept = KeptId {
                     node: args.node,
                     origin: args.origin,
@@ -697,6 +749,9 @@ impl<'a> NodeDiscovery<'a> {
                     return None;
                 };
                 if args.unique_id != self.config.unique_id {
+                    return None;
+                }
+                if !self.may_change(now, source, seq) {
                     return None;
                 }
                 if !(self.config.can_run_at)(args.rates) {
@@ -871,6 +926,13 @@ impl<'a> NodeDiscovery<'a> {
             }
             ReplyKind::NoSuchSwitch => failed(buf, err_seq::USER_ERROR, NO_SUCH_SWITCH),
             ReplyKind::SwitchRuns => failed(buf, err_seq::USER_ERROR, SWITCH_RUNS),
+            #[cfg(feature = "lock")]
+            ReplyKind::Locked => {
+                let error = ww_client_server::locked();
+                let mut kind = [0; 64];
+                let kind = error.kind().to_ww_bytes(&mut kind).ok()?;
+                failed(buf, error.err_seq(), kind)
+            }
             ReplyKind::Refused(why) => wire::refused(buf, seq, why),
             ReplyKind::Info => {
                 // the message's head ends on a byte: the info goes right behind it

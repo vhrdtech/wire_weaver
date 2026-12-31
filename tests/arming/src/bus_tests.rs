@@ -33,6 +33,7 @@ static BUS: Table = Table {
         gid: AXIS,
         base: &[id(1), id(0)],
         each: &[],
+        lasting: &[],
     }],
     groups: &[],
     sync_points: &[&[&[id(1), id(0)]]],

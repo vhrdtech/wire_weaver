@@ -16,6 +16,7 @@ use ww_self::{
 
 use crate::codegen::CodegenBundle;
 use crate::codegen::omit::{Omission, Omissions};
+use crate::codegen::server::lock::{Change, change_of, is_update};
 use crate::codegen::ty_def::{TyPos, ty_def};
 
 /// A role of the bus API that the server serves.
@@ -371,6 +372,8 @@ fn gid(id: u32) -> TokenStream {
 fn role(api_bundle: &CodegenBundle, served: &Served<'_>) -> Result<TokenStream, String> {
     let mut each = vec![];
     each_items(api_bundle, served.level, &mut vec![], &mut each)?;
+    let mut lasting = vec![];
+    lasting_items(api_bundle, served.level, false, &mut vec![], &mut lasting)?;
     let (gid, base, cfg_attrs) = (gid(served.gid), path_ref(&served.path), &served.cfg_attrs);
     Ok(quote! {
         #cfg_attrs
@@ -378,8 +381,39 @@ fn role(api_bundle: &CodegenBundle, served: &Served<'_>) -> Result<TokenStream, 
             gid: #gid,
             base: #base,
             each: &[#(#each),*],
+            lasting: &[#(#lasting),*],
         }
     })
+}
+
+/// The items of a role that are known to leave a lasting change (CBUS-26). One without an effect isn't among them: an
+/// open node takes it as before, a locked one refuses it behind the dispatcher.
+fn lasting_items(
+    api_bundle: &CodegenBundle,
+    level: &ApiLevelOwned,
+    in_update: bool,
+    path: &mut Vec<TokenStream>,
+    out: &mut Vec<TokenStream>,
+) -> Result<(), String> {
+    let in_update = in_update || is_update(api_bundle, level);
+    for item in &level.items {
+        let id = item.id.0;
+        let above = path.len();
+        path.push(quote! { ww_chorus::Step::Item(#id) });
+        if matches!(item.kind, ApiItemKindOwned::Trait { .. }) {
+            if !matches!(item.multiplicity, Multiplicity::Flat) {
+                path.push(quote! { ww_chorus::Step::Element });
+            }
+            let child = item
+                .get_as_level(api_bundle)
+                .map_err(|e| format!("`{}`: {e}", item.ident))?;
+            lasting_items(api_bundle, child, in_update, path, out)?;
+        } else if change_of(item, in_update) == Change::Lasting {
+            out.push(quote! { &[#(#path),*] });
+        }
+        path.truncate(above);
+    }
+    Ok(())
 }
 
 /// The properties of a role that someone writes, with the size of their values as the compiler knows it. A type with a

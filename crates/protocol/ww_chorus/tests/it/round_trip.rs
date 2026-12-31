@@ -143,3 +143,31 @@ fn a_heartbeat_fills_one_classic_frame() {
     let owned = ChorusMessageOwned::from_ww_bytes_owned(&bytes).unwrap();
     assert!(matches!(owned, ChorusMessageOwned::Heartbeat(h) if h == heartbeat));
 }
+
+#[test]
+fn a_host_announcement_fills_one_classic_frame() {
+    use wire_weaver::shrink_wrap::un::{U2, U23};
+    use ww_chorus::ww_chorus_api::{HostHeartbeat, HostId, Uptime};
+    let host = HostHeartbeat {
+        allocator: true,
+        time_leader: true,
+        starting: true,
+        reserved: U2::new(3).unwrap(),
+        uptime: Uptime::new(U23::new(0x7f_ffff).unwrap()),
+        host: HostId(u32::MAX),
+    };
+    let message = ChorusMessage::Host(host);
+    let bytes = to_bytes(&message);
+    assert_eq!(bytes, [0xdf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
+    let ChorusMessage::Host(back) = ChorusMessage::from_ww_bytes(&bytes).unwrap() else {
+        panic!("not a host's announcement");
+    };
+    assert_eq!(back, host);
+    assert_eq!(message.seq(), None);
+    assert!(!message.is_request() && !message.is_reply());
+    let owned = ChorusMessageOwned::from_ww_bytes_owned(&bytes).unwrap();
+    assert!(matches!(owned, ChorusMessageOwned::Host(h) if h == host));
+    for short in 0..bytes.len() {
+        assert!(ChorusMessage::from_ww_bytes(&bytes[..short]).is_err());
+    }
+}

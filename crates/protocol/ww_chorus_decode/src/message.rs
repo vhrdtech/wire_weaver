@@ -6,7 +6,7 @@ use std::time::Duration;
 use shrink_wrap::{DeserializeShrinkWrap, RefVec};
 use ww_chorus::bulk::{BulkMessage, Progress};
 use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
-use ww_chorus_api::{Heartbeat, TimeSync};
+use ww_chorus_api::{Heartbeat, HostHeartbeat, TimeSync};
 use ww_client_server::{ErrorKind, ResourceIndex};
 use ww_link::Priority;
 use ww_self::ApiItemKindOwned;
@@ -201,6 +201,7 @@ impl Reader {
             ChorusMessage::Heartbeat(heartbeat) => {
                 Body::plain(Action::Heartbeat, heartbeat_text(heartbeat))
             }
+            ChorusMessage::Host(host) => Body::plain(Action::Host, host_text(host)),
             ChorusMessage::TimeSync(sync) => Body::plain(Action::TimeSync, time_sync_text(sync)),
             ChorusMessage::Bulk(message) => Body::plain(Action::Bulk, bulk_text(message)),
             ChorusMessage::At { .. } => Body::unreadable("a timed message in another".to_owned()),
@@ -413,6 +414,18 @@ fn heartbeat_text(heartbeat: &Heartbeat) -> String {
         heartbeat.uid_hash.0,
         heartbeat.api_hash.0,
     )
+}
+
+fn host_text(host: &HostHeartbeat) -> String {
+    let state = if host.starting { "starting" } else { "running" };
+    let roles = match (host.allocator, host.time_leader) {
+        (true, true) => "hands out node ids and gives the time",
+        (true, false) => "hands out node ids",
+        (false, true) => "gives the time",
+        (false, false) => "no roles",
+    };
+    let uptime = host.uptime.get().value();
+    format!("{state}, {roles}, up {uptime} s, host 0x{:08x}", host.host.0)
 }
 
 /// The name of a variant without fields, in lower case.

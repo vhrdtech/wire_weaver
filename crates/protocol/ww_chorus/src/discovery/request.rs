@@ -86,6 +86,7 @@ pub fn set_bit_rate(
 }
 
 /// [ww_chorus_api::BusNode::keep_bit_rate], sent to All at the new bit rates: the node with `unique_id` keeps `rates`.
+/// Send it later than [KEEP_WAIT](ww_chorus_api::KEEP_WAIT) after [set_bit_rate].
 pub fn keep_bit_rate(
     seq: UNib32,
     unique_id: UniqueId,

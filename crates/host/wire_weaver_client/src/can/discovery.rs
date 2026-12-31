@@ -40,7 +40,7 @@ pub use ww_chorus::discovery::roster::{LongUptime, Member, SilentBoard};
 use ww_chorus::discovery::roster::{Roster, RosterEvent};
 use ww_chorus::discovery::{Destination, PseudoId, Source, Transmit, request};
 pub use ww_chorus::ww_chorus_api::{
-    BusBitRates, HostId, IdOrigin, NodeId, NodeInfoOwned, UniqueId,
+    BusBitRates, HostId, IdOrigin, KEEP_WAIT, NodeId, NodeInfoOwned, UniqueId,
 };
 use ww_si::Millis;
 use ww_si::origins::{DeviceMicros, UnixMicros};
@@ -74,8 +74,14 @@ pub(super) const PRIORITY: Priority = Priority::NORMAL;
 /// How often [BusDiscovery::keep_bit_rate] sends its message: a lost copy costs nothing.
 pub const KEEP_COPIES: u32 = 3;
 
-/// The time between two copies of [BusDiscovery::keep_bit_rate].
+/// The time before each copy of [BusDiscovery::keep_bit_rate], the first one too: a board refuses one that comes in the
+/// first [KEEP_WAIT] of its trial.
 pub const KEEP_EVERY: Duration = Duration::from_millis(100);
+
+const _: () = assert!(
+    KEEP_EVERY.as_millis() > KEEP_WAIT.get() as u128,
+    "the first copy counts"
+);
 
 /// How [BusDiscovery] takes part in discovery.
 #[derive(Copy, Clone, Debug)]
@@ -744,8 +750,8 @@ impl BusDiscovery {
 
     /// Tells the board `unique_id` to keep the bit rates `rates` over reboots, which it tries since
     /// [BusDiscovery::set_bit_rate]. Call it once the host's interface is at them too. It is sent [KEEP_COPIES] times,
-    /// [KEEP_EVERY] apart: a board that gets one copy keeps them, and one that gets none returns to its old bit rates,
-    /// so the roster has it offline.
+    /// each after [KEEP_EVERY]: a board that gets one copy keeps them, and one that gets none returns to its old bit
+    /// rates, so the roster has it offline.
     ///
     /// # Errors
     ///
@@ -755,10 +761,8 @@ impl BusDiscovery {
         unique_id: UniqueId,
         rates: BusBitRates,
     ) -> Result<(), String> {
-        for copy in 0..KEEP_COPIES {
-            if copy > 0 {
-                tokio::time::sleep(KEEP_EVERY).await;
-            }
+        for _ in 0..KEEP_COPIES {
+            tokio::time::sleep(KEEP_EVERY).await;
             let mut buf = [0u8; MESSAGE_MAX];
             let bytes = {
                 let mut state = self.shared.state.lock().expect("not poisoned");

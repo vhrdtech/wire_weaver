@@ -54,8 +54,8 @@ use ww_chorus_api::args::{
     allocator as allocator_items, bus_node,
 };
 use ww_chorus_api::{
-    ApiHashBits, BusBitRates, Health, Heartbeat, IdOrigin, Membership, Mode, NodeId, NodeInfo,
-    SWITCH_TRIAL, SwitchStep, UidHash, UniqueId, Uptime,
+    ApiHashBits, BusBitRates, Health, Heartbeat, IdOrigin, KEEP_WAIT, Membership, Mode, NodeId,
+    NodeInfo, SWITCH_TRIAL, SwitchStep, UidHash, UniqueId, Uptime,
 };
 use ww_client_server::held::SharedTime;
 use ww_client_server::util::ErrorBytes;
@@ -237,6 +237,9 @@ const SWITCH_RUNS: &[u8] = b"\x0danother bit-rate switch runs\x4b";
 
 /// [SWITCH_TRIAL] in µs.
 const TRIAL: u64 = SWITCH_TRIAL.get() as u64 * 1000;
+
+/// [KEEP_WAIT] in µs.
+const KEEP_FROM: u64 = KEEP_WAIT.get() as u64 * 1000;
 
 #[derive(Copy, Clone, Debug)]
 enum ReplyKind {
@@ -643,10 +646,18 @@ impl<'a> NodeDiscovery<'a> {
         }
     }
 
-    /// Keeps `rates`, which it tries alone: what to answer, and what the node is told to do.
-    fn keep_alone(&mut self, rates: BusBitRates) -> (ReplyKind, Option<Event>) {
+    /// Keeps `rates`, which it tries alone: what to answer, and what the node is told to do. Not in the first
+    /// [KEEP_WAIT] of the trial: a request that waited in the queue since the old bit rates proves nothing.
+    fn keep_alone(
+        &mut self,
+        now: DeviceMicros<u64>,
+        rates: BusBitRates,
+    ) -> (ReplyKind, Option<Event>) {
         match self.switch {
-            Switch::TrialAlone { rates: tried, .. } if tried == rates => {
+            Switch::TrialAlone {
+                rates: tried,
+                until,
+            } if tried == rates && now.raw() + TRIAL >= until + KEEP_FROM => {
                 self.switch = Switch::KeptAlone { rates };
                 (ReplyKind::Done, Some(Event::SetBitRate(rates)))
             }
@@ -891,7 +902,7 @@ impl<'a> NodeDiscovery<'a> {
                 }
                 let (answer, event) = match item {
                     bus_node::SET_BIT_RATE => self.try_alone(now, args.rates),
-                    _ => self.keep_alone(args.rates),
+                    _ => self.keep_alone(now, args.rates),
                 };
                 self.reply(now, source, seq, answer);
                 event

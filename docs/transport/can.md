@@ -549,7 +549,9 @@ ones are on trial, as in a switch of the whole bus (CBUS-25):
 1. The host sends `set_bit_rate`. The node answers, takes the new bit rates and doesn't store them.
 2. The host switches its own interface to them.
 3. The host sends `BusNode::keep_bit_rate` with the same unique id and bit rates. When it arrives, the new bit rates
-   work, and the node stores them.
+   work, and the node stores them. The node refuses it in the first 50 ms of the trial (`KEEP_WAIT`): it may have
+   waited in the node's queue since the old bit rates, and then it proves nothing. `BusDiscovery::keep_bit_rate` waits
+   100 ms before each of its three copies.
 
 A node that gets no `keep_bit_rate` within 4 seconds of its own clock returns to the bit rates it stores. A node that
 restarts in the middle of the trial starts with the stored ones. A repeated `set_bit_rate` doesn't lengthen the trial.

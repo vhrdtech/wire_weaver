@@ -529,7 +529,6 @@ dependencies = [
  "book_outputs",
  "critical-section",
  "embassy-futures",
- "lifecycle_api",
  "tests_common",
  "tokio",
  "wire_weaver",
@@ -3231,17 +3230,9 @@ name = "lifecycle"
 version = "0.1.0"
 dependencies = [
  "lifecycle_api",
- "tests_common",
  "tokio",
  "wire_weaver",
- "wire_weaver_cli",
- "wire_weaver_client",
- "ww_chorus",
  "ww_client_server",
- "ww_device",
- "ww_hub",
- "ww_hub_api",
- "ww_local_socket",
  "ww_si",
  "ww_stream",
 ]

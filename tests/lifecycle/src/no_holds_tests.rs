@@ -1,21 +1,16 @@
-//! `holds = false` (SRV-118): a server of an API with levels that can be held, in a firmware that takes no holds.
+//! `holds = false`: a server of an API with levels that a program can be in charge of, in a firmware without them.
 
 use crate::generated_tests::{answer, bytes, event, request};
-use crate::ww_tests::{local, start_tested};
 use lifecycle_api::Voltage;
 use wire_weaver::prelude::*;
-use wire_weaver::shrink_wrap::SerializeShrinkWrap;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrap};
 use wire_weaver::{
     BlockingEventBuffer, BlockingEventQueue, CallContext, EventBuffer, NoopRawMutex,
     WireWeaverApiBackend,
 };
-use wire_weaver_cli::cmd::hold::take;
-use wire_weaver_cli::cmd::lifecycle::{show, text};
-use wire_weaver_client::DynResource;
 use ww_client_server::dispatch::StartNotWritten;
-use ww_client_server::hold::{HoldOp, HoldToken, write_hold};
-use ww_client_server::{RequestKind, ResourceIndex, err_seq, resource_path};
+use ww_client_server::{EventOwned, Request, RequestKind, ResourceIndex, err_seq};
 
 /// The struct has no gate, and its levels no driver.
 struct Bench {
@@ -136,28 +131,24 @@ fn the_program_writes_the_start_values() {
     assert!(bench.led_on, "it declares none");
 }
 
+/// Older hosts know a request of its own for this, with the number 0 of `ExtendedKind`. The number stays reserved.
 #[test]
-fn a_hold_is_refused() {
+fn the_hold_request_of_an_older_host_is_not_supported() {
     let mut bench = Bench::new();
-    let op = HoldOp::Take {
-        token: HoldToken::from_random(1),
-        time: None,
-        who: "bench",
-    };
-    for at in [&[MOTOR][..], &[SUPPLY, 0]] {
-        let path: Vec<_> = at.iter().flat_map(|id| resource_path([*id])).collect();
-        let mut buf = [0; 64];
-        let take = write_hold(&mut buf, 7, Priority::NORMAL, &path, &op).unwrap();
-        let refused = event(&mut bench, take).unwrap().result.unwrap_err();
-        assert!(format!("{refused:?}").contains("OperationNotSupported"));
-    }
+    // `take` at the level 0 with the seq 7, as wire_weaver 0.30 wrote it
+    let mut take = [
+        0x80, 0x80, 0x80, 0x80, 0x00, 0x40, 0x0f, 0x00, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22,
+        0x11, 0x00, 0x00, 0x03, 0x91,
+    ];
+    Request::set_seq(&mut take, 7).unwrap();
+    let refused = event(&mut bench, &take).unwrap().result.unwrap_err();
+    assert!(format!("{refused:?}").contains("OperationNotSupported"));
 }
 
 /// The same firmware with `std`: async, its values owned, its properties behind setters.
 mod device {
     use super::*;
     use lifecycle_api::Voltage;
-    use tests_common::TestProcessEventsAsync;
 
     pub struct Device {
         pub motor: bool,
@@ -232,22 +223,6 @@ mod device {
             holds = false,
         );
     }
-
-    impl TestProcessEventsAsync for Device {
-        type Medium = ();
-
-        async fn process_request_from<'a>(
-            &mut self,
-            origin: &CallContext,
-            bytes: &[u8],
-            scratch: &'a mut [u8],
-            out: &mut impl EventOut,
-            medium: (),
-        ) -> Result<&'a [u8], ShrinkWrapError> {
-            self.process_request_from(origin, bytes, scratch, out, medium)
-                .await
-        }
-    }
 }
 
 fn device() -> device::Device {
@@ -264,6 +239,47 @@ async fn write_start_values(device: &mut device::Device) -> Result<(), StartNotW
     device
         .write_start_values(&mut scratch, &mut events.queue(), ())
         .await
+}
+
+/// Where the device refused the request.
+async fn serve<const N: usize>(
+    device: &mut device::Device,
+    path: [u32; N],
+    kind: RequestKind<'_>,
+) -> Result<(), u32> {
+    let (mut scratch, mut events) = ([0; 256], [0; 64]);
+    let events = EventBuffer::<NoopRawMutex>::new(&mut events);
+    let (origin, mut out) = (CallContext::local(), events.queue());
+    let bytes = request(path, kind);
+    let reply = device
+        .process_request_from(&origin, &bytes, &mut scratch, &mut out, ())
+        .await
+        .expect("room for the reply");
+    answer(Some(EventOwned::from_ww_bytes_owned(reply).unwrap()))
+}
+
+#[tokio::test]
+async fn an_async_server_opens_the_same_levels() {
+    let mut device = device();
+    let (on, volts) = (bytes(&true), bytes(&Voltage::bounded(1200)));
+    let write = |data| RequestKind::Write {
+        data: TailBytes(data),
+    };
+    let refused = serve(&mut device, [MOTOR, 0], write(&on)).await;
+    assert_eq!(refused, Err(err_seq::HOLD_REQUIRED));
+    let set = serve(&mut device, [SUPPLY, 1, 0], write(&volts)).await;
+    assert_eq!(set, Ok(()));
+    assert_eq!(device.supply[1], Voltage::bounded(1200));
+    let motor = serve(&mut device, [MOTOR, 0], RequestKind::Read).await;
+    let supply = serve(&mut device, [SUPPLY, 1, 0], RequestKind::Read).await;
+    assert_eq!([motor, supply], [Ok(()); 2]);
+    // the indicator has no handler, and no check in front of it
+    assert!(serve(&mut device, [LED, 0], write(&on)).await.is_err());
+    assert!(
+        serve(&mut device, [LED, 0], RequestKind::Read)
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -285,33 +301,4 @@ async fn a_refused_start_value_is_named_and_the_others_are_written() {
     );
     assert!(!device.motor);
     assert_eq!(device.supply[1], Voltage::bounded(0));
-}
-
-/// `take` is refused as by any device that knows no holds, at both kinds of level, and `ww lifecycle` says so.
-#[tokio::test(start_paused = true)]
-async fn the_tools_know_a_device_without_holds() {
-    let test = async {
-        let (_device, client) = start_tested("lifecycle-ww-none", device()).await;
-        let bundle = client.device_introspect().expect("introspection");
-        let root = DynResource::root(bundle.api_bundle.clone());
-        for path in ["motor", "supply[0]"] {
-            let level = root.walk_mounted(client.cmd(), path).await.expect(path);
-            let refused = take(&level.resource, client.cmd(), "program", None).await;
-            let Err(error) = refused else {
-                panic!("{path}: a hold of a device without them");
-            };
-            assert!(
-                format!("{error:#}").contains("OperationNotSupported"),
-                "{path}: {error:#}"
-            );
-        }
-        let shown = text(&show(&client, None).await.expect("show")).join("\n");
-        for expected in [
-            "the device knows no holds here: it refuses what needs one",
-            "the device knows no holds here: it does nothing by itself",
-        ] {
-            assert!(shown.contains(expected), "{expected}: {shown}");
-        }
-    };
-    local(test).await;
 }

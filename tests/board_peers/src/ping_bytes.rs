@@ -1,4 +1,4 @@
-//! What a sign of life costs on CAN and on USB (SRV-118): one board feeds its hold on another over a simulated bus.
+//! What a ping costs on CAN and on USB (SRV-122): one board arms a level of another over a simulated bus.
 
 use std::fmt::Write;
 use std::time::Duration;
@@ -8,61 +8,61 @@ use tokio::task::LocalSet;
 use ww_can_sim::{BitRate, Bus, BusConfig, Event, Frame, NodeConfig};
 use ww_client_core::FEEDS_PER_TIME;
 use ww_device::Server;
-use ww_device::client::hold::{HOLD_SLOT_LEN, Holder};
+use ww_device::client::arming::{ARMING_SLOT_LEN, Program};
 use ww_device::client::{Client, LINK_MESSAGE_LEN_MAX, Peer};
 use ww_link::can::CanId;
 use ww_link::{CanFraming, FramingRx, FramingTx, UsbFraming};
 
+use crate::arming_tests::{Machine, device_config, new_arms, remote};
 use crate::board::token;
-use crate::hold_tests::{Held, device_config, new_holds, remote};
 
 /// The longest message.
 const LEN_MAX: usize = 512;
 /// A packet of USB full speed.
 const USB_PACKET_LEN: usize = 64;
 
-/// The frames of one sign of life and of its answer.
-async fn sign_of_life() -> Vec<Frame> {
+/// The frames of one ping and of its answer.
+async fn ping() -> Vec<Frame> {
     let bus = Bus::new(BusConfig::classic(BitRate::M1));
-    let (holder, held) = (1, 2);
+    let (program, machine) = (1, 2);
     let node = bus.attach(NodeConfig::default());
     tokio::task::spawn_local(async move {
         let mut buffers = CanBuffers::new(LEN_MAX);
-        let (tx, rx) = buffers.halves(node, node_id(held));
+        let (tx, rx) = buffers.halves(node, node_id(machine));
         let (mut scratch, mut events) = ([0; LEN_MAX], [0; LEN_MAX]);
         let clock = TokioClock::start();
         let mut server = Server::new(device_config(), tx, rx, clock, &mut scratch, &mut events)
-            .with_lifecycle(new_holds());
+            .with_arming(new_arms());
         loop {
             let ready = server.wait().await;
-            server.handle(ready, &mut Held).await;
+            server.handle(ready, &mut Machine).await;
         }
     });
 
-    let peer: &'static Peer<2, HOLD_SLOT_LEN, TokioClock> =
+    let peer: &'static Peer<2, ARMING_SLOT_LEN, TokioClock> =
         Box::leak(Box::new(Peer::with_clock(TokioClock::start())));
     let node = bus.attach(NodeConfig::default());
     tokio::task::spawn_local(async move {
         let mut buffers = CanBuffers::new(LEN_MAX);
-        let (tx, rx) = buffers.halves(node, node_id(holder));
+        let (tx, rx) = buffers.halves(node, node_id(program));
         let mut scratch = [0; LINK_MESSAGE_LEN_MAX];
-        let link = peer.at(node_id(held), remote::link_config(token));
+        let link = peer.at(node_id(machine), remote::link_config(token));
         let mut client = Client::new(tx, rx, TokioClock::start(), &mut scratch, [link]);
         client.run().await
     });
 
     let remote = remote::Remote::new(peer);
     remote.connected().await;
-    // a token is 64 random bits
-    let me = Holder::new(0x9122_3344_5566_7788, "remote");
-    let path = remote.motor().hold_path();
-    let taken = remote.link().take_hold(me, path, None).await;
-    let mut hold = taken.expect("nobody else holds it");
-    // a sign is due after a third of the hold time, and what else the start of a session sends is over
+    // an id is 64 random bits
+    let me = Program::new(0x9122_3344_5566_7788, "remote");
+    let motor = remote.motor().arm_path();
+    let armed = remote.link().arm(&me, &motor, None).await;
+    let mut armed = armed.expect("nobody else has it");
+    // a ping is due after a quarter of the time, and what else the start of a session sends is over
     tokio::time::sleep(Duration::from_millis(200)).await;
     let before = bus.log().len();
-    let fed = remote.link().feed_hold(&mut hold).await;
-    fed.expect("the hold is open");
+    let pinged = remote.link().ping(&mut armed).await;
+    pinged.expect("the level is armed");
     let log = bus.log();
     let frames = log[before..].iter().map(|entry| match entry.event {
         Event::Frame { frame, .. } => frame,
@@ -120,25 +120,25 @@ fn paused<T>(future: impl Future<Output = T>) -> T {
 }
 
 #[test]
-fn book_output_sign_of_life() {
-    let frames = paused(sign_of_life());
+fn book_output_ping() {
+    let frames = paused(ping());
     let asked = frames.iter().filter(|f| head(f).source == 1).count();
     let messages = messages(&frames);
-    assert_eq!(messages.len(), 2, "a sign and its answer: {messages:?}");
-    let [(sign, sign_usb), (answer, answer_usb)] = [messages[0], messages[1]];
+    assert_eq!(messages.len(), 2, "a ping and its answer: {messages:?}");
+    let [(ping, ping_usb), (answer, answer_usb)] = [messages[0], messages[1]];
     let busy = paused(busy(frames.clone()));
 
     let mut out = String::new();
-    let mut row = |what: &str, sign: usize, answer: usize| {
-        writeln!(out, "{what:<34} {sign:>4} {answer:>7}").expect("writes to a String");
+    let mut row = |what: &str, ping: usize, answer: usize| {
+        writeln!(out, "{what:<34} {ping:>4} {answer:>7}").expect("writes to a String");
     };
-    row("message, bytes", sign, answer);
-    row("in a USB packet, bytes", sign_usb, answer_usb);
+    row("message, bytes", ping, answer);
+    row("in a USB packet, bytes", ping_usb, answer_usb);
     row("classic CAN, frames", asked, frames.len() - asked);
-    let mut out = format!("{:<34} {:>4} {:>7}\n{out}", "", "sign", "answer");
+    let mut out = format!("{:<34} {:>4} {:>7}\n{out}", "", "ping", "answer");
     writeln!(
         out,
-        "\nboth on CAN at 1 Mbit/s: {} us\nbus load with {FEEDS_PER_TIME} signs in a hold time",
+        "\nboth on CAN at 1 Mbit/s: {} us\nbus load with {FEEDS_PER_TIME} pings in the time in force",
         busy.as_micros()
     )
     .expect("writes to a String");
@@ -147,5 +147,5 @@ fn book_output_sign_of_life() {
             100.0 * f64::from(FEEDS_PER_TIME) * busy.as_secs_f64() * 1000.0 / f64::from(time);
         writeln!(out, "  {name:>6}  {percent:.2} %").expect("writes to a String");
     }
-    book_outputs::check("lifecycle/sign_of_life.txt", &out);
+    book_outputs::check("lifecycle/ping.txt", &out);
 }

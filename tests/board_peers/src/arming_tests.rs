@@ -173,7 +173,7 @@ static TABLE: ArmTable = ArmTable {
 };
 
 /// The board that is armed: its server answers the calls of the trait, nothing else is asked of it.
-struct Machine;
+pub struct Machine;
 
 impl Levels for Machine {
     fn levels(&self) -> &'static [Level] {
@@ -249,9 +249,9 @@ impl WireWeaverApiBackend for Machine {
     }
 }
 
-type MachineArms = Arms<PLACES>;
+pub type MachineArms = Arms<PLACES>;
 
-fn new_arms() -> &'static MachineArms {
+pub fn new_arms() -> &'static MachineArms {
     Box::leak(Box::new(Arms::new(&TABLE)))
 }
 
@@ -276,7 +276,7 @@ fn end_of(arms: &MachineArms, place: Place) -> EndRecord {
     }
 }
 
-fn device_config() -> ww_device::LinkConfig<'static> {
+pub fn device_config() -> ww_device::LinkConfig<'static> {
     ww_device::LinkConfig::new(
         MACHINE_FULL_GID,
         MACHINE_WIRE_VERSION,

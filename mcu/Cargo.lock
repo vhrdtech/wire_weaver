@@ -120,8 +120,8 @@ checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
 
 [[package]]
 name = "canzone"
-version = "0.6.11"
-source = "git+https://github.com/romixlab/canzone#fa7b0b779e9b18ec7da3f8ec28255bad5be254dd"
+version = "0.6.12"
+source = "git+https://github.com/romixlab/canzone#38850669faa0452a3c7909584dfc845d523b0819"
 dependencies = [
  "bitfield-struct",
  "critical-section",

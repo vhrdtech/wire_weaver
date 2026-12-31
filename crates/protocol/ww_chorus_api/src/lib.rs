@@ -1,6 +1,7 @@
 //! Chorus's own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.
 //!
 //! - [Heartbeat]: what every node sends once a second, in one classic CAN frame.
+//! - [HostHeartbeat]: what every host sends once a second, with the roles it has.
 //! - [BusNode]: the role every node serves. Its [NodeInfo] answers a roll call; [BusNode::set_node_id] and
 //!   [BusNode::set_bit_rate] configure one node by its [UniqueId], also a node that has no node id yet.
 //! - [Allocator]: the role that hands out node ids to nodes without one (plug-and-play), served by the host or by one

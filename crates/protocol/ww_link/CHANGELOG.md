@@ -8,6 +8,7 @@
 
 ### Breaking
 
+- `CanStats` gains `own_source`: frames another sender sent from the receiver's own node id (CBUS-27).
 - `CanQueueState` has the field `is_error_passive`: a driver says whether its controller is, or `None` (TR-49).
 - `CopySender::look` and `take_stuck` return a `Cancel`: nothing, all but the newest frames, or all (TR-49).
 - `CanQueueState` has the field `unsent_at_off`: a CAN driver fills it, or sets it to `None` (TR-49).

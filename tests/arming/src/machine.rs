@@ -3,7 +3,8 @@
 
 use lifecycle_api::Percent;
 use std::cell::RefCell;
-use wire_weaver::lifecycle::{ArmTable, Gate, Instant, Levels, Lifecycle, Step};
+use wire_weaver::lifecycle::{ArmTable, Gate, Instant, Levels, Lifecycle, ResetCause, Step};
+use wire_weaver::lock::{AccessMode, NodeLock};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::ww_api::mount::MountPresence;
@@ -47,6 +48,13 @@ impl Lifecycle for Brake {
 }
 // --8<-- [end:hook]
 
+/// A lock after a software reset, so it is closed. No test opens it, so its clock stands still.
+fn started(mode: AccessMode) -> &'static NodeLock {
+    let lock = Box::leak(Box::new(NodeLock::new(|| Instant::from_millis(0))));
+    lock.start(mode, ResetCause::Software);
+    lock
+}
+
 fn axis(index_chain: [ResourceIndex; 1]) -> u32 {
     index_chain[0].get().0
 }
@@ -61,6 +69,8 @@ macro_rules! machine {
             plan: [SinkCredit; AXES],
             /// The laser refuses every power.
             laser_fails: bool,
+            /// The lock of the machine (CBUS-26), open unless a test locks it.
+            lock: &'static NodeLock,
             /// What the handlers did, in the order they ran.
             log: RefCell<Vec<String>>,
         }
@@ -77,6 +87,7 @@ macro_rules! machine {
                     observe: $api_impl::ObserveState::new(Default::default()),
                     plan: [const { SinkCredit::new(64) }; AXES],
                     laser_fails: false,
+                    lock: started(AccessMode::Open),
                     log: RefCell::default(),
                 }
             }
@@ -90,6 +101,10 @@ macro_rules! machine {
                 self.arms.gate()
             }
             // --8<-- [end:gate]
+
+            fn node_lock(&self) -> &NodeLock {
+                self.lock
+            }
 
             fn motor_lifecycle(&mut self) -> &mut impl Lifecycle {
                 &mut self.brake
@@ -339,6 +354,9 @@ pub trait Machine {
     /// The step of the motor, or the power of the laser, fails from now on.
     fn fail(&mut self);
 
+    /// The machine is locked from now on, its lock closed.
+    fn lock(&mut self);
+
     fn api_hash() -> ApiHashPair<'static>;
 }
 
@@ -358,6 +376,10 @@ macro_rules! served {
             fn fail(&mut self) {
                 self.brake.fails = true;
                 self.laser_fails = true;
+            }
+
+            fn lock(&mut self) {
+                self.lock = started(AccessMode::Locked);
             }
 
             fn api_hash() -> ApiHashPair<'static> {
@@ -406,6 +428,7 @@ pub mod async_impl {
         method_model = "_=immediate",
         property_model = "_=get_set",
         hold_elements = 2,
+        lock = true,
         multi_req = true,
         introspect = "with_docs",
     );
@@ -418,6 +441,7 @@ pub mod blocking_impl {
         method_model = "_=immediate",
         property_model = "_=get_set",
         hold_elements = 2,
+        lock = true,
         omit = ["motor.arming.state", "axis.arming.state", "laser.arming.state", "fan.arming.state"],
     );
 }

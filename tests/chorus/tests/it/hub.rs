@@ -15,7 +15,9 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::un::U23;
 use wire_weaver_client::ClientConfig;
 use wire_weaver_client::can::bus_client::NodeResult;
-use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig, DiscoveryEvent, Role};
+use wire_weaver_client::can::discovery::{
+    BoardError, BusBitRates, BusDiscovery, DiscoveryConfig, DiscoveryEvent, Role,
+};
 use wire_weaver_client::can::{ALL, CanBus, CanBusConfig, ChorusPort};
 use wire_weaver_client::hub::HubClient;
 use ww_can_sim::{BitRate, Bus, BusConfig, NodeConfig};
@@ -386,6 +388,67 @@ async fn a_node_with_a_new_id_keeps_its_key() {
     LocalSet::new().run_until(test).await;
 }
 
+/// The table of the hub follows the board, not the request.
+#[tokio::test(start_paused = true)]
+async fn a_board_behind_the_hub_tells_what_became_of_a_request() {
+    let test = async {
+        let lab = Lab::with_joints("hub answers");
+        let _hub = lab.hub().await;
+        let a = lab.program(DiscoveryConfig::new().allocator(true)).await;
+        let b = lab.program(DiscoveryConfig::new()).await;
+        a.ready(2).await;
+        lab.sleep(Duration::from_secs(3)).await;
+        assert!(!a.discovery().allocates(), "the hub does");
+        let uid = discovery_uid(2);
+
+        let refused = a.discovery().set_node_id(uid, node(64)).await;
+        assert_eq!(refused, Err(BoardError::NodeIdOutOfRange));
+        let refused = a.discovery().set_node_id(discovery_uid(7), node(20)).await;
+        assert_eq!(refused, Err(BoardError::NoAnswer), "no such board");
+        assert_eq!(a.discovery().allocations(), []);
+
+        let mut events = b.discovery().events();
+        assert_eq!(a.discovery().set_node_id(uid, node(9)).await, Ok(()));
+        // its heartbeat follows its answer
+        lab.sleep(Duration::from_secs(2)).await;
+        assert_eq!(a.discovery().allocations(), [(node(9), uid)]);
+        let allocated = DiscoveryEvent::Allocated {
+            unique_id: uid,
+            node: node(9),
+        };
+        let told = std::iter::from_fn(|| events.try_recv().ok());
+        assert_eq!(told.filter(|event| *event == allocated).count(), 1);
+    };
+    LocalSet::new().run_until(test).await;
+}
+
+/// The hub's interface can't follow one board, so nobody could confirm its bit rates.
+#[tokio::test(start_paused = true)]
+async fn a_bit_rate_of_one_board_is_refused_through_the_hub_before_it_is_sent() {
+    let test = async {
+        let lab = Lab::new("hub bit rate");
+        let Plugged { events, .. } = lab.plug(1, Some(4), 10);
+        let _hub = lab.hub().await;
+        let a = lab.program(DiscoveryConfig::new()).await;
+        a.ready(1).await;
+        let rates = BusBitRates {
+            nominal: ww_chorus::ww_chorus_api::BitRate::new(500_000),
+            data: None,
+        };
+        let uid = discovery_uid(1);
+        let of_set = a.discovery().set_bit_rate(uid, rates).await;
+        let of_keep = a.discovery().keep_bit_rate(uid, rates).await;
+        for refused in [of_set, of_keep] {
+            let refused = refused.unwrap_err();
+            assert!(matches!(refused, BoardError::ThroughHub { .. }));
+            assert!(refused.to_string().contains("WW_HUB=off"), "{refused}");
+        }
+        lab.sleep(Duration::from_secs(1)).await;
+        assert!(events.borrow().is_empty(), "{:?}", events.borrow());
+    };
+    LocalSet::new().run_until(test).await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_program_that_dies_leaves_nothing_behind() {
     let test = async {
@@ -423,6 +486,44 @@ async fn a_program_that_dies_leaves_nothing_behind() {
         assert_eq!(programs().await, Some(0));
         lab.sleep(lab.linger).await;
         assert_eq!(programs().await, None);
+    };
+    LocalSet::new().run_until(test).await;
+}
+
+/// The programs of a hub are one host: when it leaves its node id to another PC, they go on with its new one.
+#[tokio::test(start_paused = true)]
+async fn the_programs_of_a_hub_follow_it_to_another_node_id() {
+    let test = async {
+        let lab = Lab::with_joints("hub moves");
+        let interface = lab.bus.attach(NodeConfig {
+            rx_fifo_len: 32,
+            ..NodeConfig::default()
+        });
+        let interface = HostInterface(interface, Switches::default());
+        let config = CanBusConfig::new();
+        let other = CanBus::attach("hub moves, other PC", interface, config).unwrap();
+        let config = DiscoveryConfig::new().allocator(true);
+        let other_discovery = BusDiscovery::start(&other, config);
+        lab.sleep(Duration::from_secs(3)).await;
+        assert!(other_discovery.allocates());
+
+        let _hub = lab.hub().await;
+        let a = lab.program(config).await;
+        let b = lab.program(config).await;
+        lab.sleep(Duration::from_secs(6)).await;
+        assert_eq!(other.own().get(), 63);
+        assert!(other_discovery.allocates());
+        for (program, joint, angle) in [(&a, 4, 10), (&b, 5, 11)] {
+            assert_eq!(program.can.closed(), None);
+            assert_eq!(program.can.own().get(), 62);
+            assert_eq!(program.angle(joint).await.unwrap(), Some(angle));
+            let hosts = program.discovery().hosts();
+            assert_eq!(hosts.len(), 1, "the other PC, not each other");
+            assert_eq!(hosts[0].node, node(63));
+        }
+        let hosts = other_discovery.hosts();
+        assert_eq!(hosts.len(), 1, "one host for both programs");
+        assert_eq!(hosts[0].node, node(62));
     };
     LocalSet::new().run_until(test).await;
 }

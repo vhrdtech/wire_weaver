@@ -3,6 +3,7 @@ pub(crate) mod chorus;
 pub(crate) mod introspect;
 pub(crate) mod levels;
 pub(crate) mod lifecycle;
+pub(crate) mod lock;
 pub(crate) mod mount;
 pub(crate) mod observe;
 pub(crate) mod property;

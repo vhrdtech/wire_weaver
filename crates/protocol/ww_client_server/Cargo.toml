@@ -28,6 +28,7 @@ std = [
     "streams",
     "timed",
     "hold-terms",
+    "lock",
     "mounts",
 ]
 # MultiCall, MultiRead, MultiWrite (MultiIndex, MultiArgs): needed by a server generated with `multi_req = true`
@@ -39,6 +40,8 @@ streams = []
 timed = []
 # the types and refusals of levels that programs arm through a trait (SRV-122)
 hold-terms = []
+# the refusal of a locked device, `ErrorKind::Denied` (CBUS-26): a server generated with `lock = true`
+lock = []
 # requests into a mount slot that name the API they were built for (ExtendedKind::InMount) and the refusal of one built
 # for another API: a firmware with a slot
 mounts = []

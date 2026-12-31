@@ -96,6 +96,10 @@ mod ww_trait;
 ///   Rust const (the default), or `fn name(&self) -> T` with `fn` for a value fixed at boot or link time (OTP, chip
 ///   id, build id). Names carry the trait item chain prefix: `BOARD` of `board: BoardInfo` is `BOARD_BOARD` /
 ///   `board_board`.
+/// * lock = true - the server asks the device's lock (CBUS-26, `docs/advanced/lock.md`) before a handler that leaves a
+///   lasting change: an item with the effect `persist`, `destructive`, `permanent` or `reset`, one of a `ww_dfu` trait
+///   or one without a known effect. The server struct has `fn node_lock(&self) -> &wire_weaver::lock::NodeLock`.
+///   Needs `ww_device`'s feature `lock`. Absent: no lock, and no code for one.
 /// * global_paths = "full" | "compact" | "none" - which global trait paths (`PathKind::GlobalFull`, `GlobalCompact`) the
 ///   server resolves itself (SRV-53, `docs/nomicon/addressing_resolving.md`). Absent: "compact" without introspection (only the traits'
 ///   `ww_global` ids; the client resolves a `GlobalFull` path from the bundle it finds by API hash, so a trait

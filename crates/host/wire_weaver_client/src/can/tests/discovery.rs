@@ -20,8 +20,8 @@ use ww_version::{GlobalTypeId, Version, WireVersion};
 
 use super::*;
 use crate::can::discovery::{
-    BusDiscovery, CallOff, DiscoveryConfig, DiscoveryEvent, PublishMiss, RoleLiveliness,
-    SharedClock, SilentBoard, SwitchOutcome, listen, node_info,
+    BoardError, BusDiscovery, CallOff, DiscoveryConfig, DiscoveryEvent, PublishMiss,
+    RoleLiveliness, SharedClock, SilentBoard, SwitchOutcome, listen, node_info,
 };
 
 const API_HASH: [u8; 2] = [0x34, 0x12];
@@ -261,11 +261,15 @@ async fn hosts_do_not_start_at_the_same_request_id() {
     for id in 41..=48 {
         let discovery = BusDiscovery::start(&host(id), DiscoveryConfig::new());
         discovery.roll_call();
-        let message = port.recv().await.unwrap();
-        assert_eq!(message.source, SourceId::Node(CanNodeId::new(id).unwrap()));
-        match ChorusMessage::from_ww_bytes(&message.bytes).unwrap() {
-            ChorusMessage::Read { seq, .. } => seqs.push(seq),
-            other => panic!("not a roll call: {other:?}"),
+        loop {
+            let message = port.recv().await.unwrap();
+            assert_eq!(message.source, SourceId::Node(CanNodeId::new(id).unwrap()));
+            match ChorusMessage::from_ww_bytes(&message.bytes).unwrap() {
+                // it announces itself before it asks
+                ChorusMessage::Host(_) => {}
+                ChorusMessage::Read { seq, .. } => break seqs.push(seq),
+                other => panic!("not a roll call: {other:?}"),
+            }
         }
     }
     // all eight alike by chance: once in 2^98
@@ -680,7 +684,21 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
             discovery.set_bit_rate(uid(2), rates).await.unwrap();
             sleep(Duration::from_millis(10)).await;
             assert_eq!(boards[0].events().len(), 2);
-            assert_eq!(boards[1].events()[2..], [Event::SetBitRate(rates)]);
+            assert_eq!(boards[1].events()[2..], [Event::TryBitRate(rates)]);
+            discovery.keep_bit_rate(uid(2), rates).await.unwrap();
+            sleep(Duration::from_millis(10)).await;
+            assert_eq!(boards[1].events()[3..], [Event::SetBitRate(rates)]);
+            assert_eq!(boards[0].events().len(), 2);
+            // not confirmed: the board returns by itself
+            let wrong = BusBitRates {
+                nominal: BitRate::new(125_000),
+                data: None,
+            };
+            discovery.set_bit_rate(uid(2), wrong).await.unwrap();
+            sleep(Duration::from_millis(3_900)).await;
+            assert_eq!(boards[1].events()[4..], [Event::TryBitRate(wrong)]);
+            sleep(Duration::from_millis(200)).await;
+            assert_eq!(boards[1].events()[5..], [Event::ReturnBitRate]);
 
             // re-addressed by its unique id: heard on its new id once it listened, offline on the old one
             discovery.set_node_id(uid(1), id(40)).await.unwrap();
@@ -688,6 +706,55 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
             assert_eq!(boards[0].node(), Some(id(40)));
             assert_eq!(online(&discovery), [id(2), id(40)]);
             assert_eq!(discovery.allocations(), [(id(40), uid(1))]);
+        })
+        .await
+}
+
+/// What a board refuses changes neither the board nor the allocator's table.
+#[tokio::test(start_paused = true)]
+async fn a_request_to_one_board_returns_what_became_of_it() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+            let (_host, discovery) = host_discovery("discovery answers", &bus);
+            let rates = |nominal| BusBitRates {
+                nominal: BitRate::new(nominal),
+                data: None,
+            };
+            let about = NodeConfig {
+                can_run_at: |rates| rates.nominal.get() != 123_000,
+                ..config(uid(1))
+            };
+            let board = Board::plug_publishing(&bus, about, None, 1, None);
+            sleep(Duration::from_secs(5)).await;
+            let table = discovery.allocations();
+            assert_eq!(table, [(board.node().expect("allocated"), uid(1))]);
+            let told = board.events().len();
+
+            let refused = discovery.set_node_id(uid(1), id(64)).await;
+            assert_eq!(refused, Err(BoardError::NodeIdOutOfRange));
+            let refused = discovery.set_bit_rate(uid(1), rates(123_000)).await;
+            assert_eq!(refused, Err(BoardError::BitRateNotSupported));
+            let refused = discovery.keep_bit_rate(uid(1), rates(500_000)).await;
+            let why = Box::new(BoardError::NoSuchSwitch);
+            assert_eq!(refused, Err(BoardError::NotKept { why }));
+
+            // nobody there: each ends by itself
+            let start = Instant::now();
+            let absent = discovery.set_node_id(uid(9), id(20)).await;
+            assert_eq!(absent, Err(BoardError::NoAnswer));
+            let absent = discovery.set_bit_rate(uid(9), rates(500_000)).await;
+            assert_eq!(absent, Err(BoardError::NoAnswer));
+            let absent = discovery.keep_bit_rate(uid(9), rates(500_000)).await;
+            assert_eq!(absent, Err(BoardError::NoAnswer));
+            assert!(start.elapsed() < Duration::from_secs(4));
+
+            assert_eq!(discovery.allocations(), table);
+            assert_eq!(board.events().len(), told);
+            assert_eq!(discovery.set_node_id(uid(1), id(20)).await, Ok(()));
+            assert_eq!(discovery.allocations(), [(id(20), uid(1))]);
+            sleep(Duration::from_millis(10)).await;
+            assert_eq!(board.node(), Some(id(20)));
         })
         .await
 }
@@ -948,4 +1015,30 @@ async fn a_board_on_a_fixed_id_in_use_is_silent_until_set_node_id_names_it() {
             assert!(discovery.silent().is_empty());
         })
         .await
+}
+
+/// The nodes know a connection by the host's node id: with another one it ends, and the bus stays open.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_leaves_its_node_id_to_another_ends_its_connections_with_the_reason() {
+    let bus = ww_can_sim::Bus::new(BusConfig::classic(ww_can_sim::BitRate::M1));
+    let host = |number: u32| {
+        let interface = SimInterface::new(bus.attach(ww_can_sim::NodeConfig::default()), false);
+        let config = CanBusConfig::new()
+            .first_counts([0; PRIORITY_LEVELS])
+            .host_id(HostId(number));
+        CanBus::attach(format!("discovery moves {number}"), interface, config).unwrap()
+    };
+    let (stays, moves) = (host(1), host(2));
+    let _stays = BusDiscovery::start(&stays, DiscoveryConfig::new());
+    let _moves = BusDiscovery::start(&moves, DiscoveryConfig::new());
+    let node = can_id(id(5));
+    let (_tx, mut rx) = moves.open(node, 64, ClientTap::default()).unwrap();
+    let ended = rx.read_message().await.unwrap_err();
+    assert!(
+        ended.contains("it is node 62 now: connect again"),
+        "{ended}"
+    );
+    assert_eq!((stays.own(), moves.own()), (can_id(id(63)), can_id(id(62))));
+    assert_eq!(moves.closed(), None);
+    assert!(moves.open(node, 64, ClientTap::default()).is_ok());
 }

@@ -19,6 +19,7 @@ use ww_si::origins::UnixMicros;
 enum Called {
     SetNodeId(UniqueId, NodeId, IdOrigin),
     SetBitRate(UniqueId, BusBitRates),
+    KeepBitRate(UniqueId, BusBitRates),
     SwitchBitRate(BusBitRates),
     SwitchStep(u64, SwitchStep),
     Allocate(UniqueId, Option<NodeId>),
@@ -62,6 +63,19 @@ impl Node {
             .lock()
             .unwrap()
             .push(Called::SetBitRate(unique_id, rates));
+        RpcResult::Ready(())
+    }
+
+    fn keep_bit_rate(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        unique_id: UniqueId,
+        rates: BusBitRates,
+    ) -> RpcResult<()> {
+        self.called
+            .lock()
+            .unwrap()
+            .push(Called::KeepBitRate(unique_id, rates));
         RpcResult::Ready(())
     }
 
@@ -209,19 +223,21 @@ fn bus_node_args_reach_the_generated_handlers() {
         &request,
     );
 
-    let args = SetBitRateArgs {
-        unique_id: unique_id(8),
-        rates: rates(),
-    };
-    let request = call(
-        bus_node::SET_BIT_RATE,
-        args.to_ww_bytes(&mut args_buf).unwrap(),
-        &mut request_buf,
-    );
-    run(
-        |r, s, o| node.process_request_bytes(r, s, o, ()).unwrap().to_vec(),
-        &request,
-    );
+    for item in [bus_node::SET_BIT_RATE, bus_node::KEEP_BIT_RATE] {
+        let args = SetBitRateArgs {
+            unique_id: unique_id(8),
+            rates: rates(),
+        };
+        let request = call(
+            item,
+            args.to_ww_bytes(&mut args_buf).unwrap(),
+            &mut request_buf,
+        );
+        run(
+            |r, s, o| node.process_request_bytes(r, s, o, ()).unwrap().to_vec(),
+            &request,
+        );
+    }
 
     let args = SwitchBitRateArgs { rates: rates() };
     let request = call(
@@ -253,6 +269,7 @@ fn bus_node_args_reach_the_generated_handlers() {
         vec![
             Called::SetNodeId(unique_id(7), NodeId(UNib32(42)), IdOrigin::Allocated),
             Called::SetBitRate(unique_id(8), rates()),
+            Called::KeepBitRate(unique_id(8), rates()),
             Called::SwitchBitRate(rates()),
             Called::SwitchStep(1_700_000_000_000_000, SwitchStep::Keep),
         ]

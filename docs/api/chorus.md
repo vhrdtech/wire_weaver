@@ -157,6 +157,7 @@ A `ChorusMessage` starts with its kind, one nibble, followed only by what that k
 | `Refused`     | node      | a reply: the request did not run, or failed, with a `ChorusError`          |
 | `Heartbeat`   | node      | a node's sign of life to All, for [discovery](#discovery-roles)            |
 | `Bulk`        | anyone    | a part of a [bulk transfer](bulk.md), or a node's report about one         |
+| `Host`        | a host    | a host's sign of life with its roles, for [several hosts](../transport/can.md#several-hosts-on-one-bus) |
 | `TimeSync`    | the time leader | when its last `TimeSync` started, for [the time of the bus](../transport/can.md#the-time-of-the-bus) |
 
 A request carries a `seq`, the requester's id for it. With `seq` 0 no node replies. With any other value, every node
@@ -219,7 +220,8 @@ This generates `JointBoard::CHORUS`, a table kept in flash:
 
 * where each role of the bus is in the node's API, found by its `ww_global` id;
 * the role and the number of members of every group;
-* the staged properties that each sync point commits, by their paths in the node's API.
+* the staged properties that each sync point commits, by their paths in the node's API;
+* the items of each role that leave a lasting change.
 
 Each `group!` also becomes a const: `JointBoard::CHORUS_LEG.at(1)` is the second leg. The roles have to come from the
 same version of their crate in both APIs. A role inside an array is not found, since the bus has no index for it.
@@ -290,6 +292,12 @@ a time, so it has no `with_sessions`. Its sink waits in `BlockingCanTx::send` un
 | For a role that the node lacks                   | refused, `TraitNotHere`   | ignored                    |
 | To a group that the node is not in               |                           | ignored                    |
 | With `seq` 0                                     | runs, no reply            | runs, no reply             |
+| A lasting change with `seq` 0, or from an anonymous address | ignored        | runs, no reply             |
+
+A lasting change is a call or a write of an item with the effect `persist`, `destructive`, `permanent`, or `reset`, or of a
+firmware update trait. Sent to one node, it needs a sender with a node id that waits for the reply, because the sender
+would otherwise never learn what became of it. A node with a [lock](../advanced/lock.md) that is closed refuses such a
+request with `Denied`, also when it was sent to a group or to all.
 
 A `Sync` runs the [commit](../advanced/staged.md) of each staged property of the sync point that the node has. A
 property without a staged write keeps its value. The node counts the syncs it missed from the gaps in the sync
@@ -325,17 +333,17 @@ them.
 --8<-- "docs/generated/measured/chorus_commit.txt"
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:2:27"
+--8<-- "docs/generated/measured/chorus.txt:2:44"
 ```
 
 ??? note "At `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/chorus.txt:69:94"
+    --8<-- "docs/generated/measured/chorus.txt:86:128"
     ```
 
-At `fw-z`, the node adds about 3.6 KB of flash to a device that already serves link sessions. A device that serves
-the bus only is about 4.2 KB smaller than one that serves sessions only. A request for a role that the node lacks
+At `fw-z`, the node adds about 3.8 KB of flash to a device that already serves link sessions. A device that serves
+the bus only is about 4.9 KB smaller than one that serves sessions only. A request for a role that the node lacks
 costs a third of one that runs.
 
 The stack figures include the future of the async server, about 1.2 KB, because the measured program polls it from
@@ -444,9 +452,12 @@ or one node serves `Allocator` (id 57). A node serves them itself, without gener
 --8<-- "crates/protocol/ww_chorus_api/src/roles.rs:roles"
 ```
 
-A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above.
+A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above. A
+host sends a `Host` message in the same way, which says whether it is the allocator and the time leader. A second host
+sees it and takes neither role ([several hosts on one bus](../transport/can.md#several-hosts-on-one-bus)).
 [Discovery on CAN](../transport/can.md#discovery) shows the addresses, node ids by plug-and-play, the roster of a
-host, two boards on one node id, the bit-rate change of a whole bus, and what a security review of it looks at.
+host, two boards on one node id, the bit-rate change of a whole bus and of one node, and
+[what stays open](../transport/can.md#what-stays-open) to every sender.
 
 ## Bus load
 

@@ -16,7 +16,7 @@ use wire_weaver_client::ww_version::GlobalTypeId;
 
 use super::api::BusApi;
 use super::{API_ID, info_text, open_selected};
-use crate::cmd::list::{member_state_text, uptime_text};
+use crate::cmd::list::{host_text, member_state_text, moved_text, uptime_text};
 use crate::device::Selection;
 use crate::registry::Ran;
 use crate::util::{QuitKey, StopSignal};
@@ -28,7 +28,8 @@ const POLL_PERIOD: Duration = Duration::from_millis(200);
 ///
 /// Each node that joins is asked for its node info. Every line starts with the time since the start. With --api, a node
 /// that doesn't publish a role within the period the bus API declares (liveliness!) has a line too, and another when it
-/// publishes again. Stop it with q or Ctrl+C.
+/// publishes again. Another host on the bus has a line when it comes, changes what it does and leaves. Stop it with q or
+/// Ctrl+C.
 ///
 /// Examples:
 ///
@@ -222,6 +223,21 @@ impl Lines<'_> {
                 style("again").green(),
                 quiet_for.as_secs_f64()
             ),
+            DiscoveryEvent::HostHeard(host) | DiscoveryEvent::HostChanged(host) => host_text(host),
+            DiscoveryEvent::HostLeft(host) => {
+                let gone = style("offline").red();
+                format!("the other host, node {}, is {gone}", id(&host.node))
+            }
+            DiscoveryEvent::Allocates(true) => "this PC hands out the node ids".to_owned(),
+            DiscoveryEvent::Allocates(false) => {
+                "this PC hands out no node ids any more: another host does".to_owned()
+            }
+            DiscoveryEvent::OwnNodeMoved { from, to } => moved_text(*from, *to),
+            DiscoveryEvent::OwnNodeShared(node) => format!(
+                "node {}: {}, and no other node id is free",
+                id(node),
+                style("this PC and another host or a board have this id").red()
+            ),
         }
     }
 }
@@ -239,7 +255,9 @@ pub(super) fn silent_line(board: &SilentBoard) -> String {
 #[cfg(test)]
 mod tests {
     use shrink_wrap::UNib32;
+    use wire_weaver_client::can::discovery::{HostId, OtherHost};
     use wire_weaver_client::ww_si::Micros;
+    use wire_weaver_client::ww_si::origins::DeviceMicros;
 
     use super::super::api::tests::robot;
     use super::*;
@@ -277,6 +295,56 @@ mod tests {
             line(None, &resumed),
             "node 5 publishes role 518 again, after 1.5 s without"
         );
+    }
+
+    #[test]
+    fn what_happens_between_hosts_is_told_in_plain_words() {
+        let node = |id| NodeId(UNib32(id));
+        let host = OtherHost {
+            host: HostId(1),
+            node: node(63),
+            allocator: true,
+            time_leader: false,
+            starting: false,
+            heard_at: DeviceMicros::from_raw(0),
+        };
+        let cases = [
+            (
+                DiscoveryEvent::HostHeard(host),
+                "another host is on this bus as node 63: it hands out the node ids",
+            ),
+            (
+                DiscoveryEvent::HostLeft(host),
+                "the other host, node 63, is offline",
+            ),
+            (
+                DiscoveryEvent::Allocates(true),
+                "this PC hands out the node ids",
+            ),
+            (
+                DiscoveryEvent::Allocates(false),
+                "this PC hands out no node ids any more: another host does",
+            ),
+            (
+                DiscoveryEvent::OwnNodeMoved {
+                    from: node(63),
+                    to: node(62),
+                },
+                "node id 63 is taken by another host or a board: this PC is node 62 now",
+            ),
+            (
+                DiscoveryEvent::OwnNodeShared(node(63)),
+                "node 63: this PC and another host or a board have this id, and no other node id is free",
+            ),
+        ];
+        let lines = Lines {
+            api: None,
+            started: Instant::now(),
+        };
+        for (event, expected) in cases {
+            let line = lines.event_line(&event, &[]);
+            assert_eq!(console::strip_ansi_codes(&line), expected);
+        }
     }
 
     #[test]

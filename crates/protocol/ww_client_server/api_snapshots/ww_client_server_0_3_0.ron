@@ -1,6 +1,6 @@
 // ww_client_server 0.3.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 863352da78a793c7ffba8e9d67fc61ba912095bf859aaae6f316ea86f5a647a4
+// shrink_wrap sha256: 3939e1e1fedfe4a5d07b0f3da467f636d233119cd313bea8f99a167f5e9786ef
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
@@ -363,8 +363,8 @@
         (docs: [
             "A host server refused the request for who sent it (SRV-46): the policy or the authorization hook said no.",
             "Sent only to a client whose model knows it ([KINDS_SINCE](ErrorKind::KINDS_SINCE)), an older one gets",
-            "[ErrorKind::UserStr] with the same text ([ErrorKind::fallback]); so are the three below. Feature `std`, as",
-            "a device never sends it.",
+            "[ErrorKind::UserStr] with the same text ([ErrorKind::fallback]); so are the three below. Or a locked device",
+            "refused a lasting change ([locked]), whatever the client\'s model. Features `std` and `lock`.",
         ], ident: "Denied", fields: Named([
             (ident: Some("reason"), default: Some(Bool(false)), since: None, ty: Option(some_ty: String), docs: [
                 "Why, as the hook said it (SRV-94): at most `wire_weaver::authorize::DENY_REASON_BYTES_MAX` bytes, a line",
@@ -373,7 +373,7 @@
         ]), discriminant: 19, since: None),
         (docs: [
             "The request\'s deadline ([RequestContext::deadline]) ran out before it was answered: a host server dropped",
-            "it, queued or running (SRV-47).",
+            "it, queued or running (SRV-47). Feature `std`, as a device never sends it; so are the two below.",
         ], ident: "DeadlineExceeded", fields: Unit, discriminant: 20, since: None),
         (docs: [
             "The client cancelled the request ([RequestKind::Cancel]) before it was answered (SRV-47).",

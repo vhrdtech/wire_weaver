@@ -18,7 +18,7 @@ pub use node::{
     Answer, BYTES_DEFAULT, Destination, Due, GROUPS_DEFAULT, JoinError, Node, Received,
     SYNCS_DEFAULT, connection, requester, translate,
 };
-pub use table::{EachItem, GroupRole, Groups, Role, Table, each_size};
+pub use table::{EachItem, GroupRole, Groups, Role, Step, Table, each_size};
 pub use wire_weaver;
 #[cfg(feature = "std")]
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
@@ -27,7 +27,7 @@ use wire_weaver::{
     shrink_wrap::{BufReader, tail_bytes::TailBytes},
 };
 pub use ww_chorus_api::{self, GroupId};
-use ww_chorus_api::{Heartbeat, TimeSync};
+use ww_chorus_api::{Heartbeat, HostHeartbeat, TimeSync};
 use ww_client_server::ResourceIndex;
 use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
@@ -173,6 +173,9 @@ pub enum ChorusMessage<'i> {
     TimeSync(TimeSync) = 11,
     /// A message of a bulk transfer: the same bytes for many nodes in chunks, and the nodes' reports ([bulk]).
     Bulk(BulkMessage<'i>) = 12,
+    /// A host's announcement, once a second to All (CBUS-27): one classic CAN frame with its kind. Nodes ignore it, and
+    /// so do hosts of a build that doesn't know the kind.
+    Host(HostHeartbeat) = 13,
     /// A message kind this build doesn't know, with its discriminant: one from a newer version. Nothing after the
     /// discriminant is read, so its `seq` is unknown too: a node ignores it.
     #[future_version]
@@ -249,8 +252,8 @@ pub fn is_publication(message: &[u8]) -> bool {
 }
 
 impl ChorusMessage<'_> {
-    /// The request id of a request or a reply; `None` for a publication, a heartbeat, a bulk transfer and an
-    /// unknown kind.
+    /// The request id of a request or a reply; `None` for a publication, a heartbeat, a bulk transfer, a
+    /// host's announcement and an unknown kind.
     pub fn seq(&self) -> Option<UNib32> {
         match self {
             ChorusMessage::Call { seq, .. }
@@ -266,6 +269,7 @@ impl ChorusMessage<'_> {
             | ChorusMessage::Heartbeat(_)
             | ChorusMessage::TimeSync(_)
             | ChorusMessage::Bulk(_)
+            | ChorusMessage::Host(_)
             | ChorusMessage::Unknown(_) => None,
         }
     }

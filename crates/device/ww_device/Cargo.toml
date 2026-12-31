@@ -41,7 +41,7 @@ futures-io = ["ws", "dep:futures-util", "futures-util/io", "futures-util/std"]
 udp = ["embassy-net?/udp"]
 # Standard library sockets for the enabled media (UDP on std::net::UdpSocket, on any event loop), and framed
 # media that own their buffers (OwnedFramedTx, OwnedFramedRx)
-std = ["udp", "ww_link/std"]
+std = ["udp", "ww_link/std", "lock"]
 # embassy-net sockets for the enabled media: WebSocket on a TCP socket, UDP on a UDP socket
 embassy-net = ["embassy-time", "dep:embassy-net"]
 # requests that run at a shared time: `with_timed` gives a server its queue (API-66)
@@ -53,6 +53,8 @@ arming = [
     "dep:ww_arming",
     "ww_client_core?/signs",
 ]
+# a server generated with `lock = true` (CBUS-26) can refuse, and `NodeDiscovery::with_lock` takes the lock
+lock = ["ww_client_server/lock", "ww_chorus?/lock"]
 # a write to a medium that takes too long is given up: `with_send_limit` (SRV-122)
 send-limit = []
 # the bus API on Data1: `with_chorus` gives a server its node (CBUS-3)
@@ -69,6 +71,8 @@ redundant = ["dep:embassy-sync"]
 schedule = ["chorus", "dep:critical-section", "dep:embassy-sync"]
 # the start offset of the slots sets itself by the controller's timestamps of their frames, `SlotStart` (CBUS-23)
 slot-servo = ["schedule"]
+# whose time a node takes, and how far it may step: `NodeTime::set_leaders` and `set_step_max` (CBUS-25)
+time-limits = ["chorus", "ww_chorus/time-limits"]
 # how long the frames of a CAN node wait, `can::waits`: a probe for debugging a bus (TR-50)
 tx-waits = ["dep:ww_chorus_api"]
 # requests served by priority: `with_waiting` gives a server its queue (SRV-44)

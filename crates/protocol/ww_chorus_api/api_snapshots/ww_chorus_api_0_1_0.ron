@@ -1,10 +1,11 @@
 // ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: e8cdc0569bd4033f9f028b68f83e047ebaf0145ce7cdde00034a429750024e81
+// shrink_wrap sha256: edd03feb1cd889f7d32caa66e3aa4fae3ae1ed356ac7948c0cf8a5983f352458
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
     "",
     "- [Heartbeat]: what every node sends once a second, in one classic CAN frame.",
+    "- [HostHeartbeat]: what every host sends once a second, with the roles it has.",
     "- [BusNode]: the role every node serves. Its [NodeInfo] answers a roll call; [BusNode::set_node_id] and",
     "  [BusNode::set_bit_rate] configure one node by its [UniqueId], also a node that has no node id yet.",
     "- [Allocator]: the role that hands out node ids to nodes without one (plug-and-play), served by the host or by one",
@@ -705,6 +706,43 @@
     ], ident: "UidHash", generics: [], fields: Unnamed([
         (ident: None, default: None, since: None, ty: NumericAny(Base(U16)), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Sized(size_bits: 0), crate_idx: 0, docs: [
+        "What a host sends once a second to every node, in one classic CAN frame with the Chorus kind before it (64 bits):",
+        "it is on the bus as the node id it sends from, and which roles of the bus it has (CBUS-27). A second host takes",
+        "neither the node id nor the roles. A host that misses 3 of them has left.",
+        "",
+        "The field widths are set here alone, so that the frame stays one classic CAN frame.",
+    ], ident: "HostHeartbeat", generics: [], fields: Named([
+        (ident: Some("allocator"), default: None, since: None, ty: Bool, docs: [
+            "The host hands out the node ids.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("time_leader"), default: None, since: None, ty: Bool, docs: [
+            "The host sends the bus\'s shared time.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("starting"), default: None, since: None, ty: Bool, docs: [
+            "The host still listens to who is there: it has no role yet, and leaves its node id to a host that has it.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("reserved"), default: None, since: None, ty: NumericAny(Base(UB(2))), docs: [
+            "0. For roles to come: who reads it ignores it.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("uptime"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 8)),
+            Type(OutOfLine(type_idx: 22)),
+            Type(NumericAny(Base(UB(23)))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Time since the host started on this bus.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("host"), default: None, since: None, ty: OutOfLine(type_idx: 39), docs: [
+            "The host\'s program.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "A host\'s program on a bus, random at each start: a host tells its own announcement from another host\'s by it, and of",
+        "two hosts that want one thing the lower one gets it. It proves nothing: any sender can copy it.",
+    ], ident: "HostId", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U32)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
         "How good a time leader\'s time is, by where it comes from: lower is better. It is no measured error, so it doesn\'t",
         "move with jitter, and the choice of the leader stays steady.",
@@ -719,12 +757,12 @@
         "The field widths are set here alone, so that the frame stays one classic CAN frame.",
     ], ident: "TimeSync", generics: [], fields: Named([
         (ident: Some("seq"), default: None, since: None, ty: Instance(type_idx: 32, args: [
-            Type(OutOfLine(type_idx: 40)),
+            Type(OutOfLine(type_idx: 42)),
             Type(NumericAny(Base(UB(4)))),
         ]), docs: [
             "This sync\'s number.",
         ], slot: None, series_opaque: false),
-        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 38), docs: [
+        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 40), docs: [
             "How good the leader\'s time is.",
         ], slot: None, series_opaque: false),
         (ident: Some("prev"), default: None, since: None, ty: Instance(type_idx: 5, args: [
@@ -771,7 +809,7 @@
         "args",
     ]), instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
-        "[BusNode::set_bit_rate]\'s arguments.",
+        "[BusNode::set_bit_rate]\'s arguments, and those of [BusNode::keep_bit_rate].",
     ], ident: "SetBitRateArgs", generics: [], fields: Named([
         (ident: Some("unique_id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [], slot: None, series_opaque: false),
         (ident: Some("rates"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [], slot: None, series_opaque: false),
@@ -857,16 +895,17 @@
             (ident: "unique_id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
             (ident: "rates", ty: OutOfLine(type_idx: 4), default: None, flatten: false),
         ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "set_bit_rate", docs: [
-            "The node with `unique_id` takes the bit rates `rates` and keeps them over reboots, from the end of this",
-            "message on.",
+            "The node with `unique_id` takes the bit rates `rates` on trial, from the end of this message on: without",
+            "[BusNode::keep_bit_rate] it returns to those it keeps over reboots after [SWITCH_TRIAL], and at once when it",
+            "restarts. It refuses this while it is committed to a switch of the whole bus.",
         ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 3, kind: Method(args: [
             (ident: "rates", ty: OutOfLine(type_idx: 4), default: None, flatten: false),
         ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "switch_bit_rate", docs: [
             "Stages a switch of the whole bus to the bit rates `rates`. It is sent to All inside a timed request, whose",
             "time names the switch in [BusNode::switch_step]. It changes nothing by itself: a node that gets no",
-            "[SwitchStep::Commit] before that time forgets it.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+            "[SwitchStep::Commit] before that time forgets it. A locked node (CBUS-26) refuses it, so the bus doesn\'t switch.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (130), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 4, kind: Method(args: [
             (ident: "t", ty: Instance(type_idx: 5, args: [
                 Type(OutOfLine(type_idx: 6)),
@@ -882,6 +921,14 @@
             "The next step of the switch staged for the shared time `t`, sent to All. A committed node switches at `t` on",
             "trial: without [SwitchStep::Keep] it returns to its old bit rates after [SWITCH_TRIAL]. A node that doesn\'t",
             "have that switch refuses [SwitchStep::Commit] and [SwitchStep::Keep].",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+        (id: 5, kind: Method(args: [
+            (ident: "unique_id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
+            (ident: "rates", ty: OutOfLine(type_idx: 4), default: None, flatten: false),
+        ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "keep_bit_rate", docs: [
+            "The node with `unique_id` keeps the bit rates `rates` over reboots, which it has on trial since",
+            "[BusNode::set_bit_rate]. Sent at the new bit rates: that it arrives is the proof that they work. A node that",
+            "doesn\'t have them on trial, or has them for less than [KEEP_WAIT], refuses it.",
         ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
     ], compact_id: Some(56), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
     InLine(level: (docs: [

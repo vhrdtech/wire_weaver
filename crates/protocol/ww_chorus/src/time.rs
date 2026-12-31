@@ -23,6 +23,12 @@
 //! - **What a node drops:** a pair of times whose sync was lost between them, and one far off the line. Three far off
 //!   in a row mean that the leader's time stepped: the node starts over, with the rate it knows. When that rate fits the
 //!   next pairs neither, it learns a new one.
+//! - **What a node refuses (CBUS-25, feature `time-limits`):** the syncs of a node that isn't in its list
+//!   (`NodeTime::set_leaders`), as if they never came, and a step of the leader's time over its limit
+//!   (`NodeTime::set_step_max`). It then keeps its own time. Both allow all by default. After a silence of about
+//!   [SILENCE] the leader before went, or the node was away: it takes any time then, also from a leader it refused. So
+//!   it does from the first clock with a source after a node carried the time on, or after the leader lost its source
+//!   and another one took over.
 //!
 //! # Several buses
 //!
@@ -61,13 +67,22 @@ use wire_weaver::shrink_wrap::un::{U4, U52};
 use crate::discovery::Source;
 use crate::wire;
 use bounded::saturated;
+use limits::Limits;
 
 pub use bounded::{BoundedClock, Lead, Reading};
 pub use divisor::Divisor;
 pub use slew::{SLEW, STEP_FROM, SlewClock};
 
+#[cfg(feature = "time-limits")]
+pub use limits::{Leaders, RefusedStep};
+
 mod bounded;
 mod divisor;
+#[cfg(feature = "time-limits")]
+mod limits;
+#[cfg(not(feature = "time-limits"))]
+#[path = "time/no_limits.rs"]
+mod limits;
 mod slew;
 
 /// How long the bus is without a time leader before a standby may take over.
@@ -781,6 +796,7 @@ struct Follower<const BUSES: usize> {
     last: [Option<Last>; BUSES],
     outliers: u8,
     delay: Nanos<u32>,
+    limits: Limits,
 }
 
 impl<const BUSES: usize> Follower<BUSES> {
@@ -792,6 +808,7 @@ impl<const BUSES: usize> Follower<BUSES> {
             last: [None; BUSES],
             outliers: 0,
             delay: Nanos::new(0),
+            limits: Limits::new(),
         }
     }
 
@@ -844,15 +861,15 @@ impl<const BUSES: usize> Follower<BUSES> {
     }
 
     /// How far the time of a new leader is from the line of the one before, which the node goes on by until it has the
-    /// new line. `before` is the sync before `sync` on this bus, which started at `stamp`. `None` when they tell no time,
-    /// and once the node has the new line.
+    /// new line, or as long as it refuses the time. `before` is the sync before `sync` on this bus, which started at
+    /// `stamp`. `None` when they tell no time, and once the node has the new line.
     fn moved(
         &self,
         before: Option<Last>,
         sync: &TimeSync,
         stamp: DeviceMicros<u64>,
     ) -> Option<Micros<u32>> {
-        if self.fitted {
+        if self.fitted && !self.limits.is_refusing() {
             return None;
         }
         let (shared, started) = pair_of(&before?, sync, stamp.raw())?;
@@ -883,18 +900,19 @@ impl<const BUSES: usize> Follower<BUSES> {
             && self.fitted
         {
             let off = fit.shared_at(local).abs_diff(shared as i64);
-            // 50 ppm of drift since the line's last pair
-            if off > OUTLIER + local.saturating_sub(fit.local) / 20_000 {
+            if off > OUTLIER + drift_since(&fit, local) {
                 // once for a sync, whatever the number of its copies
                 if *told == Told::Nothing {
-                    self.outliers += 1;
+                    self.outliers = self.outliers.saturating_add(1);
                     *told = Told::Doubt;
                 }
-                if self.outliers < OUTLIERS_MAX {
+                if self.outliers < OUTLIERS_MAX || self.limits.refuses(shared, local) {
                     return None;
                 }
                 self.start_over(&fit);
             }
+        } else if self.limits.refuses(shared, local) {
+            return None;
         }
         self.outliers = 0;
         *told = Told::Time;
@@ -909,8 +927,15 @@ impl<const BUSES: usize> Follower<BUSES> {
         }
         self.fit = Some(fit);
         self.fitted = true;
+        let is_settled = self.pairs.len() >= FIT.min_samples;
+        self.limits.took(&fit, local, is_settled);
         Some(fit)
     }
+}
+
+/// How far the node's crystal may have run off `fit` since its last pair, in ns: 50 ppm of the time to `local`.
+fn drift_since(fit: &Fit, local: u64) -> u64 {
+    local.saturating_sub(fit.local) / 20_000
 }
 
 /// When the sync `before` started, by the leader's time and by the node's controller, in ns. `sync`, the next one, tells
@@ -1038,6 +1063,48 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         self.follower.delay = delay;
     }
 
+    /// The nodes whose time this one takes: [Leaders::ALL] by default. It hears no other as a leader, however good its
+    /// clock is: without one of the list it is the leader itself, or keeps its time.
+    #[cfg(feature = "time-limits")]
+    pub fn set_leaders(&mut self, leaders: Leaders) {
+        self.follower.limits.leaders = leaders;
+    }
+
+    /// The farthest step of the bus's time that the node takes while it follows a leader, `None` for any, the default.
+    /// Over it the node keeps its own time and says so ([NodeTime::refused_step]), and a [BoundedClock] leaves its slots,
+    /// for the others may have taken the step.
+    ///
+    /// It takes any time after a silence of the leader of about [SILENCE], as at a takeover or after the node was away:
+    /// so silence ends a refusal too, or a bus could stay without the time for good. It also takes any time when it was
+    /// the leader itself, when a node that carried the time on gives that of its own source, and when another leader
+    /// takes over from one that lost its source. A leader that gets its own source back is no such case. What its
+    /// crystal may have run off since it refuses, 50 ppm, comes on top of the limit. Set it above what the clocks of two
+    /// good leaders differ by.
+    #[cfg(feature = "time-limits")]
+    pub fn set_step_max(&mut self, step_max: Option<Micros<u32>>) {
+        self.follower.limits.step_max = step_max;
+    }
+
+    /// Takes the step that the node refuses now: somebody found the leader's time right.
+    #[cfg(feature = "time-limits")]
+    pub fn accept_step(&mut self, now: DeviceMicros<u64>) {
+        self.follower.limits.open(now);
+    }
+
+    /// The node that sent a sync within [SILENCE] and isn't in the list of [NodeTime::set_leaders].
+    #[cfg(feature = "time-limits")]
+    pub fn refused_leader(&self, now: DeviceMicros<u64>) -> Option<NodeId> {
+        self.follower.limits.stranger(now)
+    }
+
+    /// The step of the leader's time that the node refuses now, see [NodeTime::set_step_max].
+    #[cfg(feature = "time-limits")]
+    pub fn refused_step(&self) -> Option<RefusedStep> {
+        let leader = self.follows()?;
+        let off = self.follower.limits.step?;
+        Some(RefusedStep { leader, off })
+    }
+
     /// Whether the node is the bus's time leader.
     pub const fn is_leader(&self) -> bool {
         self.leader.is_leader()
@@ -1095,7 +1162,7 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         self.others_heard |= matches!(from, Source::Node(_));
         let Some(sync) = wire::read_time_sync(message) else {
             if let Source::Node(from) = from
-                && let Some(claim) = wire::heartbeat_claim(message)
+                && let Some((claim, _)) = wire::heartbeat_claim(message)
             {
                 self.leader.heartbeat(from, claim.uid_hash);
             }
@@ -1104,6 +1171,9 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         let Source::Node(from) = from else {
             return true;
         };
+        if !self.follower.limits.may_lead(now, from) {
+            return true;
+        }
         let before = self.follows();
         let led = self.is_leader();
         let quality = self.quality(now, clock);
@@ -1111,9 +1181,15 @@ impl<const BUSES: usize> NodeTime<BUSES> {
             return true;
         }
         self.tell_lead(led, now, clock);
-        if before != Some(from) {
+        let is_another = before != Some(from);
+        if is_another {
             self.follower.restart();
         }
+        // a leader that gives way had its own time, not that of a leader
+        let silence = (!led).then(|| now.raw().saturating_sub(self.synced_at));
+        self.follower
+            .limits
+            .heard_after(now, silence, is_another, self.followed, sync.quality);
         self.followed = sync.quality;
         self.synced_at = now.raw();
         if let Some(stamp) = stamp {
@@ -1140,6 +1216,9 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         let Some(sync) = wire::read_time_sync(message) else {
             return;
         };
+        if !self.follower.limits.may_lead(now, from) {
+            return;
+        }
         if BUSES > 1 {
             let led = self.is_leader();
             let quality = self.quality(now, clock);

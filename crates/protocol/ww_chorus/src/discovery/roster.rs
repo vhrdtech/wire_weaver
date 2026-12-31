@@ -164,9 +164,22 @@ impl<const N: usize> Roster<N> {
         self
     }
 
+    /// The time between two heartbeats of a node, as [Roster::new] took it.
+    pub const fn heartbeat_period(&self) -> Millis<u16> {
+        self.period
+    }
+
     /// The node it runs on.
     pub const fn own(&self) -> NodeId {
         self.own
+    }
+
+    /// The roster's node is `own` from now on: a board heard on that id before is forgotten.
+    pub fn set_own(&mut self, own: NodeId) {
+        self.own = own;
+        if let Some(slot) = self.slots.get_mut(own.0.0 as usize) {
+            *slot = None;
+        }
     }
 
     /// The node `node`, online or not, if it was ever heard.

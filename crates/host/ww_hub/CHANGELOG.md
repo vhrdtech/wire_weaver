@@ -4,6 +4,8 @@
 
 ### Fixes
 
+- A program attaches to its CAN bus again when the hub gets another node id there; it kept the old one (CBUS-27).
+- The table of node ids follows a program's `set_node_id` only once the board is heard there (CBUS-27).
 - A board whose CAN bus the hub has open stays free for other programs: both share the hub's connection (CBUS-22).
 - A CAN bus whose adapter is a node of another bus is refused; the hub waited for itself (CBUS-22).
 - A program that observes a replaced module again gets no values of the new one before it is refused (SRV-129).
@@ -30,6 +32,7 @@
 
 ### Features
 
+- The programs of a CAN bus follow the hub when it leaves its node id to another host (CBUS-27).
 - Programs share a stream or an observed level in a mount slot only when built for the same API (SRV-129).
 - Holds, armed levels and claims work through a mount slot that checks which API a request was built for (SRV-129).
 - The hub reads commits that name the load of their mount slot, and passes them on unchanged (SRV-129).

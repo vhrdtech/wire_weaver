@@ -17,6 +17,8 @@ mod hub_tests;
 #[cfg(test)]
 mod live;
 #[cfg(test)]
+mod lock_tests;
+#[cfg(test)]
 mod machine;
 #[cfg(test)]
 mod requests;

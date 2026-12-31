@@ -12,6 +12,7 @@
 ### Fixes
 
 - A task that waits for a call or a bus takes one place, also where an optimized build has two vtables for its waker (CLT-130).
+- A board keeps its node id after one false heartbeat, and reports `Event::OwnIdHeard` (CBUS-27).
 - `RedundantCan` without the schedule takes no copy that a long block held back for a new frame (CBUS-23).
 - A task waiting on `RedundantCan` no longer wakes itself without end in some optimized builds (TR-49).
 - The firmware client connects when a late hello restarts the device's session: it greets again, five times at most (CLT-124).
@@ -42,6 +43,8 @@
 
 ### Features
 
+- Feature `lock`: a server generated with `lock = true` can refuse lasting changes (CBUS-26).
+- Feature `time-limits`: a node takes the time of listed leaders only, and no step over a limit (CBUS-25).
 - `with_arming` serves an API without `ww_arming::Arming` too: its safe values are written at the start and before a restart (SRV-122).
 - `LinkTable::is_gone` and `ModuleSlot::connection_lost`: tell and end what a gone client left open (SRV-81).
 - `ModuleSlot` counts its loads in its presence, and refused requests in `ModuleCounters::stale` (SRV-129).

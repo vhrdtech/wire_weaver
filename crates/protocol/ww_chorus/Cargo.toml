@@ -17,12 +17,18 @@ wire = "w1.0"
 default = ["std"]
 # build against std instead of no_std, with the owned forms of the envelope
 std = [
+    "time-limits",
     "wire_weaver/std",
     "ww_chorus_api/std",
     "ww_client_server/std",
     "ww_si/std",
     "ww_version/std",
+    "lock",
 ]
+# `NodeDiscovery::with_lock`: a locked node keeps its node id and bit rate (CBUS-26)
+lock = ["ww_client_server/lock"]
+# whose time a node takes, and how far it may step: `NodeTime::set_leaders` and `set_step_max` (CBUS-25)
+time-limits = []
 
 [dependencies]
 # constants written with their unit, `fixed!(10 s)`; `q` is a proc-macro without dependencies, nothing of it in firmware

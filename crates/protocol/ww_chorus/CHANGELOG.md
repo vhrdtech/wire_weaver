@@ -4,6 +4,14 @@
 
 ### Breaking
 
+- `IdAllocator` never gives node id 63, and gives a former host's id last (CBUS-27).
+- `Role` gains `lasting`: set it to `&[]` in a table written by hand (CBUS-26).
+- A node ignores a lasting change sent to it alone that nobody waits for: ask for a reply (CBUS-26).
+- `set_node_id` and `set_bit_rate` need a sender with a node id and a `seq` other than 0 (CBUS-26).
+- `set_bit_rate` gives `Event::TryBitRate`, and `SetBitRate` only after `request::keep_bit_rate` (CBUS-25, EVO-121).
+- `ChorusMessage` gains `Host`: an exhaustive `match` needs an arm for it; older nodes skip it (EVO-122).
+- `Event` gains `OwnIdHeard`: log or ignore it (CBUS-27).
+- `IdAllocator::handle` and `resolve` take the time first; feed heartbeats to `IdAllocator::heard` (CBUS-27).
 - `time`: the time master is the time leader, `TimeMaster` is `TimeLeader`, `Mastership` is `Leadership` (STD-51).
 - `NodeConfig` gains `serial`: set it to the text of the board's USB serial number, or `None`.
 - `NodeTime` and `TimeLeader` take a `Candidate`, was a `NodeId`, and `poll_at` only the time (STD-51).
@@ -17,6 +25,15 @@
 
 ### Features
 
+- `keep_bit_rate` passes a lock that closed since its trial began (CBUS-25, CBUS-26).
+- `request::refusal` tells why a node refused a node id or a bit rate, as a `BoardRefusal` (CBUS-27).
+- `IdAllocator::expect` and `withdraw`: the table follows a board that a person gives an id (CBUS-27).
+- `HostPresence::may_send` and `roll_call_due`: a starting host settles its node id in about 100 ms (CBUS-27).
+- `Node::receive_anonymous` takes a message whose sender has no node id (CBUS-26).
+- `NodeDiscovery::with_lock`, feature `lock`: a locked node keeps its node id and bit rate (CBUS-26).
+- `NodeTime::set_leaders` lists the time leaders a node may follow; feature `time-limits` (CBUS-25).
+- `NodeTime::set_step_max` refuses larger time steps while a leader is followed; feature `time-limits` (CBUS-25).
+- `discovery::host::HostPresence` announces a host, follows the others and settles node id and allocator role (CBUS-27).
 - `BoundedClock::read` tells the bus's time also in a node with a time of its own; `BusClock::overhear` (TR-51).
 - `time::Divisor`: exact division by a fixed number without a division; reading the shared clock uses it (CBUS-23).
 - `time::BoundedClock`: a shared clock that tells how far it may be from the bus's time (CBUS-23).
@@ -32,6 +49,11 @@
 
 ### Fixes
 
+- A board with a slow heartbeat has long enough to confirm its id: `allocator::unconfirmed_for` (CBUS-27).
+- The host that hands out node ids is always listed, so its role no longer flaps with nine hosts (CBUS-27).
+- One stray or false heartbeat no longer takes a node's id: only a second one does (CBUS-27).
+- On several buses the copies of one heartbeat or announcement count once in a conflict (CBUS-27, TR-49).
+- False allocation requests no longer fill the allocator's table: unconfirmed boards expire after 5 s (CBUS-27).
 - `time::BoundedClock`: a leader that restarts with another time stays out of its slots until the others follow (CBUS-23).
 - A time leader of a minute waits `HOLD` again also after a takeover from a silent leader (STD-51).
 - A leader whose sync line or PC went gives the bus to a better clock after `HOLDOVER`: `TimeSource::Free` (STD-51).

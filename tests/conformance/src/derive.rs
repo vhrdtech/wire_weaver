@@ -1019,6 +1019,18 @@ pub fn table() -> Vec<Typed> {
                 api_hash: ApiHashBits(0x1234),
             })
         }),
+        case_debug("chorus.host", || {
+            use chorus::ww_chorus_api::{HostHeartbeat, HostId, Uptime};
+            use wire_weaver::shrink_wrap::un::{U2, U23};
+            chorus::ChorusMessageOwned::Host(HostHeartbeat {
+                allocator: true,
+                time_leader: false,
+                starting: false,
+                reserved: U2::new(0).unwrap(),
+                uptime: Uptime::new(U23::new(3600).unwrap()),
+                host: HostId(0x1234_abcd),
+            })
+        }),
         case_debug("chorus.time_sync", || {
             use chorus::ww_chorus_api::{TimeQuality, TimeSync, TimeSyncSeq};
             use wire_weaver::shrink_wrap::un::{U4, U52};

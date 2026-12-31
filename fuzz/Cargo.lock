@@ -1105,6 +1105,7 @@ dependencies = [
  "embassy-net",
  "shrink_wrap",
  "wire_weaver",
+ "ww_chorus",
  "ww_client_core",
  "ww_client_server",
  "ww_framer",

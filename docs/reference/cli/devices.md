@@ -84,6 +84,10 @@ the node once with `ww introspect --can BUS:NODE`. `SERIAL` is the board's seria
 node that sends none shows its 16-byte unique id in hex, which `ww bus ls` shows for every node.
 [`ww hub status`](hub.md) shows the product and serial of the CAN nodes the hub has open.
 
+A note above the table names each [other host](../../transport/can.md#several-hosts-on-one-bus) on the bus and what it
+does there. A warning tells when two hosts, or a host and a board, have one node id, or when two hosts hand out node
+ids.
+
 ```sh
 ww list --can                            # the CAN buses of this PC
 ww list --can ww_can@1M                  # listen only

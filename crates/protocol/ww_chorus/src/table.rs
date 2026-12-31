@@ -29,6 +29,31 @@ pub struct Role {
     pub base: &'static [ResourceIndex],
     /// The trait's properties that `WriteEach` can write.
     pub each: &'static [EachItem],
+    /// The trait's items that leave a lasting change (CBUS-26), by the start of their paths inside the trait: a call or
+    /// write of one to this node alone needs a sender with a node id that waits for the reply.
+    pub lasting: &'static [&'static [Step]],
+}
+
+/// One level of a path in [Role::lasting].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// The item with this resource id.
+    Item(u32),
+    /// Any element of the array before it.
+    Element,
+}
+
+impl Role {
+    /// Whether the item at `inside`, a path inside the trait, leaves a lasting change.
+    pub(crate) fn is_lasting(&self, inside: &[ResourceIndex]) -> bool {
+        self.lasting.iter().any(|steps| {
+            inside.len() >= steps.len()
+                && steps.iter().zip(inside).all(|(step, id)| match step {
+                    Step::Item(item) => id.get().0 == *item,
+                    Step::Element => true,
+                })
+        })
+    }
 }
 
 /// A property that takes one value per rank in a `WriteEach`.

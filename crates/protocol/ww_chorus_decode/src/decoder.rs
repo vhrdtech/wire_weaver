@@ -164,10 +164,11 @@ fn bus_link_id(id: u32, extended: bool, data: &[u8]) -> Result<CanId, Foreign> {
 mod tests {
     use shrink_wrap::prelude::*;
     use shrink_wrap::tail_bytes::TailBytes;
+    use shrink_wrap::un::{U2, U23};
     use ww_chorus::bulk::{BulkMessage, ChunkCount, ChunkIndex, Progress, RoundSeq, TransferSeq};
     use ww_chorus::discovery::BUS_NODE_GID;
     use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
-    use ww_chorus_api::{TimeQuality, TimeSync, TimeSyncSeq};
+    use ww_chorus_api::{HostHeartbeat, HostId, TimeQuality, TimeSync, TimeSyncSeq, Uptime};
     use ww_client_server::ResourceIndex;
     use ww_si::origins::UnixMicros;
 
@@ -306,6 +307,28 @@ mod tests {
         assert_eq!(sent.len(), 1);
         let text = "unreadable: a timed message that holds no request";
         assert!(sent[0].contains(text), "{sent:?}");
+    }
+
+    #[test]
+    fn a_host_shows_its_roles() {
+        let host = |allocator, starting| {
+            Bench::new().send(&ChorusMessage::Host(HostHeartbeat {
+                allocator,
+                time_leader: false,
+                starting,
+                reserved: U2::new(0).expect("2 bits"),
+                uptime: Uptime::new(U23::new(7).expect("23 bits")),
+                host: HostId(0x1f),
+            }))
+        };
+        let start = "node 48 -> node 5: host:";
+        let tail = "up 7 s, host 0x0000001f";
+        let runs = format!("{start} running, hands out node ids, {tail}");
+        assert_eq!(host(true, false), [runs]);
+        assert_eq!(
+            host(false, true),
+            [format!("{start} starting, no roles, {tail}")]
+        );
     }
 
     #[test]

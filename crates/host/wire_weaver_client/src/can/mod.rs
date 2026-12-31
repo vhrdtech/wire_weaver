@@ -37,7 +37,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::bail;
@@ -62,7 +62,7 @@ pub use adapters::{
 pub use in_flight::InFlight;
 pub use name::{AdapterName, ParseBitRatesError, ParseNameError, parse_bit_rates};
 pub use rx_queue::RxQueue;
-pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates};
+pub use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, HostId};
 use ww_si::origins::UnixMicros;
 
 pub use ww_link::can::{
@@ -81,6 +81,7 @@ mod in_flight;
 mod name;
 #[cfg(feature = "hub")]
 mod over_hub;
+mod presence;
 mod rx_queue;
 #[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod socketcan;
@@ -334,6 +335,7 @@ pub struct CanBusConfig {
     own: CanNodeId,
     first_counts: Option<[u8; PRIORITY_LEVELS]>,
     format: CanFormat,
+    host_id: Option<HostId>,
 }
 
 impl Default for CanBusConfig {
@@ -349,6 +351,7 @@ impl CanBusConfig {
             own: DEFAULT_HOST_NODE,
             first_counts: None,
             format: CanFormat::Classic,
+            host_id: None,
         }
     }
 
@@ -371,6 +374,13 @@ impl CanBusConfig {
         self.first_counts = Some(counts);
         self
     }
+
+    /// What tells this host from the others on the bus, instead of a random number. Of two hosts with one node id the
+    /// lower one keeps it (tests). Two hosts with the same one don't see each other.
+    pub const fn host_id(mut self, host_id: HostId) -> Self {
+        self.host_id = Some(host_id);
+        self
+    }
 }
 
 /// A CAN bus the host is a node of, see the [module docs](self). Clones are handles to the same bus; it is closed
@@ -382,9 +392,10 @@ pub struct CanBus {
 
 struct Shared {
     name: String,
-    own: CanNodeId,
     format: CanFormat,
     routes: Arc<Routes>,
+    /// The host as other hosts see it, and what it knows of them
+    presence: presence::Presence,
     to_bus: Arc<TxQueue>,
     control: Arc<dyn Control>,
     /// The interface's bit rates now, `None` when it can't switch them
@@ -491,6 +502,8 @@ async fn await_closing(name: impl Fn(&str) -> bool) -> std::io::Result<()> {
 
 /// Where the receive task puts what it reads, shared with the event loops and the [ChorusPort]s.
 struct Routes {
+    /// The host's node id: the send and receive tasks follow it
+    own: AtomicU8,
     /// The event loop of each node connected to
     nodes: Mutex<HashMap<u8, Route>>,
     /// To every [ChorusPort]; `None` once the bus closed, which ends them
@@ -511,14 +524,38 @@ struct Route {
 }
 
 impl Routes {
-    fn new() -> Self {
+    fn new(own: CanNodeId) -> Self {
         let (chorus, _) = broadcast::channel(CHORUS_QUEUE_MAX);
         Routes {
+            own: AtomicU8::new(own.get()),
             nodes: Mutex::default(),
             chorus: Mutex::new(Some(chorus)),
             stats: Mutex::default(),
             closed: Mutex::default(),
         }
+    }
+
+    fn own(&self) -> CanNodeId {
+        CanNodeId::new(self.own.load(Ordering::Relaxed)).expect("stored from one")
+    }
+
+    /// The host is node `own` from now on. With another id its connections end: the nodes know them by the old one.
+    fn move_to(&self, own: CanNodeId) {
+        if self.own.swap(own.get(), Ordering::Relaxed) == own.get() {
+            return;
+        }
+        self.nodes.lock().expect("not poisoned").clear();
+    }
+
+    /// Why a connection got no more messages.
+    fn ended(&self) -> String {
+        if self.closed.lock().expect("not poisoned").is_some() {
+            return self.closed();
+        }
+        format!(
+            "another host or board has this PC's node id on the CAN bus, it is node {} now: connect again",
+            self.own().get()
+        )
     }
 
     /// Hands a Data1 message to every port.
@@ -664,7 +701,7 @@ impl CanBus {
         let rates = Arc::new(Mutex::new(interface.bit_rates()));
         let interface = Arc::new(interface);
         let control: Arc<dyn Control> = interface.clone();
-        let routes = Arc::new(Routes::new());
+        let routes = Arc::new(Routes::new(config.own));
         let (to_bus, messages) = TxQueue::new();
         let counts = TxCounts::starting_at(config.first_counts.unwrap_or_else(random_counts));
         let (send, receive) = match config.format {
@@ -697,9 +734,9 @@ impl CanBus {
         };
         let shared = Arc::new(Shared {
             name: name.clone(),
-            own: config.own,
             format: config.format,
             routes,
+            presence: presence::Presence::new(config.host_id),
             to_bus,
             control,
             rates,
@@ -793,9 +830,10 @@ impl CanBus {
         &self.shared.name
     }
 
-    /// The host's node id on this bus.
+    /// The host's node id on this bus: that of its [CanBusConfig], until another host or a board turns out to have it
+    /// ([DiscoveryEvent::OwnNodeMoved](discovery::DiscoveryEvent::OwnNodeMoved)).
     pub fn own(&self) -> CanNodeId {
-        self.shared.own
+        self.shared.routes.own()
     }
 
     /// The bus link's frames, classic or CAN FD.
@@ -915,7 +953,7 @@ impl CanBus {
         }
     }
 
-    /// Hands the frames of `message` (of kind `kind`) to the bus, for `destination`.
+    /// Hands the frames of `message` (of kind `kind`) to the bus, for `destination`, once the host's node id is its own.
     async fn send(
         &self,
         framer: &mut TxFramer,
@@ -941,6 +979,21 @@ impl CanBus {
             watch.sent();
             return Ok(());
         }
+        self.shared.presence.may_send().await;
+        self.send_at_once(framer, destination, kind, priority, message, watch)
+            .await
+    }
+
+    /// [Self::send] on the bus's own interface without the wait: for what settles the node id.
+    async fn send_at_once(
+        &self,
+        framer: &mut TxFramer,
+        destination: u8,
+        kind: u8,
+        priority: Priority,
+        message: &[u8],
+        watch: Watch,
+    ) -> Result<(), String> {
         let frames = framer.frames(kind, message)?;
         let message = TxMessage {
             destination,
@@ -964,7 +1017,7 @@ impl CanBus {
         max_message_len: usize,
         mut tap: ClientTap,
     ) -> Result<(CanTx, CanRx), String> {
-        if node == self.shared.own {
+        if node == self.own() {
             return Err(format!("node {} is the host itself", node.get()));
         }
         let (messages_tx, messages) = mpsc::channel(NODE_QUEUE_MAX);
@@ -1061,6 +1114,7 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
                 return;
             }
         };
+        receiver.set_own(Some(routes.own()));
         receiver.count_rx_lost(interface.take_rx_overflows());
         trace!("rx CAN {:08X}#{:02x?}", frame.id, frame.data());
         if let Some(delivery) = receiver.receive(frame.id, frame.extended, frame.data()) {
@@ -1498,6 +1552,8 @@ impl Transport for CanTransport {
         let to = handle
             .downcast::<NodeHandle>()
             .map_err(|_| "expected a CAN node".to_string())?;
+        // the node would take it for the connection of another host with the same node id
+        to.bus.shared.presence.may_send().await;
         let (tx, rx) = to.bus.open(to.node, max_message_len, tap)?;
         Ok(Opened { tx, rx })
     }
@@ -1719,7 +1775,7 @@ impl MessageRx for CanRx {
             .messages
             .recv()
             .await
-            .ok_or_else(|| self.bus.shared.routes.closed())?;
+            .ok_or_else(|| self.bus.shared.routes.ended())?;
         if self.overrun.swap(false, Ordering::Relaxed) {
             debug!(
                 "CAN node {}: messages dropped on a full queue",
@@ -1803,6 +1859,9 @@ impl ChorusPort {
     /// Sends `message` as Data1 from the host's node id to `destination` (7 bits: a node id, a group, [ALLOCATOR] or
     /// [ALL]).
     ///
+    /// While a [BusDiscovery](discovery::BusDiscovery) that announces the host starts, a message waits until no other
+    /// host has the node id: about 100 ms.
+    ///
     /// # Errors
     ///
     /// The message is too long for the framer, or the bus is closed.
@@ -1816,6 +1875,28 @@ impl ChorusPort {
         let watch = Watch::default();
         self.bus
             .send(
+                &mut self.framer,
+                destination,
+                kind,
+                priority,
+                message,
+                watch,
+            )
+            .await
+    }
+
+    /// [Self::send], also while the host's node id may be another's: for what settles that. Only on a bus with an
+    /// interface of its own.
+    async fn send_at_once(
+        &mut self,
+        destination: u8,
+        priority: Priority,
+        message: &[u8],
+    ) -> Result<(), String> {
+        let kind = Kind::Data1 as u8;
+        let watch = Watch::default();
+        self.bus
+            .send_at_once(
                 &mut self.framer,
                 destination,
                 kind,

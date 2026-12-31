@@ -389,9 +389,33 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
     /// Nothing happens for a message to a group the node isn't in, one to more nodes for a role this node lacks, and
     /// one that is no request. A message that doesn't decode never runs; it may be refused for what comes before the
     /// damage. A message in work is given up.
+    ///
+    /// Nothing happens either for a call or a write that leaves a lasting change ([Role::lasting]), is sent to this
+    /// node alone and asks for no reply: its sender would never learn what became of it.
     pub fn receive<'b>(
         &mut self,
         received: &Received<'_>,
+        shared: impl FnOnce() -> SharedTime,
+        out: &'b mut [u8],
+    ) -> Option<Answer<'b>> {
+        self.take(received, true, shared, out)
+    }
+
+    /// As [receive](Self::receive), for a message from an anonymous address: its sender has no node id, so it can't be
+    /// told anything, and no lasting change is taken from it. `received.from` is the address itself.
+    pub fn receive_anonymous<'b>(
+        &mut self,
+        received: &Received<'_>,
+        shared: impl FnOnce() -> SharedTime,
+        out: &'b mut [u8],
+    ) -> Option<Answer<'b>> {
+        self.take(received, false, shared, out)
+    }
+
+    fn take<'b>(
+        &mut self,
+        received: &Received<'_>,
+        has_id: bool,
         shared: impl FnOnce() -> SharedTime,
         out: &'b mut [u8],
     ) -> Option<Answer<'b>> {
@@ -407,9 +431,9 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         self.job.priority = received.priority;
         self.job.seq = seq;
         let started = if kind == kind::AT {
-            self.hold(to, &mut rd, shared)
+            self.hold(to, has_id, &mut rd, shared)
         } else {
-            self.start(to, kind, &mut rd)
+            self.start(to, has_id && seq != 0, kind, &mut rd)
         };
         match started {
             Ok(Work::None) => self.answer(|out, seq| wire::value(out, seq, &[]), out),
@@ -432,6 +456,7 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
     fn hold(
         &mut self,
         to: Destination,
+        has_id: bool,
         rd: &mut BufReader<'_>,
         shared: impl FnOnce() -> SharedTime,
     ) -> Result<Work, Stop> {
@@ -445,7 +470,9 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
             _ => return Err(Stop::Refuse(Refusal::NotTimed)),
         };
         let outer = core::mem::replace(&mut self.job.seq, seq);
-        let work = self.start(to, kind, &mut inner);
+        // either reply tells its sender what became of it
+        let replies = has_id && (outer != 0 || seq != 0);
+        let work = self.start(to, replies, kind, &mut inner);
         if outer != 0 {
             self.job.seq = outer;
         }
@@ -569,8 +596,15 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         Some((connection, waiting))
     }
 
-    /// What the request of `kind` whose fields `rd` holds makes the node run, its request in the buffer.
-    fn start(&mut self, to: Destination, kind: u8, rd: &mut BufReader<'_>) -> Result<Work, Stop> {
+    /// What the request of `kind` whose fields `rd` holds makes the node run, its request in the buffer. `replies`: its
+    /// sender has a node id and waits for a reply.
+    fn start(
+        &mut self,
+        to: Destination,
+        replies: bool,
+        kind: u8,
+        rd: &mut BufReader<'_>,
+    ) -> Result<Work, Stop> {
         if kind == kind::SYNC {
             let point = rd.read_unib32()?;
             let n = rd.read_u8()?;
@@ -578,6 +612,13 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         }
         let mut path = [const { ResourceIndex::new(UNib32(0)) }; DEPTH_MAX];
         let item = find(self.table, to, rd, &mut path)?;
+        if !replies
+            && to == Destination::Node
+            && kind != kind::READ
+            && item.role.is_lasting(item.inside)
+        {
+            return Err(Stop::Ignore);
+        }
         let data = rd.read_raw_slice(rd.bytes_left())?;
         let kind = match kind {
             kind::CALL => PlainKind::Call(data),

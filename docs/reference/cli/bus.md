@@ -47,6 +47,16 @@ heard until then. Then it fails with the reason and exit code 1.
 `ww bus watch` prints a line for each thing that happens on the bus, until you stop it: a node joins, starts again, goes
 offline, or changes its mode or its health. It also tells when two boards use one node id.
 
+Another PC on the bus gets a line too, when it comes, changes what it does, and leaves:
+
+```text
+another host is on this bus as node 63: it hands out the node ids
+node id 63 is taken by another host or a board: this PC is node 62 now
+```
+
+The second line means that this PC goes on with another node id.
+[Several hosts on one bus](../../transport/can.md#several-hosts-on-one-bus) explains who gives way.
+
 With `--api`, it also watches the roles that have a `liveliness!` in the bus API. A node that does not publish such a
 role within its period gets a line with the time since when, and another line when it publishes again. See
 [nodes that stop publishing](../../api/chorus.md#nodes-that-stop-publishing).
@@ -106,7 +116,8 @@ ww bus assign --can can0 1e0038 5
 
 You name the board by its unique id, because its node id is what changes. The first digits are enough when only one
 board on the bus has them. The command refuses a node id that another board uses, and it waits until it hears the board
-under its new id.
+under its new id. A board that refuses keeps its node id, and the command tells why. For a
+[locked](../../advanced/lock.md) board it prints `locked: press the button of the device`.
 
 This command also resolves a conflict between
 [two boards on one node id](../../transport/can.md#two-boards-on-one-node-id): give the silent board a free id.

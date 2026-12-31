@@ -943,6 +943,7 @@ dependencies = [
  "ww_hub_api",
  "ww_link",
  "ww_si",
+ "ww_stream",
  "ww_tap",
  "ww_version",
 ]

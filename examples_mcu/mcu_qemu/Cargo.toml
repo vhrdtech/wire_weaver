@@ -53,8 +53,16 @@ chorus = ["ww_device/chorus"]
 chorus-alone = ["chorus"]
 # qemu-chorus and qemu-flash-chorus-link with the node's part in discovery (CBUS-2)
 chorus-discovery = ["chorus"]
+# qemu-flash-chorus-link with the lock of a node in its server and its discovery (CBUS-26)
+chorus-lock = ["chorus-discovery", "ww_device/lock"]
 # qemu-chorus and qemu-flash-chorus-link with the node's part in the bus's time (CBUS-5)
 chorus-bus-time = ["chorus"]
+# qemu-flash-chorus-link with a list of time leaders and a limit on a step of the time (CBUS-25)
+chorus-time-limits = ["chorus-bus-time", "ww_device/time-limits"]
+# qemu-flash-locked-board, a server with six items that leave a lasting change, without and with their checks (CBUS-26);
+# only for thumbv6m, which has a critical section here
+locked-board = ["flash-async", "streams"]
+locked-board-lock = ["locked-board", "ww_device/lock"]
 # qemu-flash-chorus-link with a queue for requests at a shared time in its node
 chorus-timed = ["chorus"]
 # qemu-flash-bus-caller with a task that asks other nodes (CLT-130); only for thumbv6m, which has a critical section here
@@ -723,6 +731,15 @@ bench = false
 name = "qemu-flash-async-client"
 path = "src/bin/flash_async_client.rs"
 required-features = ["client-async"]
+test = false
+doctest = false
+bench = false
+
+# the board of tests/chorus_node_api with one valve, for the checks of the lock (CBUS-26)
+[[bin]]
+name = "qemu-flash-locked-board"
+path = "src/bin/flash_locked_board.rs"
+required-features = ["locked-board"]
 test = false
 doctest = false
 bench = false

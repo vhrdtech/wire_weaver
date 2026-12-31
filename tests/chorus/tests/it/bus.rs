@@ -10,6 +10,7 @@ use chorus::blocking_board::{BlockingJointBoard, OwnedJointBoard};
 use chorus::{joint_board::JointBoard, torso::Torso};
 use chorus_bus_api::{Angle, JointTorque};
 use tokio::task::{JoinHandle, LocalSet};
+use wire_weaver::lock::NodeLock;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::shrink_wrap::un::U23;
@@ -136,6 +137,11 @@ pub(crate) trait Board: WireWeaverAsyncApiBackend<Medium = ()> {
     fn owes_an_answer(&self) -> bool;
 
     async fn answer_later(&mut self, out: &mut impl EventOut);
+
+    /// What the board tells a host that connects.
+    fn config() -> LinkConfig<'static> {
+        link_config()
+    }
 }
 
 impl Board for JointBoard {
@@ -198,7 +204,7 @@ pub(crate) async fn serve<const N: usize, B: Board>(
     let sim = controller(&bus, id, NodeConfig::default().mailboxes);
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MESSAGE + 8]);
     let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
-    let config = link_config();
+    let config = B::config();
     let mut node = Node::new(B::TABLE);
     join(&mut node);
     let shared = shared_time(bus.clone());
@@ -789,6 +795,8 @@ pub(crate) struct Identity {
     pub(crate) api_hash: [u8; 4],
     pub(crate) bus_wire: WireVersion,
     pub(crate) groups: &'static [Membership],
+    /// Of a board that can be locked
+    pub(crate) lock: Option<&'static NodeLock>,
 }
 
 impl Identity {
@@ -800,6 +808,17 @@ impl Identity {
             api_hash: DISCOVERY_API_HASH,
             bus_wire: chorus_bus_api::ROBOT_WIRE_VERSION,
             groups: &[],
+            lock: None,
+        }
+    }
+
+    /// Its discovery, with its lock if it has one.
+    pub(crate) fn discovery(&self) -> NodeDiscovery<'_> {
+        let seed = u32::from(self.unique_id.0[0]);
+        let discovery = NodeDiscovery::new(self.about(), self.kept, None, seed);
+        match self.lock {
+            Some(lock) => discovery.with_lock(lock),
+            None => discovery,
         }
     }
 
@@ -833,8 +852,7 @@ pub(crate) async fn serve_discovering<B: Board>(
     let mut node = Node::<8, 4, 64, 2>::new(B::TABLE);
     join(&mut node);
     let shared = shared_time(bus.clone());
-    let seed = u32::from(identity.unique_id.0[0]);
-    let mut discovery = NodeDiscovery::new(identity.about(), identity.kept, None, seed);
+    let mut discovery = identity.discovery();
     // --8<-- [start:discovery]
     let source = CanSource::<_, 64, 3>::unaddressed(Driver::new(sim.clone())).with_groups();
     let sink =
@@ -959,6 +977,37 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
                 [Event::TryBitRate(rates), Event::SetBitRate(rates)]
             );
         }
+
+        // one board alone, by its unique id: on trial, and back by itself without a confirmation
+        let wrong = BusBitRates {
+            nominal: ww_chorus::ww_chorus_api::BitRate::new(250_000),
+            data: None,
+        };
+        discovery
+            .set_bit_rate(discovery_uid(2), wrong)
+            .await
+            .unwrap();
+        bus.sleep(Duration::from_millis(3_900)).await;
+        assert_eq!(events[1].borrow()[3..], [Event::TryBitRate(wrong)]);
+        bus.sleep(Duration::from_millis(200)).await;
+        assert_eq!(events[1].borrow()[4..], [Event::ReturnBitRate]);
+        discovery
+            .set_bit_rate(discovery_uid(2), rates)
+            .await
+            .unwrap();
+        bus.sleep(Duration::from_millis(100)).await;
+        discovery
+            .keep_bit_rate(discovery_uid(2), rates)
+            .await
+            .unwrap();
+        bus.sleep(Duration::from_secs(5)).await;
+        let kept = [Event::TryBitRate(rates), Event::SetBitRate(rates)];
+        assert_eq!(events[1].borrow()[5..], kept);
+        assert_eq!(
+            events[0].borrow().len(),
+            3,
+            "the other board hears no word of it"
+        );
     })
     .await;
 }
@@ -1037,11 +1086,13 @@ async fn a_new_node_id_drops_the_requests_that_wait() {
         host.send(5, at(0, EPOCH + later, &call)).await;
         bus.sleep(Duration::from_millis(5)).await;
         let mut buf = [0; 96];
-        let (seq, uid) = (UNib32(0), discovery_uid(1));
+        let (seq, uid) = (UNib32(1), discovery_uid(1));
         let set = request::set_node_id(seq, uid, node(6), IdOrigin::Set, &mut buf).unwrap();
         host.send(ALL, ChorusMessage::from_ww_bytes(set).unwrap())
             .await;
         bus.sleep(Duration::from_secs(3)).await;
+        // the reply to the new id
+        host.answers().await;
         let moved = Event::NodeId(Some(KeptId::set(node(6))));
         assert_eq!(events.borrow()[..], [moved]);
 
@@ -1094,21 +1145,27 @@ impl Contested {
         }
     }
 
-    /// The other board says that the id is its own, with the hash that wins.
+    /// The other board says that the id is its own, with the hash that wins: once changes nothing, twice does.
     async fn lose_id(&self) {
-        let heartbeat = ChorusMessage::Heartbeat(Heartbeat {
-            fixed: true,
-            uptime: Uptime::new(U23::new(9).unwrap()),
-            health: Health::Nominal,
-            mode: Mode::Operational,
-            uid_hash: UidHash(0),
-            api_hash: ApiHashBits(0),
-        });
+        let heartbeat = |uptime| {
+            ChorusMessage::Heartbeat(Heartbeat {
+                fixed: true,
+                uptime: Uptime::new(U23::new(uptime).unwrap()),
+                health: Health::Nominal,
+                mode: Mode::Operational,
+                uid_hash: UidHash(0),
+                api_hash: ApiHashBits(0),
+            })
+        };
         let mut other = Host::new(&self.bus, 5);
-        other.send(ALL, heartbeat).await;
+        let node = ww_chorus::ww_chorus_api::NodeId(UNib32(5));
+        other.send(ALL, heartbeat(9)).await;
         self.bus.sleep(Duration::from_millis(5)).await;
-        let lost = Event::IdConflict(ww_chorus::ww_chorus_api::NodeId(UNib32(5)));
-        assert_eq!(self.events.borrow()[..], [lost]);
+        assert_eq!(self.events.borrow()[..], [Event::OwnIdHeard(node)]);
+        other.send(ALL, heartbeat(10)).await;
+        self.bus.sleep(Duration::from_millis(5)).await;
+        let lost = [Event::OwnIdHeard(node), Event::IdConflict(node)];
+        assert_eq!(self.events.borrow()[..], lost);
     }
 
     /// Frames to the host on the bus since the last call, from node ids and anonymous addresses alike.
@@ -1122,12 +1179,14 @@ impl Contested {
     /// The torque the board applies, asked under the new id a person gives it.
     async fn torque(mut self) -> Vec<u8> {
         let node = ww_chorus::ww_chorus_api::NodeId(UNib32(6));
-        let (seq, uid, mut buf) = (UNib32(0), discovery_uid(1), [0; 96]);
+        let (seq, uid, mut buf) = (UNib32(1), discovery_uid(1), [0; 96]);
         let set = request::set_node_id(seq, uid, node, IdOrigin::Set, &mut buf).unwrap();
         self.host
             .send(ALL, ChorusMessage::from_ww_bytes(set).unwrap())
             .await;
         self.bus.sleep(Duration::from_secs(3)).await;
+        // the reply to the new id
+        self.host.answers().await;
         let answers = self.host.ask_replies(6, read(30, item(JOINT, 0))).await;
         assert_ne!(self.frames_to_host(), 0, "it answers again");
         match &values(answers, 30)[..] {

@@ -2,10 +2,13 @@
 
 ### Features
 
+- `ww api scaffold --lock` prints a server with the lock of the device (CBUS-26).
+- `ww list --can` and `ww bus watch` tell of other hosts on the bus and shared node ids (CBUS-27).
 - `ww api scaffold --not-observed` prints a server that leaves `+observe` properties out (SRV-132).
 
 ### Fixes
 
+- `ww bus assign` tells why a board refuses, as `locked: press the button of the device` (CBUS-27).
 - `ww hub` commands print no log lines before their answer; `-v` or `RUST_LOG` (any command) shows them.
 - `ww hub stop` reports a hub restarted meanwhile; looking commands warn of an older hub (SRV-30).
 - `ww` commands take every key `ww list` shows (`ipc:`, `usbsim:`, ..) as a device (TOOL-50).

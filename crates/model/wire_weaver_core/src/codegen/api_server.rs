@@ -6,6 +6,7 @@ use crate::codegen::omit::{Omission, Omissions, Omit};
 use crate::codegen::server::arming;
 use crate::codegen::server::chorus::chorus_items;
 use crate::codegen::server::levels::Lifecycle;
+use crate::codegen::server::lock::Lock;
 use crate::codegen::server::observe::Observe;
 use crate::codegen::server::property::{apply_write, decode_write, user_err_arm};
 use crate::codegen::server::shared::{Receivers, is_shared_fns, shareable_paths};
@@ -86,6 +87,9 @@ pub struct GenServerConfig {
     /// Whether levels can be armed (SRV-122), `holds = false`: no check in front of the items of a level with
     /// `hold = optional`, and everything that acts at one with `hold = required` is refused.
     pub holds: bool,
+    /// Whether a lock stands in front of what leaves a lasting change (CBUS-26), `lock = true`: the server struct hands
+    /// out the device's with `fn node_lock(&self) -> &wire_weaver::lock::NodeLock`.
+    pub lock: bool,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -229,6 +233,9 @@ pub struct GenServerConfigRaw {
     /// Whether levels can be armed (SRV-122), `holds = false`: no check in front of the items of a level with
     /// `hold = optional`, and everything that acts at one with `hold = required` is refused.
     pub holds: bool,
+    /// Whether a lock stands in front of what leaves a lasting change (CBUS-26), `lock = true`: the server struct hands
+    /// out the device's with `fn node_lock(&self) -> &wire_weaver::lock::NodeLock`.
+    pub lock: bool,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -286,6 +293,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             staged_elements: config.staged_elements,
             hold_elements: config.hold_elements,
             holds: config.holds,
+            lock: config.lock,
             observe_cells: config.observe_cells,
             observe_samples: config.observe_samples,
             crate_paths: config.crate_paths,
@@ -393,9 +401,16 @@ pub fn gen_server(
         Ok(lifecycle) => lifecycle,
         Err(e) => return quote! { compile_error!(#e); },
     };
+    let lock = match Lock::collect(api_bundle, config.lock) {
+        Ok(lock) => lock,
+        Err(e) => return quote! { compile_error!(#e); },
+    };
     let cx = ApiServerCGContext {
         lifecycle: &lifecycle,
+        lock: &lock,
         gate: quote! {},
+        lock_gate: quote! {},
+        hold_gate: quote! {},
         observable: observe.observable(),
         ident_prefix: None,
         level_path: vec![],
@@ -606,6 +621,7 @@ pub fn gen_server(
     });
     let server_struct_path = config.server_struct_path;
     let lifecycle_items = lifecycle.items(api_bundle, &cx, &server_struct_path);
+    let lock_items = lock.items();
     let multi = cx.multi_req;
     let maybe_multi_req = maybe_quote_cl(cx.multi_req, || {
         multi_req_handlers(&root_await, &cx.process_fn("root"), mounts)
@@ -742,6 +758,7 @@ pub fn gen_server(
         #observe_items
         #staged_items
         #lifecycle_items
+        #lock_items
         #cells_errors
         #growable_reply_helpers
 
@@ -1832,9 +1849,15 @@ fn multi_req_handlers(
 pub(crate) struct ApiServerCGContext<'i> {
     /// The levels that can be held or have safe values (SRV-118)
     pub(crate) lifecycle: &'i Lifecycle,
+    /// The items the device's lock guards (CBUS-26)
+    pub(crate) lock: &'i Lock,
     /// What stands in front of the handler of the item being generated, when it changes something
-    /// ([Lifecycle::gate]); empty for a server without such a level
+    /// ([Self::gate_of]); empty for a server without such a level and without a lock
     pub(crate) gate: TokenStream,
+    /// The part of `gate` that asks the device's lock. A credit sink asks it when a session starts, not at each write.
+    pub(crate) lock_gate: TokenStream,
+    /// The rest of `gate`: what armed levels need
+    pub(crate) hold_gate: TokenStream,
     /// Prefixed names of observable properties (SRV-18) whose successful write calls `mark_changed_<name>()`
     pub(crate) observable: BTreeSet<String>,
     pub(crate) ident_prefix: Option<String>,
@@ -1899,12 +1922,29 @@ impl<'i> ApiServerCGContext<'i> {
                 .item_has_shared(api_bundle, level, item, &mut self.level_path.clone())
     }
 
-    /// This context for `item` of its level, with the checks in front of its handler (SRV-118).
+    /// This context for `item` of its level, with the checks in front of its handler.
     pub(crate) fn guarding(&self, item: &ApiItemOwned) -> Self {
+        let lock_gate = self.lock_gate_of(item);
+        let hold_gate = self.lifecycle.gate(&self.level_path, item);
         ApiServerCGContext {
-            gate: self.lifecycle.gate(&self.level_path, item),
+            gate: quote! { #lock_gate #hold_gate },
+            lock_gate,
+            hold_gate,
             ..self.clone()
         }
+    }
+
+    /// The checks in front of the handler of `item` of this level: the device's lock (CBUS-26), then what armed levels
+    /// need (SRV-118).
+    pub(crate) fn gate_of(&self, item: &ApiItemOwned) -> TokenStream {
+        let mut gate = self.lock_gate_of(item);
+        gate.extend(self.lifecycle.gate(&self.level_path, item));
+        gate
+    }
+
+    fn lock_gate_of(&self, item: &ApiItemOwned) -> TokenStream {
+        let own_passes = self.lifecycle.is_enabled();
+        self.lock.gate(&self.level_path, item, own_passes)
     }
 
     /// The call of a handler of item `ident` of this level, awaited if it's async (SRV-21).
@@ -4049,10 +4089,9 @@ fn trait_served_dispatch(
     }
 }
 
-/// The checks of holds (SRV-118) in front of a sideband handler. What ends or accounts for a session passes: `Close`,
-/// `Ack`, `Resend` and `Query`.
-fn sideband_gate(cx: &ApiServerCGContext<'_>) -> TokenStream {
-    let gate = &cx.gate;
+/// The checks `gate` in front of a sideband handler. What ends or accounts for a session passes: `Close`, `Ack`,
+/// `Resend` and `Query`.
+fn sideband_gate(gate: &TokenStream) -> TokenStream {
     maybe_quote(
         !gate.is_empty(),
         quote! {
@@ -4072,7 +4111,7 @@ fn sideband_gate(cx: &ApiServerCGContext<'_>) -> TokenStream {
 /// The sideband of a stream answered by its `sideband_<name>` handler, `sideband_call`: a plain stream's, or a
 /// counted or reliable one's served from a local trait.
 fn handler_sideband(cx: &ApiServerCGContext<'_>, sideband_call: TokenStream) -> TokenStream {
-    let gate = sideband_gate(cx);
+    let gate = sideband_gate(&cx.gate);
     let es_sb = item_err_seq("stream", "SIDEBAND");
     let ev_kind_builder = cx.prepare_event_kind_builder();
     let es_unknown = item_err_seq("", "KIND_NOT_TAKEN");
@@ -4192,7 +4231,6 @@ fn handle_stream(
     // streams (device out) are stream functions, see handle_stream_fn
     debug_assert!(!is_up);
     let gate = &cx.gate;
-    let sideband_gate = sideband_gate(cx);
     let specific_ops = {
         // sink (device in)
         // bytes with a max length: sent as is like without one, checked here
@@ -4257,19 +4295,22 @@ fn handle_stream(
             quote! { self.#write(cx, #maybe_index_chain_call #arg) },
         );
         match flow {
-            None => quote! {
-                RequestKind::Write { data } => {
-                    #gate
-                    #des_data
-                    #write_call;
-                    #reply_ack
+            None => {
+                let sideband_gate = sideband_gate(gate);
+                quote! {
+                    RequestKind::Write { data } => {
+                        #gate
+                        #des_data
+                        #write_call;
+                        #reply_ack
+                    }
+                    #refuse_unknown_sideband
+                    RequestKind::StreamSideband { sideband } => {
+                        #sideband_gate
+                        #handle_sideband
+                    }
                 }
-                #refuse_unknown_sideband
-                RequestKind::StreamSideband { sideband } => {
-                    #sideband_gate
-                    #handle_sideband
-                }
-            },
+            }
             Some(FlowControl::Credit) => {
                 let credit_fn =
                     Ident::new(format!("credit_{}", prefixed_ident).as_str(), ident.span());
@@ -4277,6 +4318,25 @@ fn handle_stream(
                 let require_streams =
                     quote! { ww_client_server::__ww_require_streams!(#require_streams); };
                 let credit = quote! { self.#credit_fn(#maybe_index_chain_call) };
+                // The lock is asked when a session starts. The host's writes carry no number, so it would never hear
+                // that one was refused: it would send it again until its stall timeout.
+                let (hold_gate, lock_gate) = (&cx.hold_gate, &cx.lock_gate);
+                let lock_unless = |continues: TokenStream| {
+                    maybe_quote(
+                        !lock_gate.is_empty(),
+                        quote! {
+                            let continues = #continues;
+                            if !continues {
+                                #lock_gate
+                            }
+                        },
+                    )
+                };
+                let open_lock_gate = lock_unless(
+                    quote! { #credit.is_open() && #credit.session() == Some(cursor.session.0) },
+                );
+                let sideband_lock_gate = lock_unless(quote! { #credit.is_open() });
+                let sideband_gate = sideband_gate(&quote! { #sideband_lock_gate #hold_gate });
                 let send_sideband = if cx.use_async {
                     quote! {
                         // a lost Ack is recovered by the host's next Query
@@ -4333,7 +4393,7 @@ fn handle_stream(
                 let in_session = quote! {
                     kind @ (RequestKind::SinkWrite { .. } | RequestKind::SinkWriteUnits { .. }) => {
                         #require_streams
-                        #gate
+                        #hold_gate
                         let Some((units, pos, data)) = kind.as_sink_write() else {
                             return ww_err(wr, d, #es_open, ErrorKindDiscriminants::OperationNotSupported);
                         };
@@ -4380,7 +4440,8 @@ fn handle_stream(
                     quote! {
                         // the host names the session (API-34): a new one at 0, or its own again after a reconnect
                         RequestKind::StreamOpen { resume: Some(cursor), .. } => {
-                            #gate
+                            #open_lock_gate
+                            #hold_gate
                             let new_session = #credit.session() != Some(cursor.session.0);
                             let opened = #credit.open(*cursor);
                             if new_session {
@@ -4960,6 +5021,21 @@ pub(crate) mod tests {
         holds: bool,
     ) -> String {
         let config = GenServerConfigRaw {
+            hold_elements,
+            holds,
+            ..config()
+        };
+        gen_server(bundle, config).to_string()
+    }
+
+    /// [server_code_of], with `lock = true` when `lock` is set (CBUS-26).
+    pub(crate) fn server_code_locked(bundle: &ww_self::ApiBundleOwned, lock: bool) -> String {
+        let config = GenServerConfigRaw { lock, ..config() };
+        gen_server(bundle, config).to_string()
+    }
+
+    fn config() -> GenServerConfigRaw {
+        GenServerConfigRaw {
             no_alloc: true,
             use_async: true,
             handler_model: HandlerModel::parse("").unwrap(),
@@ -4978,8 +5054,9 @@ pub(crate) mod tests {
             observe_outbox: None,
             observe_elements: None,
             staged_elements: None,
-            hold_elements,
-            holds,
+            hold_elements: None,
+            holds: true,
+            lock: false,
             observe_cells: vec![],
             observe_samples: true,
             crate_paths: crate::transform::CratePaths::default(),
@@ -4989,8 +5066,7 @@ pub(crate) mod tests {
             observe_watches: false,
             positioned_stream_handlers: false,
             chorus: None,
-        };
-        gen_server(bundle, config).to_string()
+        }
     }
 
     /// A mount slot's reply is answered whole (SRV-66): a server without a slot carries no code for it, its `Whole`

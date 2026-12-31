@@ -410,6 +410,7 @@ fn frames_of_others_are_dropped() {
         CanStats {
             foreign: 2,
             not_for_us: 2,
+            own_source: 1,
             ..CanStats::default()
         }
     );

@@ -37,6 +37,8 @@ pub const AXIS_0_LAMP: &[u32] = &[1, 0, 7, 0];
 pub const AXIS_0_JOG: &[u32] = &[1, 0, 3];
 pub const AXIS_1_JOG: &[u32] = &[1, 1, 3];
 pub const LASER_POWER: &[u32] = &[2, 0];
+/// An item of the API in the head's slot.
+pub const LASER_HEAD: &[u32] = &[2, 2, 1, 0];
 pub const RESTART: &[u32] = &[3];
 pub const FAN: &[u32] = &[4, 0];
 pub const FAN_ON: &[u32] = &[4, 1];

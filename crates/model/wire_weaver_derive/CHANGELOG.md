@@ -12,6 +12,7 @@
 
 ### Features
 
+- `ww_codegen!(.., lock = true)`: a server whose device can be locked against lasting changes (CBUS-26).
 - `ww_codegen!(.., not_observed = ["status", "bus"])`: a server that doesn't observe these properties (SRV-132).
 - `schedule!` in a `#[chorus_bus]` trait: slots for the values of group members, checked at compile time (CBUS-23).
 - `ww_codegen!(.., holds = false)`: no checks of optional holds; required levels stay closed; `write_start_values` writes start values (SRV-118).

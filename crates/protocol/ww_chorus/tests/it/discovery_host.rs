@@ -3,7 +3,8 @@
 
 use wire_weaver::shrink_wrap::un::U23;
 use wire_weaver::shrink_wrap::{UNib32, prelude::*};
-use ww_chorus::discovery::allocator::IdAllocator;
+use ww_chorus::discovery::allocator::{IdAllocator, UNCONFIRMED_FOR, unconfirmed_for};
+use ww_chorus::discovery::host::DEFAULT_HOST_NODE;
 use ww_chorus::discovery::roster::{Roster, RosterEvent, SilentBoard};
 use ww_chorus::discovery::{Destination, KeptId, NodeDiscovery, PseudoId, Source, Taken, request};
 use ww_chorus::ww_chorus_api::args::{
@@ -27,7 +28,7 @@ fn roster() -> Roster<N> {
     Roster::new(HOST, Millis::new(1000))
 }
 
-fn heartbeat(uptime: u32, uid_hash: UidHash, api_hash: u16) -> ChorusMessage<'static> {
+pub(crate) fn heartbeat(uptime: u32, uid_hash: UidHash, api_hash: u16) -> ChorusMessage<'static> {
     ChorusMessage::Heartbeat(Heartbeat {
         fixed: false,
         uptime: Uptime::new(U23::new(uptime).unwrap()),
@@ -366,10 +367,19 @@ fn allocate(uid: UniqueId, preferred: Option<NodeId>) -> Vec<u8> {
     .to_vec()
 }
 
-/// The node id the allocator's answer gives, checking it is `set_node_id` to All for `uid`.
+/// The node id the answer of the allocator on [HOST] gives, checking it is `set_node_id` to All for `uid`.
 fn given(transmit: Option<ww_chorus::discovery::Transmit<'_>>, uid: UniqueId) -> Option<NodeId> {
+    given_by(HOST, transmit, uid)
+}
+
+/// [given] by the allocator on `host`.
+fn given_by(
+    host: NodeId,
+    transmit: Option<ww_chorus::discovery::Transmit<'_>>,
+    uid: UniqueId,
+) -> Option<NodeId> {
     let transmit = transmit?;
-    assert_eq!(transmit.source, Source::Node(HOST));
+    assert_eq!(transmit.source, Source::Node(host));
     assert_eq!(transmit.destination, Destination::All);
     let ChorusMessage::Call {
         target: ChorusTarget::Item { item, .. },
@@ -389,13 +399,41 @@ fn given(transmit: Option<ww_chorus::discovery::Transmit<'_>>, uid: UniqueId) ->
 fn ask(
     allocator: &mut IdAllocator<N>,
     roster: &mut Roster<N>,
+    now: DeviceMicros<u64>,
     uid: UniqueId,
     preferred: Option<NodeId>,
 ) -> Option<NodeId> {
     let bytes = allocate(uid, preferred);
     let message = ChorusMessage::from_ww_bytes(&bytes).unwrap();
     let mut buf = [0u8; 96];
-    given(allocator.handle(&message, roster, &mut buf), uid)
+    given(allocator.handle(now, &message, roster, &mut buf), uid)
+}
+
+/// The board `uid` sends a heartbeat from `from`.
+fn hear(
+    allocator: &mut IdAllocator<N>,
+    now: DeviceMicros<u64>,
+    from: NodeId,
+    uid: UniqueId,
+) -> Option<UniqueId> {
+    let ChorusMessage::Heartbeat(heartbeat) = heartbeat(1, uid.hash(), 0) else {
+        unreachable!("it makes one")
+    };
+    allocator.heard(now, from, &heartbeat)
+}
+
+/// [ask], and the board sends a heartbeat from the id it gets.
+fn take_id(
+    allocator: &mut IdAllocator<N>,
+    roster: &mut Roster<N>,
+    now: DeviceMicros<u64>,
+    uid: UniqueId,
+    preferred: Option<NodeId>,
+) -> Option<NodeId> {
+    let node = ask(allocator, roster, now, uid, preferred)?;
+    hear(allocator, now, node, uid);
+    assert_eq!(allocator.node_of(uid), Some(node));
+    Some(node)
 }
 
 #[test]
@@ -403,64 +441,45 @@ fn the_allocator_keeps_a_board_on_its_id_and_hands_out_free_ones_from_the_top() 
     let mut roster = roster();
     let mut table = IdAllocator::<N>::new(HOST);
     let (a, b, c) = (unique_id(1), unique_id(2), unique_id(3));
-    assert_eq!(
-        ask(&mut table, &mut roster, a, None),
-        Some(node(62)),
-        "63 is the host's"
-    );
-    assert_eq!(
-        ask(&mut table, &mut roster, a, Some(node(4))),
-        Some(node(62)),
-        "the table first"
-    );
-    assert_eq!(
-        ask(&mut table, &mut roster, b, Some(node(4))),
-        Some(node(4)),
-        "then the preferred id"
-    );
-    assert_eq!(
-        ask(&mut table, &mut roster, c, Some(node(4))),
-        Some(node(61)),
-        "4 is b's"
-    );
-    assert_eq!(
-        ask(&mut table, &mut roster, c, Some(node(63))),
-        Some(node(61))
-    );
-    assert_eq!(table.node_of(b), Some(node(4)));
+    let steps = [
+        (a, None, 62, "63 is the host's"),
+        (a, Some(node(4)), 62, "the table first"),
+        (b, Some(node(4)), 4, "then the preferred id"),
+        (c, Some(node(4)), 61, "4 is b's"),
+        (c, Some(node(63)), 61, "the table first"),
+    ];
+    for (uid, preferred, expected, why) in steps {
+        let taken = take_id(&mut table, &mut roster, ms(0), uid, preferred);
+        assert_eq!(taken, Some(node(expected)), "{why}");
+    }
     assert_eq!(
         table.entries().collect::<Vec<_>>(),
         [(node(4), b), (node(61), c), (node(62), a)]
     );
 
     // a static node on 60, and another on 59 that went offline: neither is handed out while a free one is left
+    let now = ms(4000);
     roster.handle(ms(0), Source::Node(node(60)), &heartbeat(1, UidHash(1), 0));
     roster.handle(ms(0), Source::Node(node(59)), &heartbeat(1, UidHash(2), 0));
-    roster.handle(
-        ms(4000),
-        Source::Node(node(60)),
-        &heartbeat(5, UidHash(1), 0),
-    );
-    while roster.poll(ms(4000)).is_some() {}
+    roster.handle(now, Source::Node(node(60)), &heartbeat(5, UidHash(1), 0));
+    while roster.poll(now).is_some() {}
     assert!(!roster.get(node(59)).unwrap().online);
     let d = unique_id(4);
     assert_eq!(
-        ask(&mut table, &mut roster, d, Some(node(60))),
+        take_id(&mut table, &mut roster, now, d, Some(node(60))),
         Some(node(58))
     );
 
     // the table's id of a board is not given back while another board is heard on it
-    roster.handle(
-        ms(4000),
-        Source::Node(node(62)),
-        &heartbeat(1, UidHash(9), 0),
+    roster.handle(now, Source::Node(node(62)), &heartbeat(1, UidHash(9), 0));
+    assert_eq!(
+        take_id(&mut table, &mut roster, now, a, None),
+        Some(node(57))
     );
-    assert_eq!(ask(&mut table, &mut roster, a, None), Some(node(57)));
-    assert_eq!(table.node_of(a), Some(node(57)));
 
     // full: ids of offline nodes go last, then none
     for byte in 10..=200u8 {
-        if ask(&mut table, &mut roster, unique_id(byte), None).is_none() {
+        if take_id(&mut table, &mut roster, now, unique_id(byte), None).is_none() {
             break;
         }
     }
@@ -475,27 +494,216 @@ fn the_allocator_keeps_a_board_on_its_id_and_hands_out_free_ones_from_the_top() 
 }
 
 #[test]
+fn a_board_gets_into_the_table_with_its_own_heartbeat_only() {
+    let mut roster = roster();
+    let mut table = IdAllocator::<N>::new(HOST);
+    let (a, b) = (unique_id(1), unique_id(2));
+    assert_eq!(ask(&mut table, &mut roster, ms(0), a, None), Some(node(62)));
+    assert_eq!(table.entries().count(), 0);
+    assert!(table.is_given(ms(0), node(62)));
+    // the same answer again, and another id for another board
+    assert_eq!(ask(&mut table, &mut roster, ms(0), a, None), Some(node(62)));
+    assert_eq!(ask(&mut table, &mut roster, ms(0), b, None), Some(node(61)));
+
+    assert_eq!(hear(&mut table, ms(1), node(62), b), None, "b's is 61");
+    assert_eq!(hear(&mut table, ms(1), node(60), a), None, "a's is 62");
+    assert_eq!(hear(&mut table, ms(1), node(62), a), Some(a));
+    assert_eq!(table.entries().collect::<Vec<_>>(), [(node(62), a)]);
+
+    // asking again doesn't keep b's place
+    assert_eq!(
+        ask(&mut table, &mut roster, ms(4_999), b, None),
+        Some(node(61))
+    );
+    assert_eq!(hear(&mut table, ms(5_000), node(61), b), None, "too late");
+    assert!(!table.is_given(ms(5_000), node(61)));
+    assert!(table.is_given(ms(5_000), node(62)), "a stays");
+}
+
+#[test]
+fn boards_beyond_the_places_wait_and_those_of_the_table_do_not() {
+    let mut roster = roster();
+    let mut table = IdAllocator::<N>::new(HOST);
+    let known = unique_id(100);
+    assert!(table.insert(known, node(9)));
+    for byte in 1..=8 {
+        let taken = ask(&mut table, &mut roster, ms(0), unique_id(byte), None);
+        assert!(taken.is_some(), "place {byte}");
+    }
+    let ninth = unique_id(9);
+    assert_eq!(ask(&mut table, &mut roster, ms(1), ninth, None), None);
+    let taken = ask(&mut table, &mut roster, ms(1), known, None);
+    assert_eq!(taken, Some(node(9)), "it needs no place");
+
+    // one board is heard: its place is free
+    hear(&mut table, ms(2), node(62), unique_id(1));
+    let taken = ask(&mut table, &mut roster, ms(2), ninth, None);
+    assert_eq!(taken, Some(node(54)), "below the others'");
+}
+
+#[test]
+fn ids_of_other_hosts_are_not_handed_out() {
+    let mut roster = roster();
+    let mut table = IdAllocator::<N>::new(HOST);
+    table.set_hosts([node(62), node(60)]);
+    let a = unique_id(1);
+    let taken = take_id(&mut table, &mut roster, ms(0), a, Some(node(60)));
+    assert_eq!(taken, Some(node(61)));
+    // the hosts may come back on their ids: these go last
+    table.set_hosts([]);
+    let b = unique_id(2);
+    let taken = take_id(&mut table, &mut roster, ms(0), b, Some(node(62)));
+    assert_eq!(taken, Some(node(59)));
+    let others = (3..=200u8).map_while(|byte| {
+        let uid = unique_id(byte);
+        take_id(&mut table, &mut roster, ms(0), uid, None)
+    });
+    let others: Vec<_> = others.collect();
+    assert_eq!(others.len(), 60, "1..=62 but those of a and b");
+    assert_eq!(others[58..], [node(62), node(60)]);
+}
+
+/// The next host starts on it.
+#[test]
+fn the_id_every_host_starts_on_is_never_handed_out() {
+    // a host on another id
+    let mut roster = Roster::<N>::new(node(10), Millis::new(1000));
+    let mut table = IdAllocator::<N>::new(node(10));
+    let a = unique_id(1);
+    let bytes = allocate(a, Some(DEFAULT_HOST_NODE));
+    let message = ChorusMessage::from_ww_bytes(&bytes).unwrap();
+    let mut buf = [0u8; 96];
+    let answer = table.handle(ms(0), &message, &mut roster, &mut buf);
+    assert_eq!(given_by(node(10), answer, a), Some(node(62)));
+    assert!(table.insert(a, DEFAULT_HOST_NODE), "a person may give it");
+}
+
+#[test]
+fn an_id_a_person_gives_gets_into_the_table_with_the_boards_heartbeat() {
+    let mut roster = roster();
+    let mut table = IdAllocator::<N>::new(HOST);
+    let (a, b) = (unique_id(1), unique_id(2));
+    assert!(table.insert(a, node(9)));
+    for refused in [node(0), HOST, node(64)] {
+        assert!(!table.expect(ms(0), a, refused, &roster));
+    }
+    assert!(table.expect(ms(0), a, node(20), &roster));
+    assert_eq!(table.node_of(a), Some(node(9)), "it may refuse");
+    let taken = ask(&mut table, &mut roster, ms(0), b, Some(node(20)));
+    assert_eq!(taken, Some(node(62)), "20 is a's soon");
+
+    // refused: nothing is left of it
+    table.withdraw(a);
+    assert!(!table.is_given(ms(0), node(20)));
+    assert_eq!(hear(&mut table, ms(1), node(20), a), None);
+    assert_eq!(table.node_of(a), Some(node(9)));
+
+    assert!(table.expect(ms(2), a, node(20), &roster));
+    assert_eq!(hear(&mut table, ms(1_800), node(20), a), Some(a));
+    assert_eq!(table.entries().collect::<Vec<_>>(), [(node(20), a)]);
+}
+
+/// A host on several buses gets the heartbeat that confirms a board from each of them.
+#[test]
+fn the_copies_of_a_heartbeat_confirm_a_board_once() {
+    for copies in [2, 3] {
+        let mut roster = roster();
+        let mut table = IdAllocator::<N>::new(HOST);
+        let (a, b) = (unique_id(1), unique_id(2));
+        let id = ask(&mut table, &mut roster, ms(0), a, None).unwrap();
+        let told = (0..copies).filter_map(|_| hear(&mut table, ms(100), id, a));
+        assert_eq!(told.collect::<Vec<_>>(), [a]);
+        assert_eq!(table.entries().collect::<Vec<_>>(), [(id, a)]);
+
+        // it is given another one: the copies of its heartbeat from the old id take nothing back
+        assert!(table.expect(ms(200), a, node(20), &roster));
+        for _ in 0..copies {
+            assert_eq!(hear(&mut table, ms(201), id, a), None);
+        }
+        assert_eq!(hear(&mut table, ms(1_200), node(20), a), Some(a));
+        assert_eq!(hear(&mut table, ms(1_201), id, a), None);
+        assert_eq!(table.entries().collect::<Vec<_>>(), [(node(20), a)]);
+        assert_ne!(
+            ask(&mut table, &mut roster, ms(1_300), b, None),
+            Some(node(20))
+        );
+    }
+}
+
+/// With a heartbeat each 5 s a board listens for up to 7.8 s before it uses a fixed id.
+#[test]
+fn a_board_with_a_slow_heartbeat_has_longer_to_be_heard() {
+    let period = Millis::new(5_000);
+    assert_eq!(unconfirmed_for(Millis::new(1000)), UNCONFIRMED_FOR);
+    assert_eq!(unconfirmed_for(period).get(), 8_762_140);
+    let mut roster = Roster::<N>::new(HOST, period);
+    let mut table = IdAllocator::<N>::new(HOST);
+    let (a, b) = (unique_id(1), unique_id(2));
+    assert!(table.expect(ms(0), a, node(20), &roster));
+    assert_eq!(hear(&mut table, ms(8_762), node(20), a), Some(a));
+    assert_eq!(ask(&mut table, &mut roster, ms(0), b, None), Some(node(62)));
+    assert_eq!(hear(&mut table, ms(8_763), node(62), b), None, "too late");
+}
+
+/// [equal_hashes], the lower unique id first.
+fn low_and_high() -> (UniqueId, UniqueId) {
+    let (a, b) = equal_hashes();
+    if a < b { (a, b) } else { (b, a) }
+}
+
+#[test]
 fn a_conflict_moves_the_board_the_table_doesnt_have_on_that_id() {
     let mut roster = roster();
     let mut table = IdAllocator::<N>::new(HOST);
-    let (low, high) = (unique_id(1), unique_id(2));
+    let (low, high) = low_and_high();
     let mut buf = [0u8; 96];
+    for id in [5, 7] {
+        let heartbeat = heartbeat(1, low.hash(), 0);
+        roster.handle(ms(0), Source::Node(node(id)), &heartbeat);
+    }
     assert!(table.insert(high, node(5)));
     let moved = given(
-        table.resolve(node(5), [low, high], &mut roster, &mut buf),
+        table.resolve(ms(0), node(5), [low, high], &mut roster, &mut buf),
         low,
     );
     assert_eq!(moved, Some(node(62)));
     assert_eq!(table.node_of(high), Some(node(5)));
+    assert_eq!(table.node_of(low), None, "not heard there yet");
+    assert_eq!(hear(&mut table, ms(1), node(62), low), Some(low));
+    assert_eq!(table.node_of(low), Some(node(62)));
 
     // neither in the table: the lower unique id keeps it
     let mut table = IdAllocator::<N>::new(HOST);
     let moved = given(
-        table.resolve(node(7), [high, low], &mut roster, &mut buf),
+        table.resolve(ms(0), node(7), [high, low], &mut roster, &mut buf),
         high,
     );
     assert_eq!(moved, Some(node(62)));
     assert_eq!(table.node_of(low), Some(node(7)));
+}
+
+#[test]
+fn a_conflict_no_heartbeat_agrees_with_moves_nobody() {
+    let mut roster = roster();
+    let mut table = IdAllocator::<N>::new(HOST);
+    let (there, forged) = (unique_id(1), unique_id(2));
+    assert_ne!(there.hash(), forged.hash());
+    assert!(table.insert(there, node(5)));
+    let mut buf = [0u8; 96];
+    let mut is_moved = |roster: &mut Roster<N>, uids| {
+        let moved = table.resolve(ms(4_000), node(5), uids, roster, &mut buf);
+        let is_moved = moved.is_some();
+        assert_eq!(table.entries().collect::<Vec<_>>(), [(node(5), there)]);
+        is_moved
+    };
+    let uids = [there, forged];
+    assert!(!is_moved(&mut roster, uids), "nobody is heard on it");
+    let from = Source::Node(node(5));
+    roster.handle(ms(0), from, &heartbeat(1, there.hash(), 0));
+    assert!(!is_moved(&mut roster, uids), "one hash is another");
+    assert!(!is_moved(&mut roster, [forged, there]));
+    while roster.poll(ms(4_000)).is_some() {}
+    assert!(!is_moved(&mut roster, uids), "it is offline");
 }
 
 /// A bus in memory: the host (roster and allocator) and nodes running [NodeDiscovery], every message delivered to
@@ -603,12 +811,15 @@ impl Bus {
         if to_host {
             let mut buf = [0u8; 128];
             let mut answers = Vec::new();
+            if let (Source::Node(from), ChorusMessage::Heartbeat(heartbeat)) = (source, &message) {
+                self.table.heard(now, from, heartbeat);
+            }
             match self.roster.handle(now, source, &message) {
                 Some(RosterEvent::Conflict { node, unique_ids }) => {
                     self.events.push(RosterEvent::Conflict { node, unique_ids });
                     if let Some(t) =
                         self.table
-                            .resolve(node, unique_ids, &mut self.roster, &mut buf)
+                            .resolve(now, node, unique_ids, &mut self.roster, &mut buf)
                     {
                         answers.push(t.bytes.to_vec());
                     }
@@ -618,7 +829,7 @@ impl Bus {
                 None => {}
             }
             if destination == Destination::Allocator
-                && let Some(t) = self.table.handle(&message, &mut self.roster, &mut buf)
+                && let Some(t) = self.table.handle(now, &message, &mut self.roster, &mut buf)
             {
                 answers.push(t.bytes.to_vec());
             }
@@ -695,6 +906,35 @@ fn nodes_plugged_in_without_ids_get_distinct_ids_and_leave_when_unplugged() {
     bus.run(3_000);
     assert_eq!(bus.id_of(back), Some(gone));
     assert_eq!(bus.roster.online().count(), 7);
+}
+
+/// Anybody can ask for node ids, in the name of boards that don't exist: they take no id for longer than 5 s, and none
+/// of a board that is known.
+#[test]
+fn a_thousand_false_requests_keep_no_board_from_its_id() {
+    let mut bus = Bus::new();
+    let known = bus.plug(unique_id(1), None);
+    bus.run(3_000);
+    let known_id = bus.id_of(known).expect("allocated");
+    bus.unplug(known);
+
+    let known = bus.plug(unique_id(1), None);
+    let new = bus.plug(unique_id(2), None);
+    for i in 0..1_000_u32 {
+        let mut uid = [0xff; 16];
+        uid[..4].copy_from_slice(&i.to_le_bytes());
+        let request = allocate(UniqueId(uid), None);
+        let from = Source::Anonymous(PseudoId(i));
+        bus.deliver(None, from, Destination::Allocator, &request);
+        bus.run(4);
+    }
+    assert_eq!(bus.id_of(known), Some(known_id), "in the flood");
+    bus.run(8_000);
+    let new_id = bus.id_of(new).expect("after the flood");
+    let mut table: Vec<_> = bus.table.entries().map(|(_, uid)| uid).collect();
+    table.sort();
+    assert_eq!(table, [unique_id(1), unique_id(2)], "real boards only");
+    assert_eq!(bus.table.node_of(unique_id(2)), Some(new_id));
 }
 
 /// Two unique ids with one hash: the case heartbeats can't tell.

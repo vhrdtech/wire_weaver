@@ -316,10 +316,10 @@ check-core:
     # check ww_device with features used on embedded targets
     @cargo check -p ww_device --features=defmt,embassy-time,timed
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus
-    @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting,arming,send-limit
+    @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting,arming,send-limit,lock
     @cargo check -p ww_device --features=defmt,embassy-time,arming
     @cargo check -p ww_device --features=defmt,mounts --target thumbv6m-none-eabi
-    @cargo check -p ww_device --features=defmt,embassy-time,timed,waiting,arming,send-limit
+    @cargo check -p ww_device --features=defmt,embassy-time,timed,waiting,arming,send-limit,lock
     @cargo check -p ww_device --features=defmt,embassy-net,ws,udp
     # firmware's client: its routes, and a bus node that asks others, on a core without compare-and-swap (CLT-127, CLT-130)
     @cargo check -p ww_device -p ww_stream --features ww_device/client-streams,ww_device/embassy-time,ww_device/defmt,portable-atomic/critical-section --target thumbv6m-none-eabi
@@ -331,6 +331,7 @@ check-core:
     @cargo check -p ww_device --features schedule,redundant,client,urgent
     @cargo check -p ww_device --features slot-servo,redundant,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features tx-waits,defmt --target thumbv6m-none-eabi
+    @cargo check -p ww_device --features time-limits,redundant,defmt --target thumbv6m-none-eabi
     # an API built at start: the registry, the sketch over it, and the C interface as its static library is built (SRV-123)
     @cargo check -p ww_registry -p ww_sketch --features ww_registry/defmt,ww_sketch/no-cas --target thumbv6m-none-eabi
     @cargo check -p ww_registry_c --features port-lock,panic-handler --target thumbv6m-none-eabi

@@ -33,9 +33,22 @@ static BUS: Table = Table {
         gid: AXIS,
         base: &[id(1), id(0)],
         each: &[],
+        lasting: &[],
     }],
     groups: &[],
     sync_points: &[&[&[id(1), id(0)]]],
+};
+
+/// The machine's fan as the role.
+static FAN_BUS: Table = Table {
+    roles: &[Role {
+        gid: AXIS,
+        base: &[id(4)],
+        each: &[],
+        lasting: &[],
+    }],
+    groups: &[],
+    sync_points: &[],
 };
 
 const SYNC: ChorusMessage<'static> = ChorusMessage::Sync {
@@ -132,6 +145,35 @@ fn a_timed_request_of_the_bus_is_dropped_and_answered() {
     assert_eq!(advance(0), ["axis[0].jog"]);
     push(&wire, 1, request(&disarm(4, AXIS_0, A, End::Closed)));
     assert_eq!(advance(0), ["axis[0].speed 0"]);
+}
+
+/// A stop to all boards asks for no reply and needs no program; the lock of the machine (CBUS-26) lets it through.
+#[test]
+fn a_locked_machine_takes_a_stop_from_the_bus() {
+    let arms: &'static MachineArms = leak(MachineArms::new(AsyncMachine::TABLE));
+    let mut machine = AsyncMachine::new(arms);
+    machine.lock();
+    let (wire, clock) = (SharedWire::default(), HandClock::new());
+    let bus = leak(Node::<1, 1, 64, 4>::new(&FAN_BUS));
+    let mut server = bare_server(&wire, &clock)
+        .with_chorus(bus, shared_time(&clock))
+        .with_arming(arms);
+    wire.borrow_mut().up = true;
+    let off = ChorusMessage::Write {
+        seq: UNib32(0),
+        target: ChorusTarget::Item {
+            trait_gid: AXIS,
+            item: id(1),
+        },
+        data: TailBytes(&[0]),
+    };
+    push(&wire, NODE, on_bus(&off));
+    loop {
+        let ready = poll(pin!(server.wait()));
+        let Poll::Ready(ready) = ready else { break };
+        finish(server.handle(ready, &mut machine), &clock);
+    }
+    assert_eq!(machine.ran(), ["fan.on false"]);
 }
 
 /// A sync runs its commits one after the other: the end of an arming between two of them takes the rest.

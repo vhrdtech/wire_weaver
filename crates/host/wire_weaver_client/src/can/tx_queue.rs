@@ -16,7 +16,7 @@ use ww_link::CanForm;
 use ww_link::can::{CanTransmitter, PRIORITY_LEVELS, may_overtake};
 use ww_tap::Dir;
 
-use super::{CanFrame, CanInterface, Routes, Watch, record_frame};
+use super::{CanFrame, CanInterface, Routes, SourceId, Watch, record_frame};
 
 /// Messages waiting at once, of the urgent priorities and of the others each: a full queue of batched ones doesn't
 /// hold an urgent one back. More senders wait.
@@ -247,6 +247,11 @@ pub(super) async fn send_frames<I: CanInterface, F: CanForm>(
     };
     loop {
         let message = messages.next().await;
+        // between two messages: the frames of one come from one node
+        let own = SourceId::Node(out.routes.own());
+        if out.transmitter.source() != own {
+            out.transmitter.set_source(own);
+        }
         if let Err(Stopped) = out.send(message, &messages).await {
             return;
         }

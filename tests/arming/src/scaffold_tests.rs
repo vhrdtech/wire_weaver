@@ -18,6 +18,7 @@ fn scaffold(omit: &[&str]) -> String {
         observe_cells: vec![],
         observe_samples: true,
         holds: true,
+        lock: false,
         introspect: String::new(),
         introspect_compression: String::new(),
     };

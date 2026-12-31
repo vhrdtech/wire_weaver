@@ -1502,6 +1502,14 @@
       "note": "the heartbeat of a node whose id is fixed (CBUS-17): the bit above the uptime's 23"
     },
     {
+      "name": "chorus.host",
+      "type": "ChorusMessage",
+      "value": {"Host": {"allocator": true, "time_leader": false, "starting": false, "reserved": 0, "uptime": 3600, "host": 305441741}},
+      "bytes": "d8000e10cdab3412",
+      "gaps": {"dynamic": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail)", "explain": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "python": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model", "c": "ww_chorus's ChorusMessage is the bus message envelope, not a type of an API in the model"},
+      "note": "the announcement of a host that hands out node ids (CBUS-27): up 1 h; 64 bits, one classic CAN frame"
+    },
+    {
       "name": "chorus.time_sync",
       "type": "ChorusMessage",
       "value": {"TimeSync": {"seq": 5, "quality": 6, "prev": 1798000000123456}},

@@ -219,6 +219,10 @@ Without a time leader, the nodes stay in their slots by their own clocks for up 
 The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
 slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.
 
+A node with a [limit on time steps](can.md#whose-time-a-node-takes) leaves its slots while it refuses the leader's time,
+because the others may go by it. After a takeover from a leader that went, and after the node was away, it takes any time and
+returns to its slots as without a limit.
+
 A node with a better time of its own, from a sync line or a host, sends in its slots by the bus's time until it takes over.
 Then it waits for 3.2 s until the others have its time, with the default period of the time sync.
 

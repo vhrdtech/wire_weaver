@@ -12,6 +12,7 @@ description = "Test APIs of tests/chorus: a joint and a torso board on the bus o
 # Two boards in one crate: one root per module, each with its own wire version (EVO-37)
 [package.metadata.wire_weaver.roots]
 "joint_board::JointBoard" = "w1.0"
+"locked_board::LockedBoard" = "w1.0"
 "torso::Torso" = "w1.0"
 
 [features]

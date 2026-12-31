@@ -223,6 +223,7 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
                     .then_some(args.ext.staged_elements),
                 hold_elements: (args.ext.hold_elements != 0).then_some(args.ext.hold_elements),
                 holds: args.ext.holds.unwrap_or(true),
+                lock: args.ext.lock,
                 observe_cells: args
                     .ext
                     .observe_cells

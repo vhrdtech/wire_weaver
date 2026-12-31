@@ -69,7 +69,8 @@ pub fn set_node_id(
     )
 }
 
-/// [ww_chorus_api::BusNode::set_bit_rate], sent to All: the node with `unique_id` takes `rates`.
+/// [ww_chorus_api::BusNode::set_bit_rate], sent to All: the node with `unique_id` tries `rates`, until
+/// [keep_bit_rate].
 pub fn set_bit_rate(
     seq: UNib32,
     unique_id: UniqueId,
@@ -79,6 +80,21 @@ pub fn set_bit_rate(
     call(
         seq,
         bus_node::SET_BIT_RATE,
+        &SetBitRateArgs { unique_id, rates },
+        buf,
+    )
+}
+
+/// [ww_chorus_api::BusNode::keep_bit_rate], sent to All at the new bit rates: the node with `unique_id` keeps `rates`.
+pub fn keep_bit_rate(
+    seq: UNib32,
+    unique_id: UniqueId,
+    rates: BusBitRates,
+    buf: &mut [u8],
+) -> Option<&[u8]> {
+    call(
+        seq,
+        bus_node::KEEP_BIT_RATE,
         &SetBitRateArgs { unique_id, rates },
         buf,
     )

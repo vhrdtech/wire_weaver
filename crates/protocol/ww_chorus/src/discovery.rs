@@ -29,7 +29,8 @@
 //! - **Roll call:** a node with a node id answers [BusNode::info](ww_chorus_api::BusNode) after a random wait of up to
 //!   65 ms, so that two boards on one node id don't answer at once.
 //! - **Configuration by unique id:** `set_node_id` and `set_bit_rate` to All are taken by the node they name, with
-//!   or without a node id.
+//!   or without a node id. New bit rates are on trial: after [SWITCH_TRIAL] without a `keep_bit_rate`, and after a
+//!   restart, the node is back at the old ones, so a wrong bit rate cuts no node off for good.
 //! - **Bit-rate switch of the whole bus:** `switch_bit_rate` in a timed request stages it and changes nothing. A node
 //!   that got a commit too (`switch_step`) switches at that time, on trial: it returns to its old bit rates after
 //!   [SWITCH_TRIAL] unless it is told to keep the new ones, so a node that switched alone comes back by itself.
@@ -172,10 +173,11 @@ pub enum Event {
     /// Another board uses the node's fixed id: the node is silent until a person gives it one. Show it on the fault
     /// lamp ([NodeDiscovery::conflict]), and leave the id kept over reboots.
     IdConflict(NodeId),
-    /// Take these bit rates, unless the node is at them already, and keep them over reboots: told alone
-    /// ([ww_chorus_api::BusNode::set_bit_rate]), or at the end of a switch of the whole bus.
+    /// Take these bit rates, unless the node is at them already, and keep them over reboots: at the end of a trial,
+    /// alone ([ww_chorus_api::BusNode::keep_bit_rate]) or with the whole bus.
     SetBitRate(BusBitRates),
-    /// Take these bit rates with the whole bus, on trial: don't keep them over reboots.
+    /// Take these bit rates on trial, alone ([ww_chorus_api::BusNode::set_bit_rate]) or with the whole bus: don't keep
+    /// them over reboots.
     TryBitRate(BusBitRates),
     /// The trial failed: take back the bit rates kept over reboots.
     ReturnBitRate,
@@ -219,6 +221,9 @@ const NO_SUCH_SWITCH: &[u8] = b"\x0dno such bit-rate switch\x7a";
 /// As [NODE_ID_OUT_OF_RANGE].
 const SWITCH_RUNS: &[u8] = b"\x0danother bit-rate switch runs\x4b";
 
+/// [SWITCH_TRIAL] in µs.
+const TRIAL: u64 = SWITCH_TRIAL.get() as u64 * 1000;
+
 #[derive(Copy, Clone, Debug)]
 enum ReplyKind {
     Info,
@@ -255,7 +260,7 @@ enum Id {
     Conflict(NodeId),
 }
 
-/// Where a node stands in a bit-rate switch of the whole bus, which its shared time `t` names.
+/// Where a node stands in a bit-rate switch: of the whole bus, which its shared time `t` names, or alone.
 #[derive(Copy, Clone, Debug)]
 enum Switch {
     Idle,
@@ -274,6 +279,15 @@ enum Switch {
     /// Kept: a repeated keep, whose first answer was lost, gets the same answer
     Kept {
         t: UnixMicros<u64>,
+    },
+    /// Alone at these bit rates until `until`, raw µs since boot
+    TrialAlone {
+        rates: BusBitRates,
+        until: u64,
+    },
+    /// As [Switch::Kept]
+    KeptAlone {
+        rates: BusBitRates,
     },
 }
 
@@ -535,6 +549,7 @@ impl<'a> NodeDiscovery<'a> {
         let answer = if matches!(
             self.switch,
             Switch::Trial { .. }
+                | Switch::TrialAlone { .. }
                 | Switch::Staged {
                     committed: true,
                     ..
@@ -557,6 +572,41 @@ impl<'a> NodeDiscovery<'a> {
             ReplyKind::Done
         };
         self.reply(now, source, seq, answer);
+    }
+
+    /// Tries `rates` alone, from `now` on: what to answer, and what the node is told to do. A switch of the whole bus
+    /// that it only staged is forgotten: its commit is refused then, which calls it off for all.
+    fn try_alone(
+        &mut self,
+        now: DeviceMicros<u64>,
+        rates: BusBitRates,
+    ) -> (ReplyKind, Option<Event>) {
+        match self.switch {
+            _ if !(self.config.can_run_at)(rates) => (ReplyKind::BitRateNotSupported, None),
+            Switch::Trial { .. }
+            | Switch::Staged {
+                committed: true, ..
+            } => (ReplyKind::SwitchRuns, None),
+            // the request came again: its trial goes on
+            Switch::TrialAlone { rates: tried, .. } if tried == rates => (ReplyKind::Done, None),
+            _ => {
+                let until = now.raw() + TRIAL;
+                self.switch = Switch::TrialAlone { rates, until };
+                (ReplyKind::Done, Some(Event::TryBitRate(rates)))
+            }
+        }
+    }
+
+    /// Keeps `rates`, which it tries alone: what to answer, and what the node is told to do.
+    fn keep_alone(&mut self, rates: BusBitRates) -> (ReplyKind, Option<Event>) {
+        match self.switch {
+            Switch::TrialAlone { rates: tried, .. } if tried == rates => {
+                self.switch = Switch::KeptAlone { rates };
+                (ReplyKind::Done, Some(Event::SetBitRate(rates)))
+            }
+            Switch::KeptAlone { rates: kept } if kept == rates => (ReplyKind::Done, None),
+            _ => (ReplyKind::NoSuchSwitch, None),
+        }
     }
 
     /// Takes a step of the switch at `at`: what to answer, and what the node is told to do.
@@ -591,9 +641,10 @@ impl<'a> NodeDiscovery<'a> {
         }
     }
 
-    /// What a bit-rate switch of the whole bus tells the node to do now: to try the new bit rates once the shared
-    /// time reached that of a committed switch, and to return from them after [SWITCH_TRIAL] without a keep. A
-    /// switch that is not committed by its time, or whose time comes with the shared clock lost, is forgotten.
+    /// What a bit-rate switch tells the node to do now: to try the new bit rates once the shared time reached that of a
+    /// committed switch of the whole bus, and to return from them, or from those it tries alone, after [SWITCH_TRIAL]
+    /// without a keep. A switch that is not committed by its time, or whose time comes with the shared clock lost, is
+    /// forgotten.
     pub fn due(&mut self, now: DeviceMicros<u64>, shared: SharedTime) -> Option<Event> {
         match self.switch {
             Switch::Staged {
@@ -605,7 +656,7 @@ impl<'a> NodeDiscovery<'a> {
                 match reached {
                     Some(false) => None,
                     Some(true) if committed => {
-                        let until = now.raw() + u64::from(SWITCH_TRIAL.get()) * 1000;
+                        let until = now.raw() + TRIAL;
                         self.switch = Switch::Trial { t, rates, until };
                         Some(Event::TryBitRate(rates))
                     }
@@ -615,11 +666,17 @@ impl<'a> NodeDiscovery<'a> {
                     }
                 }
             }
-            Switch::Trial { until, .. } if now.raw() >= until => {
+            Switch::Trial { until, .. } | Switch::TrialAlone { until, .. }
+                if now.raw() >= until =>
+            {
                 self.switch = Switch::Idle;
                 Some(Event::ReturnBitRate)
             }
-            Switch::Trial { .. } | Switch::Idle | Switch::Kept { .. } => None,
+            Switch::Trial { .. }
+            | Switch::TrialAlone { .. }
+            | Switch::Idle
+            | Switch::Kept { .. }
+            | Switch::KeptAlone { .. } => None,
         }
     }
 
@@ -633,8 +690,10 @@ impl<'a> NodeDiscovery<'a> {
                     .map_or(0, |now| t.raw().saturating_sub(now.raw()));
                 Some(Micros::new(left - left / 512))
             }
-            Switch::Trial { until, .. } => Some(Micros::new(until.saturating_sub(now.raw()))),
-            Switch::Idle | Switch::Kept { .. } => None,
+            Switch::Trial { until, .. } | Switch::TrialAlone { until, .. } => {
+                Some(Micros::new(until.saturating_sub(now.raw())))
+            }
+            Switch::Idle | Switch::Kept { .. } | Switch::KeptAlone { .. } => None,
         }
     }
 
@@ -743,7 +802,8 @@ impl<'a> NodeDiscovery<'a> {
                 };
                 self.set_node_id(now, source, seq, kept)
             }
-            bus_node::SET_BIT_RATE => {
+            // the same arguments
+            bus_node::SET_BIT_RATE | bus_node::KEEP_BIT_RATE => {
                 let Ok(args) = SetBitRateArgs::from_ww_bytes(args) else {
                     self.reply(now, source, seq, ReplyKind::ArgsDesFailed);
                     return None;
@@ -754,13 +814,12 @@ impl<'a> NodeDiscovery<'a> {
                 if !self.may_change(now, source, seq) {
                     return None;
                 }
-                if !(self.config.can_run_at)(args.rates) {
-                    self.reply(now, source, seq, ReplyKind::BitRateNotSupported);
-                    return None;
-                }
-                self.switch = Switch::Idle;
-                self.reply(now, source, seq, ReplyKind::Done);
-                Some(Event::SetBitRate(args.rates))
+                let (answer, event) = match item {
+                    bus_node::SET_BIT_RATE => self.try_alone(now, args.rates),
+                    _ => self.keep_alone(args.rates),
+                };
+                self.reply(now, source, seq, answer);
+                event
             }
             bus_node::SWITCH_BIT_RATE => {
                 // the whole bus switches at one time, or a node is cut off

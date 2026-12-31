@@ -12,6 +12,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A device can be locked against lasting changes, off by default (CBUS-26). See `wire_weaver`, `wire_weaver_core`, `ww_chorus`, `ww_device`.
+- Breaking: a node's bit rate set alone is undone after 4 s unless confirmed (CBUS-25, EVO-121). See `ww_chorus_api`, `wire_weaver_client`.
+- A node can take the bus's time from listed leaders only, and refuse large steps (CBUS-25). See `ww_chorus`, `ww_device`.
 
 ## [0.32.0] - 2026-12-31
 

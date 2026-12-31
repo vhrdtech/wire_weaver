@@ -19,6 +19,8 @@ pub mod bus_node {
     pub const SWITCH_BIT_RATE: u32 = 3;
     /// [BusNode::switch_step](super::super::BusNode::switch_step).
     pub const SWITCH_STEP: u32 = 4;
+    /// [BusNode::keep_bit_rate](super::super::BusNode::keep_bit_rate).
+    pub const KEEP_BIT_RATE: u32 = 5;
 }
 
 /// The items of [Allocator] by resource index (a raw protocol field).
@@ -42,7 +44,7 @@ pub struct SetNodeIdArgs {
     pub origin: IdOrigin,
 }
 
-/// [BusNode::set_bit_rate]'s arguments.
+/// [BusNode::set_bit_rate]'s arguments, and those of [BusNode::keep_bit_rate].
 #[derive_shrink_wrap(
     borrowed,
     owned(feature = "std"),

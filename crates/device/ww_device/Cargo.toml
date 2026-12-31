@@ -71,6 +71,8 @@ redundant = ["dep:embassy-sync"]
 schedule = ["chorus", "dep:critical-section", "dep:embassy-sync"]
 # the start offset of the slots sets itself by the controller's timestamps of their frames, `SlotStart` (CBUS-23)
 slot-servo = ["schedule"]
+# whose time a node takes, and how far it may step: `NodeTime::set_leaders` and `set_step_max` (CBUS-25)
+time-limits = ["chorus", "ww_chorus/time-limits"]
 # how long the frames of a CAN node wait, `can::waits`: a probe for debugging a bus (TR-50)
 tx-waits = ["dep:ww_chorus_api"]
 # requests served by priority: `with_waiting` gives a server its queue (SRV-44)

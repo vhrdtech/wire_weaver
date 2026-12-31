@@ -469,8 +469,8 @@ node behind:
 The last row is the one loss that the steps don't cover. The node answered at the new bit rates, and then every copy
 of `Keep` failed to reach it within 3.5 seconds, for example because it lost power at that moment. The host and the
 other nodes are at the new bit rates by then. A host that dies while it sends `Keep` can leave the same split. To
-bring such a node back, set the host alone to the old bit rates and send it `BusNode::set_bit_rate`, which names one
-node by its unique id.
+bring such a node back, set the host alone to the old bit rates and
+[give the node the new ones](#the-bit-rate-of-one-node).
 
 A node that runs at another bit rate than the bus disturbs it with error frames, for up to 4 seconds in the third
 row. A node without a node id can't answer. It takes part when it hears the steps, but the host doesn't count on it.
@@ -491,6 +491,25 @@ the interface down and up again. This has effects outside of the program:
   also restores their sample points.
 - A program that is killed between the switch and `Keep` leaves the interface at the new bit rates, while the nodes
   return to theirs. `ip link` sets it back.
+
+### The bit rate of one node
+
+`BusNode::set_bit_rate` names one node by its unique id and gives it other bit rates. It is for a board alone with the
+host on a bench, or for a node that a switch of the bus left behind. A wrong bit rate would cut the node off, so the new
+ones are on trial, as in a switch of the whole bus (CBUS-25):
+
+1. The host sends `set_bit_rate`. The node answers, takes the new bit rates and doesn't store them.
+2. The host switches its own interface to them.
+3. The host sends `BusNode::keep_bit_rate` with the same unique id and bit rates. When it arrives, the new bit rates
+   work, and the node stores them.
+
+A node that gets no `keep_bit_rate` within 4 seconds of its own clock returns to the bit rates it stores. A node that
+restarts in the middle of the trial starts with the stored ones. A repeated `set_bit_rate` doesn't lengthen the trial.
+A node that is committed to a switch of the whole bus, or on trial with it, refuses `set_bit_rate`, and a node on a
+trial of its own refuses to stage a switch of the bus.
+
+Nodes of versions before the trial store the bit rates of `set_bit_rate` at once, and ignore `keep_bit_rate`. A host
+of an earlier version doesn't send `keep_bit_rate`, so a newer node returns to its old bit rates after 4 seconds.
 
 ### On a node
 
@@ -551,7 +570,8 @@ It keeps the roster (`roster`) and sends `DiscoveryEvent`s when a node joins, re
 shares its node id with another board, and when a board is silent because its fixed id is in use. It also tells when a
 node [stops publishing a role](../api/chorus.md#nodes-that-stop-publishing) that the bus API gives a period. It serves the
 allocator role if the configuration says so (`allocations`, `insert_allocation` to keep the table over restarts). `set_node_id` and `set_bit_rate` reach one node by its unique
-id, and `switch_bit_rate` changes the bit rate of the whole bus and says how that ended (`SwitchOutcome`).
+id, `keep_bit_rate` confirms [the bit rates of one node](#the-bit-rate-of-one-node), and `switch_bit_rate` changes the
+bit rate of the whole bus and says how that ended (`SwitchOutcome`).
 
 At the shared time, `switch_bit_rate` switches the host's interface with `CanBus::set_bit_rates`. Tokio's timer has a
 step of 1 ms, so the host switches up to 1 ms after the nodes. The call returns once the bus is on one bit rate: soon
@@ -562,7 +582,7 @@ bus](#the-time-of-the-bus). `DiscoveryConfig::clock(SharedClock::Since { start, 
 sends anything, `switch_bit_rate` refuses an interface that can't switch or that the program may not switch, a time
 less than a second ahead, and bit rates that don't keep the format the bus was attached with: a data bit rate on
 CAN FD only. `CanBus::set_bit_rates` switches the host alone, for example after `set_bit_rate` moved the only board on
-a bench.
+a bench. Call `keep_bit_rate` after it, within the 4 seconds of the trial.
 
 A program that asks many nodes at once builds its [bus client](../api/chorus.md#asking-many-nodes-from-a-host) on the
 `BusDiscovery`. From a shell, [`ww bus ls` and `ww bus watch`](../reference/cli/bus.md) show the roster and its events,
@@ -595,7 +615,7 @@ open (CBUS-12):
 
 - A program that sends from another node's id passes every check above. On an open node it can re-address the node and
   change its bit rate. `IdOrigin` is a field of the message, so a sender can also claim that a person set the id.
-- `BusNode::set_bit_rate` has no trial: the node stores the bit rates at once.
+- A bit rate that nobody confirms is undone after 4 seconds, so a mistake cuts no node off. A sender that confirms it can.
 - A node that answers in the allocator's place, from its own node id, with node ids it chooses.
 - A flood of `Allocator::allocate` from anonymous addresses that fills the allocator's table.
 - A forged heartbeat on a node's id with a lower unique-id hash. It makes the node drop its id, or become silent if the
@@ -605,7 +625,9 @@ open (CBUS-12):
   A `BusNode::switch_step` from any sender also ends or keeps a switch that runs.
 - An info answer with a forged unique id, which makes the allocator move a board off its node id.
 - A forged `TimeSync` with a better quality, 0 being the best, which moves the clock of every node that follows the bus.
-  This also moves the moment at which a request at a shared time or a bit rate switch happens.
+  This also moves the moment at which a request at a shared time or a bit rate switch happens. A node with a
+  [list of leaders](#whose-time-a-node-takes) ignores the sync of any other node, but not one forged with the node id
+  of a listed leader.
 - Daily control: every sender can move what a node drives, also on a locked node.
 
 ## The time of the bus
@@ -691,6 +713,46 @@ leaves, the others go on without it. Two explicit leaders on a bus are settled l
 
 A firmware's clock should therefore count as on its source for `time::HOLDOVER` after the last point, before it reports
 `TimeSource::Free`. It keeps its time after that too.
+
+### Whose time a node takes
+
+By default a node follows the best clock, whoever has it, and takes any time that its leader sends. So one board with a
+wrong clock and the best quality moves the clocks of the whole bus. The feature `time-limits` of `ww_device` adds two
+settings against that (CBUS-25). A firmware without the feature contains no code and no memory for them.
+
+```rust
+--8<-- "tests/chorus/tests/it/time.rs:leaders"
+```
+
+**The leaders a node may follow.** `NodeTime::set_leaders` takes a list of node ids. The node ignores the syncs of all
+others, however good their clocks are, and `NodeTime::refused_leader` names the last one of them. Without a listed
+leader the node carries the time on itself, also beside a wrong leader. Three things to know about the list:
+
+- It names every node that may give the time, the standbys and the host included.
+- Those nodes need the same list. A leader without one gives way to the wrong clock, and then the nodes with a list have
+  no leader any more.
+- It goes by node id. Give these nodes fixed ids, because the allocator may give a movable one to another board.
+
+The host itself has no list: `BusTime` gives way to any better clock.
+
+**The largest step.** `NodeTime::set_step_max` takes a limit, for example 1 ms. While the node follows a leader, it
+refuses a time that is farther from its own than that. It keeps its own time, at the rate that it learned, and
+`NodeTime::refused_step` tells the leader and the distance. A node with a schedule leaves its slots meanwhile, because
+the others may have taken the step. The refusal ends when the leader's time is right again, when the firmware calls
+`NodeTime::accept_step`, or in one of the cases below.
+
+In these cases the node takes any time, whatever the limit is:
+
+- It heard no leader for 2.5 seconds or more: the old leader went, or the node was away. A standby takes over after
+  3 seconds at the earliest.
+- The time lost its source, and a clock with a source comes back. For example, a board carried on the time of a PC
+  that left, and then the next PC gives it its own time.
+- The node was the leader itself.
+
+A better clock that takes over from a leader that still sends is not such a case. So the limit has to be larger than
+the difference between two good clocks of the bus, or the nodes refuse the better one. The same holds for the two halves
+of a split bus that are joined again. A slow drift is no step: the limit doesn't stop a leader whose clock runs a little
+fast. While it refuses, a node adds 50 ppm of the time since then to the limit, for its own crystal may be what is off.
 
 ### On a node
 

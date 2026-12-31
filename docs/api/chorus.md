@@ -453,7 +453,7 @@ or one node serves `Allocator` (id 57). A node serves them itself, without gener
 
 A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above.
 [Discovery on CAN](../transport/can.md#discovery) shows the addresses, node ids by plug-and-play, the roster of a
-host, two boards on one node id, the bit-rate change of a whole bus, and
+host, two boards on one node id, the bit-rate change of a whole bus and of one node, and
 [what stays open](../transport/can.md#what-stays-open) to every sender.
 
 ## Bus load

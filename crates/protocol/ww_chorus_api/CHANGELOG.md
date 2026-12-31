@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- `BusNode::set_bit_rate` is on trial for `SWITCH_TRIAL`: confirm it with the new `keep_bit_rate` (CBUS-25, EVO-121).
 - `NodeInfo` gains `serial`, the board's USB serial number: code that builds a `NodeInfo` sets it.
 - `Heartbeat` gains `fixed`, its uptime has 23 bits; `set_node_id` takes an `IdOrigin` (CBUS-17).
 

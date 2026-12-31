@@ -93,6 +93,9 @@ lock reads the clock each time it is asked, so no task has to close it.
 Turn on the feature `lock` of `ww_device`, which lets a device without the standard library send the refusal. `ww api
 scaffold --lock` prints all of this for your API. A server without the argument has none of this code.
 
+On a Cortex-M0+ at `fw-z`, the lock takes about 760 bytes of flash and 28 bytes of static memory in a node with
+discovery. A server with six items that the lock guards takes about 760 bytes of flash too.
+
 ### An image on trial
 
 A firmware with an update in two slots asks its bootloader whether the image is on trial, and opens the lock for as

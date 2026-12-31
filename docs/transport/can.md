@@ -612,14 +612,14 @@ changes. A node whose clock is not locked refuses to stage a switch, and a node 
 that time drops it.
 
 The node reads discovery messages with the same small reader as its other bus requests, so the whole message
-envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 6.1 KB of flash and 280 bytes of static
+envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 6.7 KB of flash and 296 bytes of static
 memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,600 instructions.
 
-Discovery reads every message before the node does, so each step of the board costs about 900 instructions more.
+Discovery reads every message before the node does, so each step of the board costs about 1,000 instructions more.
 The figures below come from the same program as those of Chorus, with discovery added:
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:28:47"
+--8<-- "docs/generated/measured/chorus.txt:45:64"
 ```
 
 ### Host side { #discovery-host-side }
@@ -826,6 +826,7 @@ A firmware's clock should therefore count as on its source for `time::HOLDOVER` 
 By default a node follows the best clock, whoever has it, and takes any time that its leader sends. So one board with a
 wrong clock and the best quality moves the clocks of the whole bus. The feature `time-limits` of `ww_device` adds two
 settings against that (CBUS-25). A firmware without the feature contains no code and no memory for them.
+On a Cortex-M0+ at `fw-z`, both settings together take about 1.1 KB of flash and 136 bytes of static memory.
 
 ```rust
 --8<-- "tests/chorus/tests/it/time.rs:leaders"
@@ -919,11 +920,11 @@ takes it off for a node far from the leader.
 
 ### What it costs
 
-At `fw-z`, the bus's time adds about 10.9 KB of flash and 856 bytes of static memory to the joint board. A sync that
-steers the clock costs about 33,000 instructions, and the other steps cost about 300 more than without it:
+At `fw-z`, the bus's time adds about 11.0 KB of flash and 972 bytes of static memory to the joint board. A sync that
+steers the clock costs about 32,000 instructions, and the other steps cost about 300 more than without it:
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:48:67"
+--8<-- "docs/generated/measured/chorus.txt:65:84"
 ```
 
 ### On the host

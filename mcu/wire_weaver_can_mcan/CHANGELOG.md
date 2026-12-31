@@ -4,7 +4,7 @@
 
 ### Breaking
 
-- Needs the canzone with the feature `tx-outcomes`: update canzone in the lock file of the firmware.
+- Needs canzone 0.7.0; firmware that names canzone needs it too.
 - `McanCan::split_held` panics when the TX elements of the message RAM layout are shorter than its frames (TR-51).
 - Needs canzone 0.6.11: update canzone in the lock file of the firmware (TR-51).
 - Takes canzone 0.6.0; firmware that names canzone needs it too.

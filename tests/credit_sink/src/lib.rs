@@ -1300,4 +1300,48 @@ mod tests {
         // 4 bytes, an empty item (one position), and the refused 5 bytes
         assert_eq!(blocks.credit_progress(), Some((5, 10)));
     }
+
+    /// A client of the trait, not of the device: its paths are global ones.
+    mod trait_client {
+        pub struct TraitClient {
+            pub cmd: wire_weaver_client::Commander,
+        }
+
+        mod api_client {
+            wire_weaver::ww_codegen!(
+                credit_sink_api :: CreditSinks for super::TraitClient,
+                client = "trait_client",
+            );
+        }
+    }
+
+    /// Connected without the device's API, so the first global path of the connection finds nothing known yet.
+    async fn connect_traits_only(device: &TestDevice) -> trait_client::TraitClient {
+        let client = wire_weaver_client::DynClient::traits_only(|c| {
+            c.in_process_path(device.path())
+                .resolver(tests_common::resolver())
+        })
+        .connect()
+        .await
+        .expect("connect");
+        let gid = credit_sink_api::CREDIT_SINKS_FULL_GID;
+        trait_client::TraitClient {
+            cmd: client.global_attachment(gid, "CreditSinks").cmd_tx_take(),
+        }
+    }
+
+    /// A credit sink opened by a global trait path hears of the device's credit.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_credit_sink_by_a_global_path_gets_its_credit() {
+        let config = Config::new(256, 128).drain_at(0, Duration::ZERO);
+        let (device, m) = start("credit/global_path", config);
+        let client = connect_traits_only(&device).await;
+        let mut plan = client.plan().await.unwrap();
+        let bytes = data(1000);
+        for chunk in bytes.chunks(100) {
+            plan.send_bytes(chunk).await.unwrap();
+        }
+        plan.flush().await.unwrap();
+        assert_eq!(m.lock().unwrap().plan, bytes);
+    }
 }

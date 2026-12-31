@@ -502,4 +502,58 @@ mod tests {
         }
         assert_eq!(samples.stats().duplicates, 0);
     }
+
+    /// A client of the trait, not of the device: its paths are global ones.
+    mod trait_client {
+        pub struct TraitClient {
+            pub cmd: wire_weaver_client::Commander,
+        }
+
+        mod api_client {
+            wire_weaver::ww_codegen!(
+                streams_reliable_api :: StreamsReliable for super::TraitClient,
+                client = "trait_client",
+            );
+        }
+    }
+
+    /// Connected without the device's API, so the first global path of the connection finds nothing known yet.
+    async fn connect_traits_only(device: &TestDevice) -> trait_client::TraitClient {
+        let client = wire_weaver_client::DynClient::traits_only(|c| {
+            c.in_process_path(device.path())
+                .resolver(tests_common::resolver())
+        })
+        .connect()
+        .await
+        .expect("connect");
+        let gid = streams_reliable_api::STREAMS_RELIABLE_FULL_GID;
+        trait_client::TraitClient {
+            cmd: client
+                .global_attachment(gid, "StreamsReliable")
+                .cmd_tx_take(),
+        }
+    }
+
+    /// Counted and reliable streams open by a global trait path, also as the first request of a connection (CLT-23).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn streams_by_a_global_path_get_their_items() {
+        let device = start("streams_reliable/global_path");
+        let client = connect_traits_only(&device).await;
+        let mut rx = client.rx().call().await.unwrap();
+        client.emit_rx(3, 1).call().await.unwrap();
+        let ev = next(&mut rx).await;
+        assert!(
+            matches!(&ev, StreamEvent::Item { pos: 0, value, .. } if value.0 == [0; 3]),
+            "{ev:?}"
+        );
+        let (_, mut samples) = client
+            .samples(SampleConfig { rate: 10 })
+            .call()
+            .await
+            .unwrap()
+            .unwrap();
+        client.produce(1).call().await.unwrap();
+        let ev = next(&mut samples).await;
+        assert!(matches!(ev, StreamEvent::Item { pos: 0, .. }), "{ev:?}");
+    }
 }

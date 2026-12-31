@@ -1573,4 +1573,50 @@ mod tests {
             .collect();
         assert_eq!(temps, [(50_000, 0.0), (60_000, 1.5), (65_000, 2.5)]);
     }
+
+    /// A client of the trait, not of the device: its paths are global ones.
+    mod trait_client {
+        pub struct TraitClient {
+            pub cmd: wire_weaver_client::Commander,
+        }
+
+        mod api_client {
+            wire_weaver::ww_codegen!(
+                observe_api :: Observe for super::TraitClient,
+                client = "trait_client",
+            );
+        }
+    }
+
+    /// Connected without the device's API, so the first global path of the connection finds nothing known yet.
+    async fn connect_traits_only(device: &TestDevice) -> trait_client::TraitClient {
+        let client = wire_weaver_client::DynClient::traits_only(|c| {
+            c.in_process_path(device.path())
+                .resolver(tests_common::resolver())
+        })
+        .connect()
+        .await
+        .expect("connect");
+        let gid = observe_api::OBSERVE_FULL_GID;
+        trait_client::TraitClient {
+            cmd: client.global_attachment(gid, "Observe").cmd_tx_take(),
+        }
+    }
+
+    /// Properties of a trait named by a global path are observed, also as the first request of a connection.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_level_by_a_global_path_is_observed() {
+        let b = Bench::start("observe/global_path", limits()).await;
+        // the device serves one link
+        b.client.cmd.disconnect().asynch().await.unwrap();
+        let client = connect_traits_only(&b._device).await;
+        let mut mode = client.observe_mode(change(MS)).subscribe().await.unwrap();
+        client.write_mode(3).write().await.unwrap();
+        b.run(0, 20_000, 1_000).await;
+        let mut seen = vec![];
+        while let Some(u) = mode.try_recv().unwrap() {
+            seen.push(u.value);
+        }
+        assert_eq!(seen.last(), Some(&3), "{seen:?}");
+    }
 }

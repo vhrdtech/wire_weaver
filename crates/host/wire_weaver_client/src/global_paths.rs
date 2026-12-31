@@ -8,7 +8,9 @@
 //!   global path goes out with the absolute path right away ([GlobalPaths::resolve], called by the Commander);
 //! - when it isn't (a `traits_only` connection), the request goes out as it is, and on `TraitNotFound` the event
 //!   loop hands it here: the introspection data is fetched once, and the request sent again with the absolute path
-//!   ([GlobalPaths::resend_absolute]). From then on the Commander resolves the connection's global paths itself.
+//!   ([GlobalPaths::resend_absolute]). From then on the Commander resolves the connection's global paths itself;
+//! - a stream, a sink or an observer waits for the absolute path before it opens ([GlobalPaths::absolute]): the
+//!   device's events name that one.
 //!
 //! A trait matches when its crate is the requested one, on the same wire line when the device's introspection data and
 //! the crate's embedded snapshot both give its wire version (EVO-26), in a protocol compatible version
@@ -33,10 +35,10 @@ use tracing::{debug, warn};
 use wire_weaver::prelude::{DeserializeShrinkWrap, UNib32, UVlq32Backfill};
 use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
 use ww_client_server::ResourceIndex;
-use ww_client_server::{ErrorOwned, PathKind, PathKindOwned, Request};
+use ww_client_server::{ErrorKindOwned, ErrorOwned, PathKind, PathKindOwned, Request};
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned, Multiplicity};
 use ww_snapshots::Resolver;
-use ww_version::{ApiHashPairOwned, FullVersionOwned, VersionOwned, WireVersion};
+use ww_version::{ApiHashPairOwned, CompactVersion, FullVersionOwned, VersionOwned, WireVersion};
 
 /// Crate, trait name and version: what decides whether a trait matches (the whole version, its snapshot gives the
 /// crate's wire version).
@@ -165,10 +167,85 @@ impl GlobalPaths {
             .clone()
     }
 
-    /// The device's API: known, or fetched now (from the cache or the device) by the first caller, the others wait
-    /// for it. None when the device has no introspection data or the connection is gone; a failed download is tried
-    /// again by the next caller.
+    /// [Self::resolve] of a trait named by its `ww_global` id.
+    pub(crate) fn resolve_compact(&self, gid: &CompactVersion) -> Option<Vec<ResourceIndex>> {
+        let entry = ww_global::entry(gid.gid.id.0)
+            .filter(|e| e.kind == ww_global::EntryKind::Trait && e.retired.is_none())?;
+        let (crate_id, trait_name) = entry.split();
+        let version = VersionOwned::new(gid.major.0, gid.minor.0, gid.patch.0);
+        self.resolve(crate_id, &version, trait_name?)
+    }
+
+    /// `path` as an absolute one, for what listens to events: those name the absolute path. A global path waits for
+    /// the device's API.
+    ///
+    /// # Errors
+    ///
+    /// `TraitNotFound`, as the device answers a call, when its API has no such trait; [Error::Unsupported] when the
+    /// device has no introspection data to find it in; the link's error when the data can't be had.
+    pub(crate) async fn absolute(
+        self: &Arc<Self>,
+        path: PathKindOwned,
+    ) -> Result<PathKindOwned, Error> {
+        if matches!(path, PathKindOwned::Absolute { .. }) {
+            return Ok(path);
+        }
+        if self.fetch().await?.is_none() {
+            return Err(Error::Unsupported {
+                what: "events of a resource named by a global trait path",
+                reason: "it has no introspection data to find the trait in".into(),
+            });
+        }
+        let paths = self.clone();
+        // finding the trait may read snapshots
+        let found = off_runtime(move || match path {
+            PathKindOwned::Absolute { path } => Some(path),
+            PathKindOwned::GlobalCompact {
+                gid,
+                path_from_trait,
+            } => paths.resolve_compact(&gid).map(|mut path| {
+                path.extend(path_from_trait);
+                path
+            }),
+            PathKindOwned::GlobalFull {
+                gid,
+                trait_name,
+                path_from_trait,
+            } => paths
+                .resolve(&gid.crate_id, &gid.version, &trait_name)
+                .map(|mut path| {
+                    path.extend(path_from_trait);
+                    path
+                }),
+        })
+        .await;
+        match found {
+            Some(path) => Ok(PathKindOwned::Absolute { path }),
+            None => Err(Error::RemoteError(ErrorOwned::new(
+                0,
+                ErrorKindOwned::TraitNotFound,
+            ))),
+        }
+    }
+
+    /// [Self::fetch], `None` also when the data can't be had.
     async fn api(&self) -> Option<Arc<ApiBundleOwned>> {
+        match self.fetch().await {
+            Ok(api) => api,
+            Err(e) if e.is_link_gone() => {
+                debug!("a global trait path is not resolved: {e}");
+                None
+            }
+            Err(e) => {
+                warn!("no introspection data to resolve a global trait path with: {e}");
+                None
+            }
+        }
+    }
+
+    /// The device's API: known, or fetched now (from the cache or the device) by the first caller, the others wait
+    /// for it. None when the device has no introspection data; a failed download is tried again by the next caller.
+    async fn fetch(&self) -> Result<Option<Arc<ApiBundleOwned>>, Error> {
         let known = self.known();
         let fetched = known
             .api
@@ -208,18 +285,8 @@ impl GlobalPaths {
                 .map_err(|e| Error::Other(format!("{e:#}")))?;
                 Ok(Some(bundle.api_bundle))
             })
-            .await;
-        match fetched {
-            Ok(api) => api.clone(),
-            Err(e) if e.is_link_gone() => {
-                debug!("a global trait path is not resolved: {e}");
-                None
-            }
-            Err(e) => {
-                warn!("no introspection data to resolve a global trait path with: {e}");
-                None
-            }
-        }
+            .await?;
+        Ok(fetched.clone())
     }
 
     /// Send `retry` again with the absolute path of its trait, found in the device's introspection data (fetched

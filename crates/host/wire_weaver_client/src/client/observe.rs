@@ -21,6 +21,7 @@ use crate::event_loop::command::Command;
 use crate::event_loop::commander::{Places, TransportCommander};
 use crate::event_loop::event_queue::events_max;
 use crate::event_loop::rx_dispatcher::ResponseReceiver;
+use crate::global_paths::GlobalPaths;
 /// When the client received an update: std's `Instant`, in a browser page `web_time`'s, over the page's clock (CLT-56).
 pub use crate::rt::StdInstant as Instant;
 use std::any::{Any, TypeId};
@@ -1097,7 +1098,9 @@ pub struct PreparedObserve<U: LevelUpdate, T> {
     pub(crate) transport: TransportCommander,
     pub(crate) image_facts: ImageFacts,
     pub(crate) names: PropertyNames,
-    pub(crate) path: Vec<ResourceIndex>,
+    pub(crate) path: PathKindOwned,
+    /// A global path becomes absolute with it before the request goes out
+    pub(crate) global_paths: Arc<GlobalPaths>,
     pub(crate) cfg: ObserveConfig,
     pub(crate) queue_bytes: usize,
     pub(crate) extract: Extract<U, T>,
@@ -1137,7 +1140,11 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
     }
 
     /// Register the observer and build the commands, the permits reserved.
-    fn start(&self, permits: Places<'_>) -> Result<(Observer<U, T>, Wait), Error> {
+    fn start(
+        &self,
+        path: &[ResourceIndex],
+        permits: Places<'_>,
+    ) -> Result<(Observer<U, T>, Wait), Error> {
         self.transport.mount.check()?;
         // held until the observer is in, so that the last observer going doesn't remove the level meanwhile
         let mut levels = self
@@ -1145,7 +1152,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
             .observes
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let level = level_of(&mut levels, &self.path, &self.transport.mount)?;
+        let level = level_of(&mut levels, path, &self.transport.mount)?;
         // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
         let mut state = level.lock();
         let id = state.next_id;
@@ -1226,12 +1233,21 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         Ok(observer)
     }
 
+    /// The level's absolute path, which its updates name.
+    async fn absolute(&self) -> Result<Vec<ResourceIndex>, Error> {
+        match self.global_paths.absolute(self.path.clone()).await? {
+            PathKindOwned::Absolute { path } => Ok(path),
+            other => Err(Error::User(format!("{other:?} is no absolute path"))),
+        }
+    }
+
     /// Subscribe: returns once the device answered with what it applies. [Error::Unsupported] when it observes none of
     /// the properties asked for; [Observer::refusals] has the ones it refused when it observes others.
     pub async fn subscribe(mut self) -> Result<Observer<U, T>, Error> {
         std::mem::replace(&mut self.postpone_err, Ok(()))?;
+        let path = self.absolute().await?;
         let permits = self.transport.reserve(2).await?;
-        let (observer, wait) = self.start(permits)?;
+        let (observer, wait) = self.start(&path, permits)?;
         let answer = match wait {
             Some((done_rx, generation)) => {
                 let answer = done_rx.await.unwrap_or(Err(Error::EventLoopNotRunning));
@@ -1245,8 +1261,9 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
     /// Blocking variant of [Self::subscribe].
     pub fn subscribe_blocking(mut self) -> Result<Observer<U, T>, Error> {
         std::mem::replace(&mut self.postpone_err, Ok(()))?;
+        let path = futures_lite::future::block_on(self.absolute())?;
         let permits = futures_lite::future::block_on(self.transport.reserve(2))?;
-        let (observer, wait) = self.start(permits)?;
+        let (observer, wait) = self.start(&path, permits)?;
         let answer = wait.map(|(done_rx, generation)| {
             let answer = done_rx
                 .blocking_recv()

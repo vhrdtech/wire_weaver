@@ -1245,7 +1245,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-25 `ww info` and `ww report`** · `v0.5` — `ww info` shows any device's firmware, board, ids, label and
   last reset, whatever its API version. `ww report` adds the counters, the stored `defmt` log and the crash's
   addresses named with the ELF, as one file a tester sends; it needs introspection data, because the log is a
-  stream and streams open on the absolute path only (CLT-23). See `ww_report`, `docs/std_library/device_contract.md`,
+  stream and its events carry the absolute path (CLT-23). See `ww_report`, `docs/std_library/device_contract.md`,
   `docs/cli_reference.md` (`ww elf add`), `tests/device_report`. Not yet: fetching the release archive by itself.
 - ✅ **CLT-28 Observing properties on the host** · `v0.5.x` — Generated std clients observe `+observe` properties
   per trait level or per property, with typed settings and a latest-value cache, and all observers of a level share
@@ -1541,8 +1541,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `DynResource::stream_with` and Python's `Stream`. Tested end to
   end against a hand-written device: S4 host stuck, S6 host restart, resume after a reconnect
   (`crates/host/wire_weaver_client/src/event_loop/stream_e2e_tests.rs`). See `docs/advanced/lossless_host.md`,
-  `docs/python.md`. Missing: counted and reliable streams on trait paths (events carry the absolute path), the
-  reconnect itself (EX-10), lossy-medium scenarios (TEST-19).
+  `docs/python.md`. Every opener takes a global trait path too: it waits for the absolute one, which events carry
+  (`GlobalPaths::absolute`). Missing: the reconnect itself (EX-10), lossy-medium scenarios (TEST-19).
 - ✅ **CLT-47 `ww` plugins** · `v0.5.x` — `ww NAME` runs a `ww-NAME` plugin from PATH, as `cargo` does, with the
   device selection and completion passed through, and `wire_weaver_cli::plugin` is the plugin API. `ww dfu flash`
   runs `ww-chunky flash`, so `wire_weaver_cli` installs alone with

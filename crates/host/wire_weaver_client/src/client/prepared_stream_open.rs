@@ -24,6 +24,7 @@ use crate::error_list::{self, ErrorList};
 use crate::event_loop::command::{Command, RawReopen, StreamOpenHook};
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::rx_dispatcher::{ResponseReceiver, StreamUpdateReceiver};
+use crate::global_paths::GlobalPaths;
 use crate::{Error, Stream};
 use std::collections::VecDeque;
 
@@ -219,6 +220,8 @@ pub struct PreparedStreamOpen<R, S: StreamHandle> {
     pub(crate) postpone_err: Result<(), Error>,
     pub(crate) transport_cmd_tx: TransportCommander,
     pub(crate) path_kind: PathKindOwned,
+    /// A global path becomes absolute with it before the stream is opened
+    pub(crate) global_paths: Arc<GlobalPaths>,
     pub(crate) delivery: Option<ww_self::Delivery>,
     pub(crate) args: Vec<u8>,
     pub(crate) resume: Option<StreamCursor>,
@@ -357,6 +360,7 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
     /// Open the stream: the stream function's result with the stream handle (see [StreamOpenResult]).
     pub async fn call(mut self) -> Result<R::With<S>, Error> {
         std::mem::replace(&mut self.postpone_err, Ok(()))?;
+        self.path_kind = self.global_paths.absolute(self.path_kind.clone()).await?;
         let plain_rx = if S::positioned() || self.delivery.is_some() {
             None
         } else {
@@ -382,6 +386,8 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
     /// Blocking variant of [Self::call].
     pub fn blocking_call(mut self) -> Result<R::With<S>, Error> {
         std::mem::replace(&mut self.postpone_err, Ok(()))?;
+        self.path_kind =
+            futures_lite::future::block_on(self.global_paths.absolute(self.path_kind.clone()))?;
         let plain_rx = if S::positioned() || self.delivery.is_some() {
             None
         } else {
@@ -459,10 +465,10 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
             return Ok((parts, (cmd, done_rx)));
         };
         let PathKindOwned::Absolute { path } = &self.path_kind else {
-            // TODO(CLT-23): events carry the absolute path, a trait path has to be resolved first
-            return Err(Error::User(
-                "counted and reliable streams can only be opened on an absolute path yet".into(),
-            ));
+            return Err(Error::User(format!(
+                "a counted or reliable stream opens on its absolute path, got {:?}",
+                self.path_kind
+            )));
         };
         let shared = Shared::in_mount(
             path.clone(),

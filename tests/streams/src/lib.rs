@@ -897,4 +897,87 @@ mod tests {
         let r = stream.recv_all_bytes_timeout_blocking(Duration::from_millis(500));
         assert_eq!(r.unwrap(), vec![2]);
     }
+
+    /// A client of the trait, not of the device: its paths are global ones.
+    mod trait_client {
+        pub struct TraitClient {
+            pub cmd: wire_weaver_client::Commander,
+        }
+
+        mod api_client {
+            wire_weaver::ww_codegen!(
+                streams_api :: Streams for super::TraitClient,
+                client = "trait_client",
+            );
+        }
+    }
+
+    /// Connected without the device's API, so the first global path of the connection finds nothing known yet.
+    async fn connect_traits_only(device: &TestDevice) -> trait_client::TraitClient {
+        let client = wire_weaver_client::DynClient::traits_only(|c| {
+            c.in_process_path(device.path())
+                .resolver(tests_common::resolver())
+        })
+        .connect()
+        .await
+        .expect("connect");
+        let gid = streams_api::STREAMS_FULL_GID;
+        trait_client::TraitClient {
+            cmd: client.global_attachment(gid, "Streams").cmd_tx_take(),
+        }
+    }
+
+    /// A stream opened by a global trait path as the first request of a connection gets each item: the open waits
+    /// for the absolute path, which the device's events name.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_stream_by_a_global_path_gets_its_items() {
+        let (device, data) = start("streams/global_path");
+        let client = connect_traits_only(&device).await;
+        let mut stream = client.plain_stream().call().await.unwrap();
+        eventually(&data, |d| !d.sideband.is_empty()).await;
+        let mut scratch = [0u8; 64];
+        for v in [1u8, 2] {
+            device.send(stream_data_ser().plain_stream(&v, &mut scratch).unwrap());
+        }
+        assert_eq!(stream.recv().await.unwrap(), 1);
+        assert_eq!(stream.recv().await.unwrap(), 2);
+        // a plain sink too
+        let mut sink = client.plain_sink().await.unwrap();
+        sink.send(7).await.unwrap();
+        eventually(&data, |d| d.plain_sink == [7]).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_stream_by_a_global_path_gets_its_items_blocking() {
+        let (device, data) = start("streams/global_path_blocking");
+        let client = connect_traits_only(&device).await;
+        let open = move || (client.plain_stream().blocking_call().unwrap(), client);
+        let (mut stream, _client) = tokio::task::spawn_blocking(open).await.unwrap();
+        eventually(&data, |d| !d.sideband.is_empty()).await;
+        let mut scratch = [0u8; 64];
+        device.send(stream_data_ser().plain_stream(&3, &mut scratch).unwrap());
+        assert_eq!(stream.recv().await.unwrap(), 3);
+    }
+
+    /// A trait the device doesn't have is an error of the open, as of a call.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_stream_of_a_trait_the_device_lacks_does_not_open() {
+        use ww_client_server::{ErrorKindOwned, PathKind};
+
+        let (device, data) = start("streams/global_path_missing");
+        let client = connect_traits_only(&device).await;
+        let path = ww_client_server::resource_path([0]);
+        let gid = streams_api::STREAMS_FULL_GID;
+        let opened = client
+            .cmd
+            .prepare_stream::<u8>(PathKind::global(gid, None, "Missing", &path))
+            .await;
+        assert!(
+            matches!(&opened, Err(wire_weaver_client::Error::RemoteError(e))
+                if matches!(e.kind, ErrorKindOwned::TraitNotFound)),
+            "{:?}",
+            opened.err()
+        );
+        assert!(sideband(&data).is_empty());
+    }
 }

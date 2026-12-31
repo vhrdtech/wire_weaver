@@ -58,7 +58,7 @@ use ww_self::{ApiBundleOwned, ApiItemOwned};
 use ww_si::origins::UnixMicros;
 use ww_snapshots::Resolver;
 use ww_stream::StreamCursor;
-use ww_version::{CompactVersion, VersionOwned};
+use ww_version::CompactVersion;
 
 // In tests a dispatcher command can arrive later than the event with its answer, even though the commands are sent first.
 /// Entry point for an API root or API trait implementation. Inside - wrapper over a channel sender half (currently tokio::mpsc::UnboundedSender).
@@ -904,6 +904,7 @@ impl Commander {
             postpone_err,
             transport_cmd_tx: self.transport_for(&facts),
             path_kind,
+            global_paths: self.global_paths.clone(),
             delivery,
             args,
             resume: None,
@@ -1285,14 +1286,8 @@ impl Commander {
             .and_then(|()| crate::client::observe::check_samples_taken(image_facts, &entries))
             .and_then(|()| self.resolve_path(&facts, path));
         let (postpone_err, path) = match resolved {
-            Ok(PathKindOwned::Absolute { path }) => (Ok(()), path),
-            Ok(other) => (
-                Err(Error::User(format!(
-                    "observing needs an absolute path or a trait client with a base path, got {other:?}"
-                ))),
-                vec![],
-            ),
-            Err(e) => (Err(e), vec![]),
+            Ok(path) => (Ok(()), path),
+            Err(e) => (Err(e), PathKindOwned::Absolute { path: vec![] }),
         };
         PreparedObserve {
             postpone_err,
@@ -1300,6 +1295,7 @@ impl Commander {
             image_facts,
             names: crate::client::observe::names_of::<U::Config>(),
             path,
+            global_paths: self.global_paths.clone(),
             cfg: ObserveConfig {
                 entries,
                 budget: None,
@@ -1414,6 +1410,7 @@ impl Commander {
     ) -> Result<Stream<T>, Error> {
         let facts = self.facts();
         let path_kind = self.resolve_path(&facts, path)?;
+        let path_kind = self.global_paths.absolute(path_kind).await?;
         let transport_cmd_tx = self.transport_for(&facts);
         let rx = transport_cmd_tx
             .register_stream(&path_kind, self.stream_queue_bytes)
@@ -1434,6 +1431,7 @@ impl Commander {
     ) -> Result<Stream<T>, Error> {
         let facts = self.facts();
         let path_kind = self.resolve_path(&facts, path)?;
+        let path_kind = futures_lite::future::block_on(self.global_paths.absolute(path_kind))?;
         let transport_cmd_tx = self.transport_for(&facts);
         let rx = transport_cmd_tx.register_stream_blocking(&path_kind, self.stream_queue_bytes)?;
         Ok(Stream {
@@ -1479,6 +1477,7 @@ impl Commander {
     async fn sink<T>(&self, path: PathKind<'_>, credit: bool) -> Result<Sink<T>, Error> {
         let facts = self.facts();
         let path_kind = self.resolve_path(&facts, path)?;
+        let path_kind = self.sink_path(path_kind, credit).await?;
         let transport = self.transport_for(&facts);
         let link = self.sink_link(&path_kind, &transport.mount);
         let rx = transport
@@ -1490,11 +1489,21 @@ impl Commander {
     fn sink_blocking<T>(&self, path: PathKind<'_>, credit: bool) -> Result<Sink<T>, Error> {
         let facts = self.facts();
         let path_kind = self.resolve_path(&facts, path)?;
+        let path_kind = futures_lite::future::block_on(self.sink_path(path_kind, credit))?;
         let transport = self.transport_for(&facts);
         let link = self.sink_link(&path_kind, &transport.mount);
         let rx =
             transport.register_blocking(&path_kind, self.stream_queue_bytes, Some(link.clone()))?;
         Ok(Sink::new(transport, path_kind, rx, credit, link))
+    }
+
+    /// The path of a sink, absolute when it can be. A plain sink works without events, so a device that finds the
+    /// trait itself and has no introspection data is written to by the global path.
+    async fn sink_path(&self, path: PathKindOwned, credit: bool) -> Result<PathKindOwned, Error> {
+        match self.global_paths.absolute(path.clone()).await {
+            Err(Error::Unsupported { .. }) if !credit => Ok(path),
+            found => found,
+        }
     }
 
     /// A new sink's link, in the registry for [Self::resume_streams]; it shares `mount` with the sink's handle.
@@ -2181,7 +2190,10 @@ impl Commander {
                         path.push(n?);
                     }
                     PathKindOwned::Absolute { path }
-                } else if let Some(path) = self.resolve_compact(&gid, &path_from_trait)? {
+                } else if let Some(mut path) = self.global_paths.resolve_compact(&gid) {
+                    for n in path_from_trait.iter() {
+                        path.push(n?);
+                    }
                     return Ok((PathKindOwned::Absolute { path }, true));
                 } else {
                     PathKindOwned::GlobalCompact {
@@ -2235,30 +2247,6 @@ impl Commander {
             return Err(Error::AbsolutePathInTraitsOnly(format!("{path:?}")));
         }
         Ok((path_kind, false))
-    }
-
-    /// Absolute path of a trait named by its `ww_global` id, from the device's introspection data (SRV-53).
-    fn resolve_compact(
-        &self,
-        gid: &CompactVersion,
-        path_from_trait: &wire_weaver::shrink_wrap::RefVec<'_, ResourceIndex>,
-    ) -> Result<Option<Vec<ResourceIndex>>, Error> {
-        let Some(entry) = ww_global::entry(gid.gid.id.0)
-            .filter(|e| e.kind == ww_global::EntryKind::Trait && e.retired.is_none())
-        else {
-            return Ok(None);
-        };
-        let (crate_id, Some(trait_name)) = entry.split() else {
-            return Ok(None);
-        };
-        let version = VersionOwned::new(gid.major.0, gid.minor.0, gid.patch.0);
-        let Some(mut path) = self.global_paths.resolve(crate_id, &version, trait_name) else {
-            return Ok(None);
-        };
-        for n in path_from_trait.iter() {
-            path.push(n?);
-        }
-        Ok(Some(path))
     }
 
     /// The request path for `path`, checked against `facts`: those its request is built from.

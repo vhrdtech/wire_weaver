@@ -148,6 +148,7 @@ round_trips! {
     methods: "tests/methods_api", "Methods";
     module_paths: "tests/module_paths_api", "ModulePaths";
     mount_backend: "tests/mount_backend_api", "Hub";
+    mount_backend_desk: "tests/mount_backend_api", "Desk";
     mount_model: "tests/mount_model_api", "Settings";
     mounts: "tests/mounts_api", "Tv";
     multi_req: "tests/multi_req_api", "MultiReq";

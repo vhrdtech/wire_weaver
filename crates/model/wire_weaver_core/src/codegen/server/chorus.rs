@@ -665,11 +665,16 @@ mod tests {
     fn a_role_names_its_lasting_items() {
         let mut joint_board = load("chorus_node_api", "joint_board::JointBoard");
         let bus = load("chorus_bus_api", "Robot");
-        let steps = |api: &ApiBundleOwned| {
+        let lasting = |api: &ApiBundleOwned| {
             let code = items(api, &bus).expect("a node");
-            code.matches("ww_chorus :: Step :: Item").count()
+            let code = code
+                .replace([' ', '\n'], "")
+                .replace("ww_chorus::Step::", "");
+            let (_, lasting) = code.split_once("lasting:").expect("the lasting items");
+            let (lasting, _) = lasting.split_once("],}").expect("the end of the role");
+            lasting.to_owned()
         };
-        assert_eq!(steps(&joint_board), 0);
+        assert_eq!(lasting(&joint_board), "&[");
         for location in &mut joint_board.traits {
             let ApiLevelLocationOwned::InLine { level, .. } = location else {
                 continue;
@@ -680,8 +685,9 @@ mod tests {
                 }
             }
         }
-        // `freeze`, and `limits.max` a level deeper
-        assert_eq!(steps(&joint_board), 3);
+        // `freeze`, the third item of a joint, and `limits.max`, the first one of the fourth
+        let expected = "&[&[Item(2u32)],&[Item(3u32),Item(0u32)]";
+        assert_eq!(lasting(&joint_board), expected);
     }
 
     #[test]

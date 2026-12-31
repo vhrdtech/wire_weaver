@@ -1001,7 +1001,8 @@ async fn run(mut port: ChorusPort, shared: Arc<Shared>, events: broadcast::Sende
         let now = shared.now();
         let own = node_id(port.bus().own().get());
         // another host has the node id: what is due waits for a free one
-        let is_held = port.bus().shared.has_interface() && port.bus().shared.presence.is_contested();
+        let is_held =
+            port.bus().shared.has_interface() && port.bus().shared.presence.is_contested();
         let (outgoing, wake_at) = {
             let mut state = shared.state.lock().expect("not poisoned");
             state.set_own(own);

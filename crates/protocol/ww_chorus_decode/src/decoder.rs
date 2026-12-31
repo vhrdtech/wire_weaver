@@ -164,10 +164,10 @@ fn bus_link_id(id: u32, extended: bool, data: &[u8]) -> Result<CanId, Foreign> {
 mod tests {
     use shrink_wrap::prelude::*;
     use shrink_wrap::tail_bytes::TailBytes;
+    use shrink_wrap::un::{U2, U23};
     use ww_chorus::bulk::{BulkMessage, ChunkCount, ChunkIndex, Progress, RoundSeq, TransferSeq};
     use ww_chorus::discovery::BUS_NODE_GID;
     use ww_chorus::{ChorusError, ChorusMessage, ChorusTarget};
-    use shrink_wrap::un::{U2, U23};
     use ww_chorus_api::{HostHeartbeat, HostId, TimeQuality, TimeSync, TimeSyncSeq, Uptime};
     use ww_client_server::ResourceIndex;
     use ww_si::origins::UnixMicros;
@@ -325,7 +325,10 @@ mod tests {
         let tail = "up 7 s, host 0x0000001f";
         let runs = format!("{start} running, hands out node ids, {tail}");
         assert_eq!(host(true, false), [runs]);
-        assert_eq!(host(false, true), [format!("{start} starting, no roles, {tail}")]);
+        assert_eq!(
+            host(false, true),
+            [format!("{start} starting, no roles, {tail}")]
+        );
     }
 
     #[test]

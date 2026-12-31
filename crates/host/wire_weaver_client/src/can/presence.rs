@@ -201,7 +201,10 @@ impl Presence {
     /// The other hosts heard, by their node ids.
     pub(super) fn hosts(&self) -> Vec<OtherHost> {
         let state = self.locked();
-        let hosts = state.running.iter().flat_map(|running| running.host.hosts());
+        let hosts = state
+            .running
+            .iter()
+            .flat_map(|running| running.host.hosts());
         let mut hosts: Vec<_> = hosts.copied().collect();
         hosts.sort_by_key(|other| (other.node, other.host));
         hosts
@@ -333,7 +336,12 @@ impl Presence {
         }
     }
 
-    fn take(&self, now: DeviceMicros<u64>, message: &super::BusMessage, chorus: &ChorusMessage<'_>) {
+    fn take(
+        &self,
+        now: DeviceMicros<u64>,
+        message: &super::BusMessage,
+        chorus: &ChorusMessage<'_>,
+    ) {
         let event = {
             let mut state = self.locked();
             let Some(running) = &mut state.running else {

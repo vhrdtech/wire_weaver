@@ -239,7 +239,9 @@ fn heard_lines(heard: &Heard) -> Vec<String> {
         }
         let mut online = heard.nodes.iter().filter(|heard| heard.member.online);
         if online.any(|heard| heard.member.node == host.node) {
-            lines.push(format!("warning: a host and a board have the node id {node}"));
+            lines.push(format!(
+                "warning: a host and a board have the node id {node}"
+            ));
         }
         lines.push(format!("note: {}", host_text(host)));
     }
@@ -270,7 +272,10 @@ pub(crate) fn host_text(host: &OtherHost) -> String {
         (false, false) if host.starting => "it has just started",
         (false, false) => "it neither hands out node ids nor gives the time",
     };
-    format!("another host is on this bus as node {}: {does}", host.node.0.0)
+    format!(
+        "another host is on this bus as node {}: {does}",
+        host.node.0.0
+    )
 }
 
 /// Why this PC has another node id on the bus than before.
@@ -634,11 +639,12 @@ mod tests {
 
         let hosts = [host(63, 1), host(63, 2)];
         let both = Heard {
-            hosts: hosts.map(|host| OtherHost {
-                allocator: true,
-                ..host
-            })
-            .to_vec(),
+            hosts: hosts
+                .map(|host| OtherHost {
+                    allocator: true,
+                    ..host
+                })
+                .to_vec(),
             ..Heard::default()
         };
         let lines = heard_lines(&both);

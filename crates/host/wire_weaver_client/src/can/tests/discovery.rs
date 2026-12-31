@@ -967,7 +967,10 @@ async fn a_host_that_leaves_its_node_id_to_another_ends_its_connections_with_the
     let node = can_id(id(5));
     let (_tx, mut rx) = moves.open(node, 64, ClientTap::default()).unwrap();
     let ended = rx.read_message().await.unwrap_err();
-    assert!(ended.contains("it is node 62 now: connect again"), "{ended}");
+    assert!(
+        ended.contains("it is node 62 now: connect again"),
+        "{ended}"
+    );
     assert_eq!((stays.own(), moves.own()), (can_id(id(63)), can_id(id(62))));
     assert_eq!(moves.closed(), None);
     assert!(moves.open(node, 64, ClientTap::default()).is_ok());

@@ -425,7 +425,10 @@ fn host_text(host: &HostHeartbeat) -> String {
         (false, false) => "no roles",
     };
     let uptime = host.uptime.get().value();
-    format!("{state}, {roles}, up {uptime} s, host 0x{:08x}", host.host.0)
+    format!(
+        "{state}, {roles}, up {uptime} s, host 0x{:08x}",
+        host.host.0
+    )
 }
 
 /// The name of a variant without fields, in lower case.

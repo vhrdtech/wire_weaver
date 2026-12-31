@@ -103,7 +103,8 @@ impl<const N: usize> IdAllocator<N> {
     /// Whether a board of the table, or one that waits for its heartbeat, has `node`.
     pub fn is_given(&self, now: DeviceMicros<u64>, node: NodeId) -> bool {
         let owned = self.owners.get(node.0.0 as usize);
-        owned.is_some_and(Option::is_some) || self.waiting(now.raw()).any(|board| board.node == node)
+        owned.is_some_and(Option::is_some)
+            || self.waiting(now.raw()).any(|board| board.node == node)
     }
 
     fn waiting(&self, now: u64) -> impl Iterator<Item = &Unconfirmed> {

@@ -801,7 +801,12 @@ fn a_single_heartbeat_from_its_own_id_takes_no_node_s_id() {
         let mut now = 2_000;
         for hash in [0, 1, 0] {
             // another board's in between starts it over
-            let event = handle(&mut d, ms(now), at_five, &heartbeat_from(UidHash(hash), true));
+            let event = handle(
+                &mut d,
+                ms(now),
+                at_five,
+                &heartbeat_from(UidHash(hash), true),
+            );
             assert_eq!(event, heard);
             assert_eq!((d.node(), d.conflict()), (Some(node(5)), None));
             let beats = all_sent(&mut d, ms(now));
@@ -814,7 +819,12 @@ fn a_single_heartbeat_from_its_own_id_takes_no_node_s_id() {
         assert_eq!(d.node(), Some(node(5)));
         assert_eq!(d.own_id_heard().get(), 4);
         // the second within 3.5 periods takes it
-        let event = handle(&mut d, ms(now + 3_500), at_five, &heartbeat_from(UidHash(0), true));
+        let event = handle(
+            &mut d,
+            ms(now + 3_500),
+            at_five,
+            &heartbeat_from(UidHash(0), true),
+        );
         let lost = match origin {
             IdOrigin::Allocated => Event::NodeId(None),
             _ => Event::IdConflict(node(5)),

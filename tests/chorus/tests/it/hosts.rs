@@ -109,7 +109,11 @@ async fn two_hosts_started_together_give_each_board_one_id() {
         let boards = [1, 2].map(|byte| plug_board(served, &bus, byte));
         bus.sleep(Duration::from_secs(6)).await;
 
-        assert_eq!(low.own(), 63, "of two that start, the lower host id keeps it");
+        assert_eq!(
+            low.own(),
+            63,
+            "of two that start, the lower host id keeps it"
+        );
         assert!(low.discovery.allocates());
         assert!(!high.discovery.allocates());
         let ids = boards.each_ref().map(|board| given(board).node);

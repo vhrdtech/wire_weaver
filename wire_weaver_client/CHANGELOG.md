@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Features
+
+- `hub::replace_running_older` replaces an older running hub without connecting to a device (SRV-30).
+
 ### Breaking
 
 - `adopt::LinkResidualOwned` has a field `streams_in_slots`: set it to `vec![]` where you build one (SRV-129).

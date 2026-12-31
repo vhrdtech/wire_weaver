@@ -957,7 +957,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
       `DisconnectReason::HubHandover`, `Exit::Handover`);
     - `ww_hub::Bound::take_over` (own socket, then `hub.lock`, rename into place on Unix, the pipe anew on Windows), and
       `hub::ensure_running` replacing an older running hub with the program's own (`main_if_hub`, `WW_HUB_HANDOVER`,
-      under `hub.start.lock`).
+      under `hub.start.lock`);
+    - `ww list` and `ww hub` commands (`hub::replace_running_older`) replace an older hub too, not only device
+      connects, and `ww hub stop` tells a restarted hub from one that stayed.
 
     Docs: `docs/advanced/hub_handover.md#version-skew`, `docs/evolution/crate_layers.md#the-hub-and-version-skew`.
     Tested on Linux in `tests/hub_reconnect` (`versions.rs`, `handover.rs` with clients connected, `replace.rs` across

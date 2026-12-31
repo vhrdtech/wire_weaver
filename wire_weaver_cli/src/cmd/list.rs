@@ -64,6 +64,9 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
     if args.probes || selection.rtt().is_some() {
         return list_probes(args.plain);
     }
+    if !args.direct {
+        crate::cmd::hub::replace_older_hub().await;
+    }
     // probes have their own view (`--probes`): no API before connecting
     let mut sources = DeviceList::new().no_rtt();
     if args.direct {

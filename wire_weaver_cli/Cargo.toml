@@ -64,6 +64,8 @@ ww_timebase = { workspace = true, features = ["std"] }
 book_outputs.workspace = true
 # wraps the help the book shows at a fixed width (tests/it/book_help.rs)
 clap = { workspace = true, features = ["derive", "env", "wrap_help"] }
+# `ww hub stop`'s wait on a paused clock
+tokio = { workspace = true, features = ["test-util"] }
 # the API built at start that `ww api trait` prints (tests/it/trait_print.rs)
 ww_registry = { workspace = true, features = ["live", "std"] }
 

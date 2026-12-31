@@ -2,8 +2,10 @@
 
 use std::path::Path;
 use std::process::{Command, Output};
+use std::time::Duration;
 
 use wire_weaver_client::hub::{self, HubClient};
+use ww_hub::{Bound, HubConfig};
 
 const HUB_DEV: &str = env!("CARGO_BIN_EXE_hub_dev");
 const WW: &str = env!("CARGO_BIN_EXE_ww_keys");
@@ -91,4 +93,54 @@ async fn ww_takes_the_keys_the_hub_holds_devices_under() {
         .call()
         .await
         .expect("the hub exits");
+}
+
+/// A hub older than `ww` is running: any `ww` command that talks to it replaces it (SRV-30), `ww hub stop` excepted.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ww_replaces_an_older_hub() {
+    let Some(dir) = hub_reconnect::in_child_with_env(
+        "ww_replaces_an_older_hub",
+        "ww-replace",
+        &[(ww_hub::IDLE_EXIT_ENV, "5")],
+    ) else {
+        return;
+    };
+    for command in [&["hub", "status"][..], &["list"][..]] {
+        let older = older_hub(&dir).await;
+        let out = ww(command).await;
+        assert!(out.status.success(), "{} {:?}", out.status, text(&out));
+        let status = text(&ww(&["hub", "status"]).await).0;
+        assert!(
+            status.contains(ww_hub::HUB_VERSION),
+            "{command:?}: {status}"
+        );
+        assert_eq!(older.await.unwrap(), ww_hub::Exit::Handover, "{command:?}");
+        let stopped = text(&ww(&["hub", "stop"]).await).0;
+        assert!(stopped.contains("hub stopped"), "{stopped}");
+    }
+    // `ww hub stop` stops the older hub itself
+    let older = older_hub(&dir).await;
+    let stopped = ww(&["hub", "stop"]).await;
+    assert!(stopped.status.success(), "{}", text(&stopped).1);
+    assert_eq!(older.await.unwrap(), ww_hub::Exit::Shutdown);
+}
+
+async fn older_hub(dir: &Path) -> tokio::task::JoinHandle<ww_hub::Exit> {
+    let bound = Bound::bind(HubConfig {
+        runtime_dir: ww_local_socket::runtime_dir().unwrap_or_else(|_| dir.to_path_buf()),
+        idle_exit: Duration::from_secs(60),
+        linger: Duration::from_secs(30),
+        version: "0.0.1".into(),
+        sync: false,
+        sync_linger: None,
+        sync_options: Default::default(),
+        adopt_attach: Duration::from_secs(5),
+        state_dir: None,
+        resolver: tests_common::resolver(),
+        captures: None,
+        saves_exit_wait: ww_hub::SAVES_EXIT_WAIT,
+    })
+    .expect("bind")
+    .expect("no other hub runs");
+    tokio::spawn(bound.run())
 }

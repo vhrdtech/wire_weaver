@@ -247,7 +247,9 @@ busy.
 ## Handover to a newer hub
 
 Only a strictly newer [[hub]] replaces an older one. So the hub on a PC converges on the newest one and never flaps
-between two.
+between two. A program's [[connection]] to a device through the hub does it, and so do `ww list` and the `ww hub`
+commands. `ww hub stop` never does: it stops the hub that runs. When a program starts a new hub while `ww hub stop`
+waits, it says that the old one stopped and which one runs now.
 
 1. A program that can host a hub newer than the one running takes `hub.start.lock` and starts itself with
    `WW_HUB_SERVE` and `WW_HUB_HANDOVER` set.

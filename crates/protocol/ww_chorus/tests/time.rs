@@ -3,8 +3,8 @@
 use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::Source;
 use ww_chorus::time::{
-    BoundedClock, BusClock, Candidate, HOLD, Lead, Leadership, NodeTime, PERIOD, Steer, TAKEOVER,
-    TimeLeader, TimeSource,
+    BoundedClock, BusClock, Candidate, HOLD, Lead, Leaders, Leadership, NodeTime, PERIOD,
+    RefusedStep, Steer, TAKEOVER, TimeLeader, TimeSource,
 };
 use ww_chorus::wire_weaver::prelude::*;
 use ww_chorus::wire_weaver::shrink_wrap::un::{U4, U23, U52};
@@ -994,4 +994,205 @@ fn the_bounds_hold_when_the_leader_restarts_with_another_time() {
     let settled = check_bounds(&mut bus, 20).expect("all have the time");
     assert_eq!(bus.leaders(), [1]);
     assert!(settled <= 20, "{settled} µs is too far for slots");
+}
+
+/// The bound a node with slots leaves them above, in µs.
+const SLOTS_BOUND: u32 = 20;
+
+/// The limit of the boards below.
+const STEP_MAX: Micros<u32> = Micros::new(1000);
+
+impl Board {
+    fn with_leaders(mut self, ids: &[u8]) -> Self {
+        let ids: Vec<NodeId> = ids.iter().map(|id| node(*id)).collect();
+        self.time
+            .set_leaders(Leaders::only(&ids).expect("node ids of CAN"));
+        self
+    }
+
+    /// Only follows, and takes no step over [STEP_MAX].
+    fn with_step_max(mut self) -> Self {
+        self.time.set_leadership(Leadership::Never);
+        self.time.set_step_max(Some(STEP_MAX));
+        self
+    }
+
+    /// Whether it may send in its slots at `t`.
+    fn is_in_slots(&self, t: u64) -> bool {
+        let reading = self.clock.0.read(self.local(t));
+        reading.is_some_and(|reading| reading.bound.get() <= SLOTS_BOUND)
+    }
+
+    /// Its time is `off` µs from UTC at `t`, and it is in its slots.
+    fn assert_settled(&self, t: u64, off: i64) {
+        let shown = self.off(t);
+        assert!((shown - off).abs() <= 5, "{shown} µs, not {off}");
+        assert_eq!(self.time.refused_step(), None);
+        assert!(self.is_in_slots(t), "out of its slots");
+    }
+
+    /// It keeps UTC against `leader`, whose time is `off` µs wrong.
+    fn assert_refuses(&self, t: u64, leader: u8, off: u32) {
+        let shown = self.off(t);
+        assert!(shown.abs() <= 10, "moved by {shown} µs");
+        let Some(RefusedStep {
+            leader: from,
+            off: by,
+        }) = self.time.refused_step()
+        else {
+            panic!("refuses nothing");
+        };
+        assert_eq!(from, node(leader));
+        assert!(by.get().abs_diff(off) <= 10, "{by:?}, not {off} µs");
+        assert!(!self.is_in_slots(t), "the others may have taken it");
+    }
+}
+
+#[test]
+fn a_wrong_leader_with_the_best_quality_moves_no_clock_with_a_list() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0)
+            .with_time(TimeSource::Host, 0)
+            .with_leaders(&[1, 2]),
+        Board::new(2, 50).with_leaders(&[1, 2]),
+        Board::new(3, -50),
+        Board::new(4, 20)
+            .with_time(TimeSource::Line, 1_000_000)
+            .with_leadership(Leadership::Explicit),
+    ]);
+    bus.boards[3].on = false;
+    bus.run(10.0);
+    let refused = |bus: &Bus| {
+        let board = &bus.boards[1];
+        board.time.refused_leader(board.local(bus.t))
+    };
+    assert_eq!(refused(&bus), None);
+    bus.boards[3].on = true;
+    for _ in 0..200 {
+        bus.run(0.1);
+        for board in &bus.boards[..2] {
+            let off = board.off(bus.t);
+            assert!(off.abs() <= 3, "board {} by {off} µs", board.id);
+        }
+    }
+    assert_eq!(bus.leaders(), [1, 4]);
+    assert_eq!(bus.boards[1].time.follows(), Some(node(1)));
+    assert_eq!(refused(&bus), Some(node(4)));
+    // the one without a list, as before
+    assert_eq!(bus.boards[2].time.follows(), Some(node(4)));
+
+    // the listed leader goes: the standby of the list carries its time on beside the wrong one
+    bus.boards[0].on = false;
+    bus.run(5.0);
+    assert_eq!(bus.leaders(), [2, 4]);
+    assert!(bus.boards[1].off(bus.t).abs() <= 10);
+    // the wrong one goes, and the note of it
+    bus.boards[3].on = false;
+    bus.run(3.5);
+    assert_eq!(refused(&bus), None);
+}
+
+#[test]
+fn a_step_over_the_limit_is_refused_until_it_is_taken_back_or_accepted() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0).with_time(TimeSource::Host, 0),
+        Board::new(2, 50).with_step_max(),
+        Board::new(3, -50).with_leadership(Leadership::Never),
+    ]);
+    bus.run(10.0);
+    bus.boards[1].assert_settled(bus.t, 0);
+    let step = |bus: &mut Bus, off: i64| {
+        bus.boards[0].set_time(TimeSource::Host, off);
+        bus.run(5.0);
+        assert_eq!(bus.leaders(), [1]);
+    };
+    step(&mut bus, 500_000);
+    bus.boards[1].assert_refuses(bus.t, 1, 500_000);
+    bus.boards[2].assert_settled(bus.t, 500_000);
+
+    // it steps back
+    step(&mut bus, 0);
+    bus.boards[1].assert_settled(bus.t, 0);
+    // a step below the limit is taken as without one
+    step(&mut bus, 800);
+    bus.boards[1].assert_settled(bus.t, 800);
+    step(&mut bus, 0);
+    bus.boards[1].assert_settled(bus.t, 0);
+
+    step(&mut bus, 500_000);
+    bus.boards[1].assert_refuses(bus.t, 1, 500_000);
+    let now = bus.boards[1].local(bus.t);
+    bus.boards[1].time.accept_step(now);
+    bus.run(5.0);
+    bus.boards[1].assert_settled(bus.t, 500_000);
+    // that was for one step
+    step(&mut bus, 1_000_000);
+    let refused = bus.boards[1].time.refused_step().expect("the next step");
+    assert!(refused.off.get().abs_diff(500_000) <= 10, "{refused:?}");
+}
+
+#[test]
+fn a_leader_that_displaces_another_steps_no_clock_over_the_limit() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0).with_time(TimeSource::Host, 0),
+        Board::new(2, 50).with_step_max(),
+        Board::new(4, 20).with_time(TimeSource::Line, 100_000),
+    ]);
+    bus.boards[2].on = false;
+    bus.run(10.0);
+    bus.boards[2].on = true;
+    bus.run(12.0);
+    assert_eq!(bus.leaders(), [4]);
+    bus.boards[1].assert_refuses(bus.t, 4, 100_000);
+
+    // it goes: the first board carries its time on, a real takeover, and then has its host's time again
+    bus.boards[2].on = false;
+    bus.run(8.0);
+    assert_eq!(bus.leaders(), [1]);
+    assert_eq!(bus.boards[1].time.refused_step(), None);
+    bus.run(60.0);
+    assert_eq!(bus.leaders(), [1]);
+    bus.boards[1].assert_settled(bus.t, 0);
+}
+
+#[test]
+fn the_limit_keeps_no_node_out_of_its_slots_after_a_real_takeover() {
+    // the standby's host tells another time: it carries the old one on first, then gives its own
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0).with_time(TimeSource::Host, 0),
+        Board::new(2, 50).with_step_max(),
+        Board::new(3, -20).with_time(TimeSource::Host, 100_000),
+    ]);
+    bus.run(10.0);
+    assert_eq!(bus.leaders(), [1]);
+    bus.boards[0].on = false;
+    bus.run(50.0);
+    assert_eq!(bus.leaders(), [3]);
+    bus.boards[1].assert_settled(bus.t, 100_000);
+
+    // the leader restarts with another time, and nobody else takes over
+    let leader = &mut bus.boards[2];
+    leader.time = NodeTime::new(PERIOD);
+    leader.set_time(TimeSource::Host, 0);
+    bus.run(40.0);
+    assert_eq!(bus.leaders(), [3]);
+    bus.boards[1].assert_settled(bus.t, 0);
+}
+
+#[test]
+fn the_limit_keeps_no_node_out_of_its_slots_after_it_was_away() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 0).with_time(TimeSource::Host, 0),
+        Board::new(2, 50).with_step_max(),
+    ]);
+    bus.run(10.0);
+    // off the bus for longer than it keeps the bus's time, and the time steps meanwhile
+    bus.split = Some(vec![2]);
+    bus.run(5.0);
+    bus.boards[0].set_time(TimeSource::Host, 50_000);
+    bus.run(10.0);
+    assert!(!bus.boards[1].is_in_slots(bus.t));
+    bus.split = None;
+    bus.run(20.0);
+    bus.boards[1].assert_settled(bus.t, 50_000);
 }

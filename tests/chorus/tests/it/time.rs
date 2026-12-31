@@ -20,7 +20,8 @@ use ww_can_sim::{
 };
 use ww_chorus::discovery::{Event, KeptId, NodeDiscovery};
 use ww_chorus::time::{
-    BusClock, Candidate, NodeTime, PERIOD, SYNC_PRIORITY, SlewClock, Steer, TimeLeader, TimeSource,
+    BusClock, Candidate, Leaders, Leadership, NodeTime, PERIOD, RefusedStep, SYNC_PRIORITY, SlewClock,
+    Steer, TimeLeader, TimeSource,
 };
 use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, TimeQuality};
 use ww_chorus::{ChorusMessage, Node};
@@ -93,15 +94,37 @@ pub(crate) struct Board {
     /// When it took its torque, µs since the bus was made
     torque_at: Rc<Cell<u64>>,
     follows: Rc<Cell<Option<NodeId>>>,
+    /// The settings of its part in the bus's time
+    set: fn(&mut NodeTime),
+    refused_leader: Rc<Cell<Option<NodeId>>>,
+    refused_step: Rc<Cell<Option<RefusedStep>>>,
 }
 
 impl Board {
-    /// Tells the test what torque the board applies by now and whose time it follows.
-    fn show(&self, torque: JointTorque, follows: Option<NodeId>) {
+    /// Tells the test what torque the board applies by now, whose time it follows and what it refuses.
+    fn show(&self, torque: JointTorque, time: &NodeTime) {
         if torque.get() != 0 && self.torque_at.get() == 0 {
             self.torque_at.set(micros(self.bus.now()));
         }
-        self.follows.set(follows);
+        self.follows.set(time.follows());
+        let now = DeviceMicros::from_raw(self.clock.crystal.now().as_micros());
+        self.refused_leader.set(time.refused_leader(now));
+        self.refused_step.set(time.refused_step());
+    }
+
+    /// A sync line of the board gives it UTC, `off` µs wrong, for the next 10 s.
+    fn lock_line(&self, off: i64) {
+        let utc = EPOCH + micros(self.bus.now());
+        let line = Steer {
+            local: DeviceMicros::from_raw(self.clock.crystal.now().as_micros()),
+            shared: UnixMicros::from_raw(utc.wrapping_add_signed(off)),
+            rate: Ppb::new(0),
+            error: Micros::new(1),
+            quality: TimeQuality::LINE,
+        };
+        let mut clock = SlewClock::new();
+        assert!(clock.steer_from(TimeSource::Line, line));
+        self.clock.slewed.set(clock);
     }
 }
 
@@ -115,6 +138,19 @@ pub(crate) fn plug(
     cable: Duration,
     discovery: bool,
 ) -> Board {
+    plug_with(served, bus, id, ppb, cable, discovery, |_| {})
+}
+
+/// [plug] of a board whose part in the bus's time gets its settings from `set`.
+fn plug_with(
+    served: Served,
+    bus: &Bus,
+    id: u8,
+    ppb: i32,
+    cable: Duration,
+    discovery: bool,
+    set: fn(&mut NodeTime),
+) -> Board {
     let boot = Duration::from_millis(u64::from(id) * 777);
     let board = Board {
         bus: bus.clone(),
@@ -125,6 +161,9 @@ pub(crate) fn plug(
         events: Rc::default(),
         torque_at: Rc::default(),
         follows: Rc::default(),
+        set,
+        refused_leader: Rc::default(),
+        refused_step: Rc::default(),
     };
     let shown = board.clone();
     let mailboxes = match served {
@@ -160,6 +199,7 @@ async fn serve(sim: SimNode, id: u8, discover: bool, shown: Board) {
     let clock = shown.clock.clone();
     let shared = move || clock.now();
     let mut time = NodeTime::new(PERIOD);
+    (shown.set)(&mut time);
     let mut board = JointBoard::new();
     let (sink, source) = match discover {
         true => (
@@ -190,7 +230,7 @@ async fn serve(sim: SimNode, id: u8, discover: bool, shown: Board) {
         loop {
             let ready = server.wait().await;
             server.handle(ready, &mut board).await;
-            shown.show(board.torque, server.bus_mut().time().follows());
+            shown.show(board.torque, server.bus_mut().time());
         }
     }
     let mut discovery = fixed_id(id);
@@ -201,7 +241,7 @@ async fn serve(sim: SimNode, id: u8, discover: bool, shown: Board) {
         while let Some(event) = server.bus_mut().take_event() {
             shown.events.borrow_mut().push(event);
         }
-        shown.show(board.torque, server.bus_mut().time().follows());
+        shown.show(board.torque, server.bus_mut().time());
     }
 }
 
@@ -221,6 +261,7 @@ async fn serve_blocking<B: BlockingBoard>(sim: SimNode, id: u8, discover: bool, 
     let clock = shown.clock.clone();
     let shared = move || clock.now();
     let mut time = NodeTime::new(PERIOD);
+    (shown.set)(&mut time);
     let mut board = B::new(JointBoard::new());
     let (sink, source): (Sink, Source) = match discover {
         true => (
@@ -248,7 +289,7 @@ async fn serve_blocking<B: BlockingBoard>(sim: SimNode, id: u8, discover: bool, 
         let mut server = server;
         loop {
             turns.turn(&mut server, &mut board, None).await;
-            shown.show(board.joint().torque, server.bus_mut().time().follows());
+            shown.show(board.joint().torque, server.bus_mut().time());
         }
     }
     let mut discovery = fixed_id(id);
@@ -258,7 +299,7 @@ async fn serve_blocking<B: BlockingBoard>(sim: SimNode, id: u8, discover: bool, 
         while let Some(event) = server.bus_mut().take_event() {
             shown.events.borrow_mut().push(event);
         }
-        shown.show(board.joint().torque, server.bus_mut().time().follows());
+        shown.show(board.joint().torque, server.bus_mut().time());
     }
 }
 
@@ -504,6 +545,74 @@ async fn boards_follow_a_leader_at_the_old_and_at_the_new_level() {
         assert_eq!(boards[1].follows.get(), Some(NodeId(UNib32(1))));
         assert_eq!(levels(&bus, 1, since), [Priority::new(6).unwrap()]);
         assert_eq!(levels(&bus, 2, since), []);
+    })
+    .await;
+}
+
+/// The listed leaders of the boards below.
+fn list_one_and_two(time: &mut NodeTime) {
+    let nodes = [NodeId(UNib32(1)), NodeId(UNib32(2))];
+    time.set_leaders(Leaders::only(&nodes).expect("node ids of CAN"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_wrong_leader_moves_no_board_with_a_list_of_leaders() {
+    on_each(async |served| {
+        let bus = classic_bus();
+        let explicit = |time: &mut NodeTime| time.set_leadership(Leadership::Explicit);
+        let zero = Duration::ZERO;
+        let right = plug_with(served, &bus, 1, 0, zero, false, list_one_and_two);
+        let listed = plug_with(served, &bus, 2, 30_000, zero, false, list_one_and_two);
+        let free = plug(served, &bus, 3, -30_000, zero, false);
+        let wrong = plug_with(served, &bus, 4, 0, zero, false, explicit);
+        for second in 0..20 {
+            right.lock_line(0);
+            if second >= 8 {
+                wrong.lock_line(200_000);
+            }
+            bus.sleep(Duration::from_secs(1)).await;
+            if second >= 6 {
+                assert_eq!(listed.follows.get(), Some(NodeId(UNib32(1))));
+                let off = listed.clock.off(&bus).expect("has the time");
+                assert!(off.abs() <= 5, "{off} µs after {second} s");
+            }
+        }
+        assert_eq!(listed.refused_leader.get(), Some(NodeId(UNib32(4))));
+        assert_eq!(free.refused_leader.get(), None);
+        assert_eq!(free.follows.get(), Some(NodeId(UNib32(4))));
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_board_refuses_a_step_over_its_limit_and_takes_the_time_back() {
+    on_each(async |served| {
+        let bus = classic_bus();
+        let limited = |time: &mut NodeTime| {
+            time.set_leadership(Leadership::Never);
+            time.set_step_max(Some(Micros::new(1000)));
+        };
+        let zero = Duration::ZERO;
+        let leader = plug(served, &bus, 1, 0, zero, false);
+        let board = plug_with(served, &bus, 2, 30_000, zero, false, limited);
+        let run = async |off: i64, seconds: u32| {
+            for _ in 0..seconds {
+                leader.lock_line(off);
+                bus.sleep(Duration::from_secs(1)).await;
+            }
+            board.clock.off(&bus).expect("has the time")
+        };
+        let off = run(0, 10).await;
+        assert!(off.abs() <= 5, "{off} µs");
+        assert_eq!(board.refused_step.get(), None);
+        let off = run(500_000, 5).await;
+        assert!(off.abs() <= 10, "moved by {off} µs");
+        let refused = board.refused_step.get().expect("a step over the limit");
+        assert_eq!(refused.leader, NodeId(UNib32(1)));
+        assert!(refused.off.get().abs_diff(500_000) <= 10, "{refused:?}");
+        let off = run(0, 5).await;
+        assert!(off.abs() <= 5, "{off} µs");
+        assert_eq!(board.refused_step.get(), None);
     })
     .await;
 }

@@ -331,6 +331,7 @@ check-core:
     @cargo check -p ww_device --features schedule,redundant,client,urgent
     @cargo check -p ww_device --features slot-servo,redundant,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features tx-waits,defmt --target thumbv6m-none-eabi
+    @cargo check -p ww_device --features time-limits,redundant,defmt --target thumbv6m-none-eabi
     # an API built at start: the registry, the sketch over it, and the C interface as its static library is built (SRV-123)
     @cargo check -p ww_registry -p ww_sketch --features ww_registry/defmt,ww_sketch/no-cas --target thumbv6m-none-eabi
     @cargo check -p ww_registry_c --features port-lock,panic-handler --target thumbv6m-none-eabi

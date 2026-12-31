@@ -8,7 +8,7 @@ use std::time::Duration;
 use crate::Hub;
 use crate::claims::Target;
 use crate::device::{Device, ToDevice};
-use crate::holds::{Acts, NotEnded};
+use crate::levels::{Acts, NotEnded};
 use crate::locked::Locked;
 
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, SerializeShrinkWrap, UNib32, UVlq32};

@@ -17,9 +17,9 @@ use ww_si::Fixed;
 use super::*;
 use crate::claims;
 use crate::envelope;
-use crate::holds::{Asked, Levels, NotEnded};
 use crate::in_slot::Tags;
 use crate::in_slot::tests::{changed, tagged, tags};
+use crate::levels::{Asked, Levels, NotEnded};
 
 /// The secret of the arming tests, and how it would look in a text.
 const ID_BITS: u64 = 7_340_912_655_113;

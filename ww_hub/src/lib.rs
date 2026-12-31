@@ -25,8 +25,8 @@ mod device;
 mod devices;
 mod envelope;
 mod forwards;
-mod holds;
 mod in_slot;
+mod levels;
 mod locked;
 mod sync;
 mod tunnel;
@@ -1267,7 +1267,7 @@ impl Hub {
         key: &str,
         asked: Asked,
     ) -> Result<u32, Box<ww_hub_api::ClaimErrorOwned>> {
-        let claim = |levels: &[holds::Standing]| {
+        let claim = |levels: &[levels::Standing]| {
             let mut state = self.state.locked();
             let expired = state.claims.expire(Instant::now());
             let owner = owner_of(&state, id);

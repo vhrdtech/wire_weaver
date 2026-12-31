@@ -16,7 +16,7 @@ use ww_client_server::{Error, ErrorKind, Event};
 use ww_error::{CommonError, DETAIL_TEXT_BYTES_MAX, Detail};
 use ww_hub_api::{ClaimEntryOwned, ClaimErrorOwned, ClaimKind, ClientEntryOwned, ReleaseError};
 
-use crate::holds::Standing;
+use crate::levels::Standing;
 
 /// Who a connection acts for. Today every connection is the local OS user the hub runs as (the socket lets no one
 /// else in); remote peers (SRV-33) and their rights (SRV-37) get their own principals.

@@ -939,7 +939,7 @@ impl RxDispatcher {
         }
         Some(
             self.last_stream_poll
-                .map_or_else(Instant::now, |t| t + STREAM_POLL_INTERVAL),
+                .map_or_else(crate::rt::now, |t| t + STREAM_POLL_INTERVAL),
         )
     }
 
@@ -1149,6 +1149,25 @@ mod tests {
 
         old.move_to(&binding(&view(2)));
         assert_eq!(rx.open_streams(), streams(2));
+    }
+
+    /// The first poll of a reliable stream is due at once on the clock its timer waits on, however far that one is from
+    /// the wall clock.
+    #[tokio::test(start_paused = true)]
+    async fn the_first_stream_poll_is_due_now_on_tokios_clock() {
+        let config = PositionedConfig {
+            delivery: ww_self::Delivery::Reliable,
+            ack_mode: AckMode::OnReceive,
+            window: DEFAULT_WINDOW,
+            queue_bytes: DEFAULT_STREAM_QUEUE_BYTES,
+            max_age_us: None,
+            compression: false,
+        };
+        let mut rx = RxDispatcher::default();
+        rx.is_connected = true;
+        rx.positioned.insert(vec![], Shared::new(vec![], config));
+        tokio::time::advance(Duration::from_secs(3600)).await;
+        assert_eq!(rx.next_stream_poll_at(), Some(crate::rt::now()));
     }
 
     /// A handle of the module before is still around: the path is there with both tags.

@@ -46,6 +46,7 @@ pub mod hub_0_30 {
         pub pid: u32,
         pub exe: &'i str,
         /// ms since the Unix epoch
+        // spirit-level: allow(C0033) a copy of the field as ww_hub_api 0.30 declares it
         #[no_unit_hint]
         pub started_ms: u64,
         pub socket: &'i str,

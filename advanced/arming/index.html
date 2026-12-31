@@ -2482,6 +2482,8 @@
       
         
       
+        
+      
     
     
     
@@ -2622,6 +2624,33 @@
     
   
   A device that tells about itself
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../std_library/ww_panel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_panel
 
     
   </span>
@@ -16140,7 +16169,7 @@ a motor or a heater it is not.</p>
 <p>To <strong>arm</strong> a <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> is to tell the device that your program is in charge of it. The device then writes the
 level's <strong><a aria-describedby="vz-card-term-safe-value-ccbe35" class="vz-ref vz-term" data-vz-card="vz-card-term-safe-value-ccbe35" href="/glossary/#term-safe-value">safe values</a></strong> by itself when your program is gone. This page shows what a program does, what
 the device does, and what the firmware has to provide.</p>
-<p>The example is the bench supply. Its API is <a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and its simulated device and
+<p>The example is the bench supply. Its API is <a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and its simulated device and
 programs are in <code>examples/bench_supply</code>.</p>
 <h2 id="what-arming-does">What arming does<a class="headerlink" href="#what-arming-does" title="Permanent link">&para;</a></h2>
 <p>A program draws one random number, its id, and uses it for every level that it arms. The id is a secret, because
@@ -16628,7 +16657,7 @@ level declares the steps and their limit:</p>
 </span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">enabled</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">);</span>
 </span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The driver implements <a aria-describedby="vz-card-item-wire-weaver-lifecycle-lifecycle-crates-prot-ff83e5" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-lifecycle-lifecycle-crates-prot-ff83e5" href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/crates/protocol/wire_weaver/src/lifecycle.rs#L83-L99"><code>wire_weaver::lifecycle::Lifecycle</code></a>, and the device calls it until it is done or until the
+<p>The driver implements <a aria-describedby="vz-card-item-wire-weaver-lifecycle-lifecycle-crates-prot-ff83e5" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-lifecycle-lifecycle-crates-prot-ff83e5" href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/crates/protocol/wire_weaver/src/lifecycle.rs#L83-L99"><code>wire_weaver::lifecycle::Lifecycle</code></a>, and the device calls it until it is done or until the
 <code>limit</code> of the declaration is over:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="sd">/// Brings the motor to a stop before its bridge goes off: asks again every 100 ms whether it stands still.</span>
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="cp">#[derive(Default)]</span>
@@ -16878,7 +16907,7 @@ for the write of a safe value all the same, because that one runs your handler.<
 <li><a href="../hub_claims/">Claims</a> keeps other programs from writing to a level.</li>
 <li><a href="../staged/">Staged and timed writes</a> covers the requests that the end of an arming drops.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-safe-value-ccbe35" role="tooltip"><strong>safe value</strong>: The value a device writes to a property marked <code>#[safe(..)]</code> when its host is gone, before a restart, or at the start.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-safe-value-ccbe35" role="tooltip"><strong>safe value</strong>: The value a device writes to a property marked <code>#[safe(..)]</code> when its host is gone, before a restart, or at the start.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
 <span class="sd">//! voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Every number carries its unit, step and bounds in its type: a limit is `Fixed&lt;Volt, Milli, u16, Range&lt;0,</span>
@@ -16894,10 +16923,10 @@ for the write of a safe value all the same, because that one runs your handler.<
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Voltage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Volt</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 <span class="sd">/// 0 to 5.000 A in steps of 1 mA.</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Ampere</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">5_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">113 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-129</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-arming-322ce1" role="tooltip"><strong>arming</strong>: The time in which one program is in charge of a trait level through the trait <code>Arming</code>: when its pings stop, the device writes the level's safe values by itself.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive use of a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-lifecycle-lifecycle-crates-prot-ff83e5" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/crates/protocol/wire_weaver/src/lifecycle.rs#L83-L99">trait wire_weaver::lifecycle::Lifecycle</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Lifecycle</span>
+</code></pre></div></div><div class="vz-card-more">113 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-129</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-arming-322ce1" role="tooltip"><strong>arming</strong>: The time in which one program is in charge of a trait level through the trait <code>Arming</code>: when its pings stop, the device writes the level's safe values by itself.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive use of a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-lifecycle-lifecycle-crates-prot-ff83e5" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/crates/protocol/wire_weaver/src/lifecycle.rs#L83-L99">trait wire_weaver::lifecycle::Lifecycle</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Lifecycle</span>
 </code></pre></div></div><div class="vz-card-doc"><p>What a driver does on its way to the safe values, for a level with <code>steps = ".."</code>.</p>
 <p>Every method returns at once. None may block, write flash, call the host, take a hold or switch anything on. The
-declared safe values are written after it in any case, so a driver whose output only has to go off needs none.</p></div><div class="vz-card-where">crates/protocol/wire_weaver/src/lifecycle.rs:83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/crates/protocol/wire_weaver/src/lifecycle.rs#L83-L99">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/crates/protocol/wire_weaver/src/lifecycle.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/lifecycle/trait.Lifecycle.html">docs.rs</a></div></div></div>
+declared safe values are written after it in any case, so a driver whose output only has to go off needs none.</p></div><div class="vz-card-where">crates/protocol/wire_weaver/src/lifecycle.rs:83</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/crates/protocol/wire_weaver/src/lifecycle.rs#L83-L99">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/crates/protocol/wire_weaver/src/lifecycle.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/lifecycle/trait.Lifecycle.html">docs.rs</a></div></div></div>
 
 
 
@@ -16990,7 +17019,7 @@ declared safe values are written after it in any case, so a driver whose output 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798745008">wire_weaver 0.33.0 · c8ffc9b · built 2026-12-31 19:23 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798749558">wire_weaver 0.33.1 · c2ea70b · built 2026-12-31 20:39 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

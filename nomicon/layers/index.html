@@ -2482,6 +2482,8 @@
       
         
       
+        
+      
     
     
     
@@ -2622,6 +2624,33 @@
     
   
   A device that tells about itself
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../std_library/ww_panel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ww_panel
 
     
   </span>
@@ -15672,7 +15701,7 @@ layers below it.</figcaption>
 so nothing here depends on them. A framework test that needs a <abbr title="general-purpose input and output">GPIO</abbr>-like trait uses a stand-in from
 <code>tests/skipped_dep_api</code> instead of <code>ww_gpio</code>.</p>
 <h2 id="the-layer-map">The layer map<a class="headerlink" href="#the-layer-map" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-file-layers-toml-3e425f" class="vz-ref vz-file" data-vz-card="vz-card-file-layers-toml-3e425f" href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/layers.toml"><code>layers.toml</code></a> maps every crate of this repository
+<p><a aria-describedby="vz-card-file-layers-toml-3e425f" class="vz-ref vz-file" data-vz-card="vz-card-file-layers-toml-3e425f" href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/layers.toml"><code>layers.toml</code></a> maps every crate of this repository
 to its layer. Two checks read it:</p>
 <ul>
 <li><code>tests/layers_lint</code> fails a crate that depends on a layer above its own. It also fails an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> whose
@@ -15717,7 +15746,7 @@ may use them.</p>
 <p>How each layer is versioned, and why a change at the bottom travels through everything above it, is explained in
 <a href="../../evolution/crate_layers/">Crate layers</a>.</p>
 <p><a href="../repositories/">The next page</a> says which repository holds each layer.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-file" id="vz-card-file-layers-toml-3e425f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/layers.toml">layers.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="c1"># The crate map of this repository: the layer of every crate in every workspace (the root workspace, mcu/,</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-file" id="vz-card-file-layers-toml-3e425f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/layers.toml">layers.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="c1"># The crate map of this repository: the layer of every crate in every workspace (the root workspace, mcu/,</span>
 <span class="c1"># examples_mcu/*, fuzz/, crates/device/ww_wasm/ and crates/tools/wire_weaver_tool/), which layers each layer may depend</span>
 <span class="c1"># on, and the crates of other repositories taken by git (docs/evolution/crate_layers.md). spirit_level reads it as its</span>
 <span class="c1"># crate map (spirit_level.toml `[map-file]`); tests/layers_lint (TEST-36) reads it too, with its own `[api]` and</span>
@@ -15733,7 +15762,7 @@ may use them.</p>
 <span class="c1"># A crate in crates/ sits in the folder of its layer: `model` is layer 4; `protocol`, `device`, `host` and `tools` are</span>
 <span class="c1"># layer 5, in this order. `runtime` is what lives outside crates/ (tests, examples, firmware crates). A crate may depend</span>
 <span class="c1"># on its own layer and those before it. Benchmarks measure examples and tests drive the command lines, so `tools` and</span>
-</code></pre></div></div><div class="vz-card-more">424 more lines in the source</div><div class="vz-card-where">layers.toml:1-440</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c8ffc9b27fe41cc3a16bde6bf6d48d09d4e104d7/layers.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div></div>
+</code></pre></div></div><div class="vz-card-more">424 more lines in the source</div><div class="vz-card-where">layers.toml:1-440</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/c2ea70b261e0dd06b5b85040bee90efc14f5ebfd/layers.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div></div>
 
 
 
@@ -15826,7 +15855,7 @@ may use them.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798745008">wire_weaver 0.33.0 · c8ffc9b · built 2026-12-31 19:23 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798749558">wire_weaver 0.33.1 · c2ea70b · built 2026-12-31 20:39 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

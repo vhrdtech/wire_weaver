@@ -61,6 +61,9 @@ and tasks after each. A task that sets a slot's value then still runs in time. W
 frame whose place it needs comes back before it. The others follow after that, so the preparation takes as long with a
 full controller as with one waiting frame.
 
+On several buses the interrupt finishes one after the other. With the start by hardware, each bus gets its slot armed before
+the frames of the next one are moved. So only the last bus waits for the whole preparation.
+
 `SlotInterrupt::with_start` makes the slots more exact. The interrupt then comes a little before each slot, by
 `wake_ahead`, and waits in it for the moment to start the frame, which is `start_ahead` before the slot. Measure
 `start_ahead` on your chip: run with 0 first, and take the smallest distance between a frame and its slot.

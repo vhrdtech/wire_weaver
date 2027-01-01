@@ -814,6 +814,15 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
         }
     }
 
+    /// [CanHold::go_on_to_slot] of one bus, with the lock taken for each step by itself.
+    fn go_on_to_slot_on(&self, bus: usize)
+    where
+        T: CanHold,
+    {
+        let step = |driver: &mut T| driver.slot_waits() && driver.go_on();
+        while self.with(|shared| step(&mut shared.drivers[bus])) {}
+    }
+
     fn with<Y>(&self, f: impl FnOnce(&mut Shared<T, BUSES, S>) -> Y) -> Y {
         self.shared.lock(|shared| f(&mut shared.borrow_mut()))
     }
@@ -1282,10 +1291,19 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
 
     /// As [go_on_all](CanHold::go_on_all).
     fn go_on_to_slot(&mut self) {
-        let step = |driver: &mut T| driver.slot_waits() && driver.go_on();
         for bus in 0..BUSES {
-            while self.with(|shared| step(&mut shared.drivers[bus])) {}
+            self.go_on_to_slot_on(bus);
         }
+    }
+
+    /// Each step in a critical section of its own, as in [go_on_all](CanHold::go_on_all).
+    fn go_on_and_arm(&mut self, at: Instant) -> Arming {
+        let mut arming = Arming::Armed;
+        for bus in 0..BUSES {
+            self.go_on_to_slot_on(bus);
+            arming = arming.max(self.with(|shared| shared.drivers[bus].arm_slot(at)));
+        }
+        arming
     }
 
     fn hold(&mut self) {

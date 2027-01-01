@@ -8,7 +8,7 @@ use std::task::Waker;
 
 use wire_weaver::lifecycle::Instant;
 use ww_device::Clock;
-use ww_device::can::hold::{CanHold, SlotCounts, TxFrame};
+use ww_device::can::hold::{Arming, CanHold, SlotCounts, TxFrame};
 use ww_device::can::mutex::NoopRawMutex;
 use ww_device::can::redundant::RedundantCan;
 use ww_device::can::{CanQueue, CanQueueState, CanTx};
@@ -30,11 +30,15 @@ impl Clock for Stopped {
 /// Which bus was asked to move a frame, and what it said.
 type Asked = Rc<RefCell<Vec<(usize, bool)>>>;
 
+/// The buses whose slot was armed, each with the looks at the controllers before that.
+type Armed = Rc<RefCell<Vec<(usize, usize)>>>;
+
 /// Has `left` frames to move, and sends nothing.
 struct Moves {
     bus: usize,
     left: u32,
     asked: Asked,
+    armed: Armed,
 }
 
 impl CanHold for Moves {
@@ -43,6 +47,17 @@ impl CanHold for Moves {
         self.left = self.left.saturating_sub(1);
         self.asked.borrow_mut().push((self.bus, is_moved));
         is_moved
+    }
+
+    fn arm_slot(&mut self, _at: Instant) -> Arming {
+        let looks = self.asked.borrow().len();
+        self.armed.borrow_mut().push((self.bus, looks));
+        // the second bus can't
+        if self.bus == 0 {
+            Arming::Armed
+        } else {
+            Arming::Later
+        }
     }
 
     fn hold(&mut self) {}
@@ -94,11 +109,12 @@ impl CanQueue for Moves {
     fn wake_on_change(&mut self, _waker: &Waker) {}
 }
 
-fn buses(asked: &Asked) -> [Moves; 2] {
+fn buses(asked: &Asked, armed: &Armed) -> [Moves; 2] {
     std::array::from_fn(|bus| Moves {
         bus,
         left: 2,
         asked: asked.clone(),
+        armed: armed.clone(),
     })
 }
 
@@ -115,7 +131,11 @@ const EACH_BUS_ONCE: [(usize, bool); 6] = [
 #[test]
 fn a_bus_of_a_redundant_node_that_is_done_is_not_asked_again() {
     let asked = Asked::default();
-    let can = RedundantCan::<NoopRawMutex, _, _, 2>::new(buses(&asked), Stopped, WINDOW);
+    let can = RedundantCan::<NoopRawMutex, _, _, 2>::new(
+        buses(&asked, &Armed::default()),
+        Stopped,
+        WINDOW,
+    );
     let can = can.with_slots();
     (&can).go_on_all();
     assert_eq!(*asked.borrow(), EACH_BUS_ONCE);
@@ -124,6 +144,30 @@ fn a_bus_of_a_redundant_node_that_is_done_is_not_asked_again() {
 #[test]
 fn a_controller_of_several_that_is_done_is_not_asked_again() {
     let asked = Asked::default();
-    buses(&asked).go_on_all();
+    buses(&asked, &Armed::default()).go_on_all();
     assert_eq!(*asked.borrow(), EACH_BUS_ONCE);
+}
+
+/// The frames of the second bus take as long as those of the first one, whose slot may come before they are moved.
+const ARMED_IN_TURN: [(usize, usize); 2] = [(0, 3), (1, 6)];
+
+#[test]
+fn a_bus_of_a_redundant_node_is_armed_before_the_next_one_moves_frames() {
+    let (asked, armed) = (Asked::default(), Armed::default());
+    let buses = buses(&asked, &armed);
+    let can = RedundantCan::<NoopRawMutex, _, _, 2>::new(buses, Stopped, WINDOW);
+    let can = can.with_slots();
+    let arming = (&can).go_on_and_arm(Instant::from_micros(2000));
+    assert_eq!(arming, Arming::Later, "as one of them can't");
+    assert_eq!(*asked.borrow(), EACH_BUS_ONCE);
+    assert_eq!(*armed.borrow(), ARMED_IN_TURN);
+}
+
+#[test]
+fn a_controller_of_several_is_armed_before_the_next_one_moves_frames() {
+    let (asked, armed) = (Asked::default(), Armed::default());
+    let arming = buses(&asked, &armed).go_on_and_arm(Instant::from_micros(2000));
+    assert_eq!(arming, Arming::Later, "as one of them can't");
+    assert_eq!(*asked.borrow(), EACH_BUS_ONCE);
+    assert_eq!(*armed.borrow(), ARMED_IN_TURN);
 }

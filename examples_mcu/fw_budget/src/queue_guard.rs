@@ -1,7 +1,8 @@
 //! The event queue guard (SRV-66): builds `qemu-media-one` (`examples_mcu/mcu_qemu/src/bin/media_one.rs`), an async
 //! server on one medium in thread mode, and fails when its disassembly holds a part of the event queue it doesn't
 //! use. An async server's queue has no blocking sink (`wire_weaver::NoSink`): no code names `BlockingMessageSink`,
-//! and no function of `wire_weaver::context` calls through a register, as a `dyn` sink's call does. Its lock is
+//! and no function of `wire_weaver::context` calls through a register, as a `dyn` sink's call does, but for the one
+//! call of the serializer in `push_dyn`. Its lock is
 //! `wire_weaver::NoopRawMutex`: no exclusive load or store, no critical section, nothing masks interrupts but the
 //! panic handler. `just queue-guard`, part of `just test`.
 
@@ -36,17 +37,23 @@ const CHECKS: [Check; 2] = [
     },
 ];
 
-/// Functions named after the blocking sink, and calls through a register in `wire_weaver::context`.
+/// `EventBuffer::push_dyn`, the one copy for all serializers of a firmware: it calls its serializer through a register.
+const CALLS_A_SERIALIZER: &str = "::push_dyn";
+
+/// Functions named after the blocking sink, and calls through a register in `wire_weaver::context`, without the one of
+/// [CALLS_A_SERIALIZER].
 fn blocking_sink(functions: &[Function]) -> Vec<String> {
     let mut found = Vec::new();
     for f in functions {
         if f.name.contains("BlockingMessageSink") {
             found.push(f.name.clone());
         } else if f.name.contains("wire_weaver::context::") {
+            let allowed = usize::from(f.name.ends_with(CALLS_A_SERIALIZER));
             found.extend(
                 f.instructions
                     .iter()
                     .filter(|i| is_register_call(i))
+                    .skip(allowed)
                     .map(|i| format!("{}: {i}", f.name)),
             );
         }
@@ -182,6 +189,20 @@ mod tests {
         assert_eq!(found.len(), 1, "{found:?}");
         let clean: Vec<_> = functions.into_iter().skip(1).collect();
         assert!(blocking_sink(&clean).is_empty());
+    }
+
+    #[test]
+    fn allows_one_call_of_a_serializer() {
+        let mut functions = functions(
+            "\
+00000100 <<wire_weaver::context::EventBuffer<NoopRawMutex>>::push_dyn>:
+     100:      \tblx\tr3
+",
+        );
+        assert!(blocking_sink(&functions).is_empty());
+        // a second one would be the sink's
+        functions[0].instructions.push("blx\tr2".to_owned());
+        assert_eq!(blocking_sink(&functions).len(), 1);
     }
 
     #[test]

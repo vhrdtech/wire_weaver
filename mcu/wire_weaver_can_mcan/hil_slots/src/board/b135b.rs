@@ -43,10 +43,14 @@ pub const START: SlotStart = SlotStart {
 pub const SLOT_LEAD: Micros<u32> = ww_device::can::schedule::LEAD_DEFAULT;
 pub const SLOT_TIMER: Interrupt = Interrupt::TIM3;
 /// Each controller has vectors of its own.
-#[cfg(not(feature = "two_buses"))]
+#[cfg(not(any(feature = "two_buses", feature = "one_wire")))]
 pub const LINES_0: &[Interrupt] = &[Interrupt::FDCAN1_IT0];
-#[cfg(not(feature = "two_buses"))]
+#[cfg(feature = "one_wire")]
+pub const LINES_0: &[Interrupt] = &[Interrupt::FDCAN3_IT0];
+#[cfg(not(any(feature = "two_buses", feature = "one_wire")))]
 pub const LINES_1: &[Interrupt] = &[Interrupt::FDCAN1_IT1];
+#[cfg(feature = "one_wire")]
+pub const LINES_1: &[Interrupt] = &[Interrupt::FDCAN3_IT1];
 #[cfg(feature = "two_buses")]
 pub const LINES_0: &[Interrupt] = &[Interrupt::FDCAN1_IT0, Interrupt::FDCAN3_IT0];
 #[cfg(feature = "two_buses")]
@@ -66,12 +70,14 @@ const FILTERS: u8 = 6;
 /// Elements of the RX FIFO for all frames but the stops.
 const RX_FIFO: u8 = 8;
 
-#[cfg(not(feature = "two_buses"))]
+#[cfg(not(any(feature = "two_buses", feature = "one_wire")))]
 pub const INSTANCES: [FdCanInstance; BUSES] = [FdCanInstance::FdCan1];
+#[cfg(feature = "one_wire")]
+pub const INSTANCES: [FdCanInstance; BUSES] = [FdCanInstance::FdCan3];
 #[cfg(feature = "two_buses")]
 pub const INSTANCES: [FdCanInstance; BUSES] = [FdCanInstance::FdCan1, FdCanInstance::FdCan3];
 /// The registers of the second controller.
-#[cfg(feature = "two_buses")]
+#[cfg(any(feature = "two_buses", feature = "one_wire"))]
 pub const SECOND: embassy_stm32::pac::can::Fdcan = embassy_stm32::pac::FDCAN3;
 /// Frames from the second bus that wait for the server, with the stops. Without timestamps a frame is told from a copy
 /// only while at most 31 of them wait in the queue, its 8 places for slots and both RX FIFOs together.
@@ -91,8 +97,10 @@ const DATA_1: DataBitTiming = if cfg!(feature = "fast") {
 } else {
     data(1, 26, 5)
 };
-#[cfg(not(feature = "two_buses"))]
+#[cfg(not(any(feature = "two_buses", feature = "one_wire")))]
 pub const DATA: [DataBitTiming; BUSES] = [DATA_1];
+#[cfg(feature = "one_wire")]
+pub const DATA: [DataBitTiming; BUSES] = [data(1, 23, 8)];
 /// The second bus is sampled at 75 %, as in the test that showed its rate.
 #[cfg(feature = "two_buses")]
 pub const DATA: [DataBitTiming; BUSES] = [DATA_1, data(1, 23, 8)];
@@ -104,9 +112,21 @@ pub fn init() -> Hardware {
     let p = embassy_stm32::init(clocks());
     let relay = Relay::new(p.PC13, p.PE4);
 
+    #[cfg(not(feature = "one_wire"))]
     canzone::embassy::configure_pins!(tx: p.PB9, rx: p.PB8);
     let (mut instances, builder) = FdCanInstances::new().expect("the FDCAN is taken once");
-    #[cfg(not(feature = "two_buses"))]
+    #[cfg(feature = "one_wire")]
+    let cans = {
+        connect_second(p.PG9, p.PD12, p.PB3, p.PA7);
+        instances
+            .set_clock_divider(canzone::config::ClockDivider::_1)
+            .expect("no controller is taken yet");
+        let (_, builder) = layout(builder, false);
+        let (_, builder) = layout(builder, false);
+        let (third, _) = layout(builder, true);
+        [take(&mut instances, FdCanInstance::FdCan3, third)]
+    };
+    #[cfg(not(any(feature = "two_buses", feature = "one_wire")))]
     let cans = {
         let (layout, _) = layout(builder, true);
         [take(&mut instances, FdCanInstance::FdCan1, layout)]
@@ -177,7 +197,7 @@ fn take(
 
 /// Puts FDCAN3 on the wire of the second bus, on J203. The board ties PB3 to its TX and PA7 to its RX, so both are
 /// analog first: PB3 leaves a reset as an output of the debugger.
-#[cfg(feature = "two_buses")]
+#[cfg(any(feature = "two_buses", feature = "one_wire"))]
 fn connect_second(
     tx: embassy_stm32::Peri<'static, embassy_stm32::peripherals::PG9>,
     rx: embassy_stm32::Peri<'static, embassy_stm32::peripherals::PD12>,

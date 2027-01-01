@@ -182,7 +182,9 @@ slot_handler!(TIM3_TIM4);
 can_handlers!(TIM16_FDCAN_IT0, TIM17_FDCAN_IT1, 0..board::BUSES);
 #[cfg(feature = "b135b")]
 slot_handler!(TIM3);
-#[cfg(feature = "b135b")]
+#[cfg(all(feature = "b135b", not(feature = "one_wire")))]
 can_handlers!(FDCAN1_IT0, FDCAN1_IT1, 0..1);
+#[cfg(all(feature = "b135b", feature = "one_wire"))]
+can_handlers!(FDCAN3_IT0, FDCAN3_IT1, 0..1);
 #[cfg(all(feature = "b135b", feature = "two_buses"))]
 can_handlers!(FDCAN3_IT0, FDCAN3_IT1, 1..2);

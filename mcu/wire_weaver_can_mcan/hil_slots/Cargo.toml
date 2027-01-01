@@ -31,6 +31,8 @@ fast = []
 redundant = ["ww_device/redundant"]
 # A second bus on the second controller of both boards, one wire with a pull-up. The relay shorts the first bus only
 two_buses = ["redundant"]
+# Only the single wire with a pull-up, on the second controller of both boards, e.g. for an error injector on that wire
+one_wire = []
 # The start offset of the slots sets itself by their timestamps, from the `start_ahead` of the board on
 slot-servo = ["wire_weaver_can_mcan/slot-servo"]
 # A timer channel and DMA for each bus start the frames of the slots, and the interrupt only counts them (TR-55)

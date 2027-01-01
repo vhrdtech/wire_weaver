@@ -51,12 +51,14 @@ pub type Watchdog = IndependentWatchdog<'static, IWDG>;
 /// How long the tasks may stand still, µs.
 const WATCHDOG: u32 = 500_000;
 
-#[cfg(not(feature = "two_buses"))]
+#[cfg(not(any(feature = "two_buses", feature = "one_wire")))]
 pub const INSTANCES: [FdCanInstance; BUSES] = [FdCanInstance::FdCan1];
+#[cfg(feature = "one_wire")]
+pub const INSTANCES: [FdCanInstance; BUSES] = [FdCanInstance::FdCan2];
 #[cfg(feature = "two_buses")]
 pub const INSTANCES: [FdCanInstance; BUSES] = [FdCanInstance::FdCan1, FdCanInstance::FdCan2];
 /// The registers of the second controller.
-#[cfg(feature = "two_buses")]
+#[cfg(any(feature = "two_buses", feature = "one_wire"))]
 pub const SECOND: embassy_stm32::pac::can::Fdcan = embassy_stm32::pac::FDCAN2;
 /// Frames from the second bus that wait for the server, with the stops.
 #[cfg(feature = "two_buses")]
@@ -73,8 +75,10 @@ const DATA_1: DataBitTiming = if cfg!(feature = "fast") {
 } else {
     data(1, 19, 4)
 };
-#[cfg(not(feature = "two_buses"))]
+#[cfg(not(any(feature = "two_buses", feature = "one_wire")))]
 pub const DATA: [DataBitTiming; BUSES] = [DATA_1];
+#[cfg(feature = "one_wire")]
+pub const DATA: [DataBitTiming; BUSES] = [data(1, 17, 6)];
 /// The second bus is sampled at 75 %, as in the test that showed its rate.
 #[cfg(feature = "two_buses")]
 pub const DATA: [DataBitTiming; BUSES] = [DATA_1, data(1, 17, 6)];
@@ -101,11 +105,14 @@ pub fn init() -> Hardware {
     // the transceiver out of standby for good
     core::mem::forget(Output::new(p.PC13, Level::Low, Speed::Low));
 
+    #[cfg(not(feature = "one_wire"))]
     canzone::embassy::configure_pins!(tx: p.PD1, rx: p.PB8);
+    #[cfg(feature = "one_wire")]
+    canzone::embassy::configure_pins!(tx_open_drain: p.PB6, rx: p.PB5);
     let mut instances = FdCanInstances::new().expect("the FDCAN is taken once");
     let can = instances
-        .take_enabled(FdCanInstance::FdCan1)
-        .expect("FDCAN1 is taken once");
+        .take_enabled(INSTANCES[0])
+        .expect("each controller is taken once");
     let can = can
         .into_config_mode()
         .map_err(|(error, _)| error)

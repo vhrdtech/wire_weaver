@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- STM32H7: a read with the data cache off no longer touches the cache, which could end in a HardFault after a power-on (SRV-19).
 - STM32H7: an odd number of reads left all interrupts off, so firmware hung at its next sleep (SRV-19).
 
 ### Features

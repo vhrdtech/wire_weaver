@@ -38,9 +38,9 @@
 //!
 //! Feature `stm32h7`. No handler needed: each flash word is read with all exceptions masked (`FAULTMASK`) and
 //! `SCB.CCR.BFHFNMIGN` set, so the bus error is ignored, then `FLASH_SR.DBECCERR` of the word's bank is checked and
-//! cleared. With the D-cache on, the lines of the word are invalidated before the read. Keep the store region out of
-//! the D-cache (MPU, non-cacheable) anyway: a cache linefill may report its bus error imprecisely, and an imprecise
-//! bus error is not ignored.
+//! cleared. With the D-cache on, the lines of the word are invalidated before the read; with it off, its memory is
+//! left alone. Keep the store region out of the D-cache (MPU, non-cacheable) anyway: a cache linefill may report
+//! its bus error imprecisely, and an imprecise bus error is not ignored.
 //!
 //! # Usage
 //!

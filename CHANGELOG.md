@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Settings on an STM32H7 are read without a HardFault after a power-on with the data cache off (SRV-19). See `ww_ecc_flash`.
+
 ## [0.33.3] - 2027-01-01
 
 - A hub that a program started logs to `hub.log`, held to 1 MiB (SRV-13). See `ww_hub`.

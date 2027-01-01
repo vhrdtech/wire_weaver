@@ -51,8 +51,10 @@ const STOPS: usize = 2;
 const RX_FRAMES: usize = 64;
 
 /// The registers of each controller.
-#[cfg(not(feature = "two_buses"))]
+#[cfg(not(any(feature = "two_buses", feature = "one_wire")))]
 const REGISTERS: [pac::can::Fdcan; BUSES] = [pac::FDCAN1];
+#[cfg(feature = "one_wire")]
+const REGISTERS: [pac::can::Fdcan; BUSES] = [board::SECOND];
 #[cfg(feature = "two_buses")]
 const REGISTERS: [pac::can::Fdcan; BUSES] = [pac::FDCAN1, board::SECOND];
 /// Whether the flag of a lost frame was set at the last look.

@@ -308,3 +308,38 @@ fn a_task_that_waits_again_does_not_wake_itself() {
     can.with(|shared| shared.waker.wake());
     assert_eq!((one.get(), other.get()), (1, 1));
 }
+
+#[test]
+fn each_rank_gives_its_frames_in_the_order_they_were_read() {
+    let read = |id: u32| Read::<()> {
+        at: CameAt::exact(Instant::from_micros(u64::from(id & 0x3F))),
+        id,
+        len: 0,
+        extended: true,
+        is_stamped: true,
+        free: (),
+    };
+    let (stop, ordinary) = (|count| count, |count: u32| 5 << 26 | count);
+    let id_at =
+        |fronts: &Fronts<8, ()>, place: usize| fronts.places[place].read.as_ref().unwrap().id;
+    let mut fronts = Fronts::<8, ()>::EMPTY;
+    assert!(fronts.is_empty());
+    // the count of the reads wraps within this
+    for round in 0..200 {
+        fronts.keep(0, read(ordinary(round % 64)));
+        fronts.keep(2, read(stop(1)));
+        // an interrupt brought a second stop, into a place before the first one's
+        fronts.keep(1, read(stop(2)));
+        assert_eq!(
+            (fronts.first(0), fronts.first(1), fronts.first(2)),
+            (Some(2), None, Some(0))
+        );
+        assert_eq!(fronts.take(2).unwrap().id, stop(1));
+        assert_eq!(id_at(&fronts, fronts.first(0).unwrap()), stop(2));
+        assert_eq!(fronts.take(1).unwrap().id, stop(2));
+        assert_eq!((fronts.first(0), fronts.first(2)), (None, Some(0)));
+        assert!(fronts.take(1).is_none());
+        fronts.take(0).unwrap();
+        assert!(fronts.is_empty());
+    }
+}

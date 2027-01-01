@@ -3,6 +3,7 @@
 extern crate std;
 
 mod armed;
+mod partly_read;
 
 use core::cell::Cell;
 use std::rc::Rc;
@@ -30,6 +31,8 @@ const REFUSED: Error = Error::Driver(canzone::Error::WrongDataSize);
 /// What an element holds, and how its request ended.
 #[derive(Debug)]
 struct Element {
+    /// Of the FIFO, `None` in the buffer for the stop
+    at: Option<usize>,
     id: u32,
     data: Vec<u8>,
     outcome: Cell<Option<Outcome>>,
@@ -47,6 +50,11 @@ type Written = Rc<Element>;
 impl Request for Written {
     type Prepared = Written;
     type Armed = Written;
+    type Element = Option<usize>;
+
+    fn element(&self) -> Option<usize> {
+        self.at
+    }
 
     fn look(&self) {
         self.is_seen.set(self.outcome.get().is_none());
@@ -77,6 +85,8 @@ struct Fake {
     /// The controller can't send the frames that come.
     refuses: bool,
     fifo: Vec<Written>,
+    /// The element of the next frame. A request moves it on, and a cancellation doesn't.
+    put: usize,
     stop: Option<Written>,
     on_wire: Option<Written>,
     sent: Vec<u32>,
@@ -108,6 +118,7 @@ impl Fake {
             is_level_late: false,
             refuses: false,
             fifo: Vec::new(),
+            put: 0,
             stop: None,
             on_wire: None,
             sent: Vec::new(),
@@ -123,8 +134,9 @@ impl Fake {
         }
     }
 
-    fn element(frame: TxFrame<'_>) -> Written {
+    fn element(at: Option<usize>, frame: TxFrame<'_>) -> Written {
         Rc::new(Element {
+            at,
             id: frame.id,
             data: frame.data.to_vec(),
             outcome: Cell::new(None),
@@ -158,12 +170,24 @@ impl Fake {
         if self.fifo.len() >= room {
             return None;
         }
-        for old in self.ended.drain(..) {
+        let at = Some(self.put);
+        assert!(
+            self.fifo.iter().all(|other| other.at != at),
+            "the element is free"
+        );
+        for old in self.ended.extract_if(.., |old| old.at == at) {
             old.is_overwritten.set(true);
         }
         self.copies.set(self.copies.get() + 1);
         self.prepared = None;
-        Some(Fake::element(frame))
+        Some(Fake::element(at, frame))
+    }
+
+    /// The request of the element at the put index.
+    fn request(&mut self, element: &Written) {
+        assert_eq!(element.at, Some(self.put), "the FIFO goes in order");
+        self.put = (self.put + 1) % ROOM;
+        self.fifo.push(element.clone());
     }
 
     /// The next frame goes on the wire: that in the buffer first, as a stop has the lowest identifier.
@@ -268,6 +292,12 @@ impl Controller for &mut Fake {
         is_empty
     }
 
+    fn next_element(&self) -> Option<Option<usize>> {
+        self.hardware.assert_unarmed();
+        assert!(!self.may_have_holes.get(), "the index may not be right yet");
+        (self.fifo.len() < ROOM).then_some(Some(self.put))
+    }
+
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Written> {
         if self.refuses {
             return Queued::Refused(REFUSED);
@@ -279,7 +309,7 @@ impl Controller for &mut Fake {
             self.stop.is_none() || self.fifo.is_empty(),
             "ES0491 2.22.2: one FIFO element beside the buffer"
         );
-        self.fifo.push(element.clone());
+        self.request(&element);
         Queued::Yes(element)
     }
 
@@ -294,7 +324,7 @@ impl Controller for &mut Fake {
     fn start(&mut self, prepared: Written) -> Option<Written> {
         self.hardware.assert_unarmed();
         let element = (self.prepared).take_if(|other| Rc::ptr_eq(other, &prepared))?;
-        self.fifo.push(element.clone());
+        self.request(&element);
         Some(element)
     }
 
@@ -321,9 +351,8 @@ impl Controller for &mut Fake {
 
     fn requested(&mut self, armed: Written) -> Option<Written> {
         self.hardware.take(&armed, true);
-        if armed.outcome.get().is_none() {
-            self.fifo.push(armed.clone());
-        }
+        self.request(&armed);
+        self.fifo.retain(|other| other.outcome.get().is_none());
         Some(armed)
     }
 
@@ -343,7 +372,7 @@ impl Controller for &mut Fake {
         if self.refuses {
             return Queued::Refused(REFUSED);
         }
-        let element = Fake::element(frame);
+        let element = Fake::element(None, frame);
         self.stop = Some(element.clone());
         Queued::Yes(element)
     }
@@ -1274,7 +1303,11 @@ fn the_controllers_interrupt_leaves_the_frames_of_a_hold() {
     let data = slot.to_le_bytes();
     (node.held).prepare_slot(Some(&mut node.can), frame(slot, &data));
     while node.held.go_on_in_interrupt(Some(&mut node.can)).0 {}
-    assert_eq!(node.can.copies.get(), 4);
+    assert_eq!(
+        node.can.copies.get(),
+        2,
+        "the one in its place, and the slot's"
+    );
     assert!(node.start_slot(), "it was prepared");
     node.send_all();
     node.release();

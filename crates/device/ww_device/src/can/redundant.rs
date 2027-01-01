@@ -1276,6 +1276,18 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
         }
     }
 
+    fn slot_waits(&mut self) -> bool {
+        self.with(|shared| shared.drivers.iter_mut().any(T::slot_waits))
+    }
+
+    /// As [go_on_all](CanHold::go_on_all).
+    fn go_on_to_slot(&mut self) {
+        let step = |driver: &mut T| driver.slot_waits() && driver.go_on();
+        for bus in 0..BUSES {
+            while self.with(|shared| step(&mut shared.drivers[bus])) {}
+        }
+    }
+
     fn hold(&mut self) {
         let now = self.clock.now();
         self.with(|shared| shared.slots.stop_time(now));

@@ -11,8 +11,8 @@ use ww_device::Instant;
 use ww_device::blocking::LimitWait;
 use ww_device::can::age::{Age, MaxAge, NoAge};
 use ww_device::can::hold::{
-    Arming, CanHold, CanStop, Hold, Outcome, Place, SlotCounts, SlotNumbers, StopCount, StopState,
-    TakeBack, Taken, TxFrame,
+    Arming, CanHold, CanStop, Hold, Outcome, Place, ReadFirst, SlotCounts, SlotNumbers, StopCount,
+    StopState, TakeBack, Taken, TxFrame,
 };
 #[cfg(feature = "slot-servo")]
 use ww_device::can::hold::{SLOT_MARKS, SLOT_STAMPS};
@@ -91,7 +91,7 @@ struct Stamps {
 #[derive(Default)]
 struct Memory {
     /// Frames that were taken back from the mailboxes and not read yet
-    taken: [Option<Unread>; DEPTH],
+    taken: [Option<Frame>; DEPTH],
     /// A frame that waits for its start
     prepared: Option<(Frame, Option<u8>)>,
     /// One that the hardware starts, and when
@@ -109,12 +109,6 @@ impl Memory {
     }
 }
 
-struct Unread {
-    frame: Frame,
-    /// It is known that it wasn't sent: its mailbox would take another frame now
-    is_free: bool,
-}
-
 /// The mailboxes of the simulated controller, for [Hold].
 struct Mailboxes<'a, const STOP_BUFFER: bool> {
     driver: &'a Driver,
@@ -123,15 +117,20 @@ struct Mailboxes<'a, const STOP_BUFFER: bool> {
 }
 
 impl<const STOP_BUFFER: bool> Mailboxes<'_, STOP_BUFFER> {
+    /// Where the next frame goes, when one that was taken back is still to be read there.
+    fn in_the_way(&self) -> Option<usize> {
+        let next = self.driver.node.next_mailbox()?;
+        self.memory.taken.get(next)?.as_ref().map(|_| next)
+    }
+
     /// Whether the mailboxes take a frame: beside a stop in its buffer, one at a time. None while one that was taken
-    /// back is to be read, whose place it could get, and none while the hardware is to start one.
+    /// back is to be read from the next mailbox, and none while the hardware is to start one.
     fn is_open(&self) -> bool {
         let node = &self.driver.node;
-        let is_read = |unread: &Unread| !unread.is_free;
         node.error_state() != ErrorState::BusOff
             && self.memory.armed.is_none()
             && !(node.has_stop() && node.waiting() > 1)
-            && self.memory.taken.iter().flatten().all(is_read)
+            && self.in_the_way().is_none()
     }
 
     /// A frame got a mailbox: it may be that of the prepared one.
@@ -193,11 +192,7 @@ impl<const STOP_BUFFER: bool> TakeBack for Mailboxes<'_, STOP_BUFFER> {
         let is_stopped = self.memory.armed.is_none() && self.memory.started.is_none();
         assert!(is_stopped, "the hardware is stopped before a cancellation");
         for back in self.driver.node.take_back() {
-            let unread = Unread {
-                frame: back.frame,
-                is_free: false,
-            };
-            let before = self.memory.taken[back.place].replace(unread);
+            let before = self.memory.taken[back.place].replace(back.frame);
             assert!(before.is_none(), "a frame was neither read nor forgotten");
             let (id, mark) = (back.frame.id().raw(), back.mark);
             taken(place(back.place), Taken { id, mark });
@@ -206,10 +201,17 @@ impl<const STOP_BUFFER: bool> TakeBack for Mailboxes<'_, STOP_BUFFER> {
 
     fn read(&mut self, place: Place, data: &mut [u8]) -> Option<usize> {
         let unread = self.memory.taken[usize::from(place.0)].take();
-        let frame = unread.expect("a frame is read once").frame;
+        let frame = unread.expect("a frame is read once");
         let from = frame.data();
         data[..from.len()].copy_from_slice(from);
         Some(from.len())
+    }
+
+    fn read_first(&mut self) -> ReadFirst {
+        match self.in_the_way() {
+            Some(at) => ReadFirst::At(place(at)),
+            None => ReadFirst::Any,
+        }
     }
 
     fn forget(&mut self, place: Place) {
@@ -229,12 +231,7 @@ impl<const STOP_BUFFER: bool> TakeBack for Mailboxes<'_, STOP_BUFFER> {
                 }
                 Outcome::Sent
             }
-            node::Outcome::NotSent => {
-                if let Some(Some(taken)) = taken {
-                    taken.is_free = true;
-                }
-                Outcome::NotSent
-            }
+            node::Outcome::NotSent => Outcome::NotSent,
         })
     }
 
@@ -655,6 +652,10 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
         self.sorted().stamps.slots.pop_front()
+    }
+
+    fn slot_waits(&mut self) -> bool {
+        self.lock().hold.slot_waits()
     }
 
     fn go_on(&mut self) -> bool {

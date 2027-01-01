@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- `HoldDriver` takes a slot or a stop once the frame in its mailbox was read, not all of them (TR-51).
 - `Bus::sleep` wakes only at its time, not with every event on the bus: tests take a third of the CPU time (TR-29).
 - Tasks that sleep until the same time wake in the order they began to (TR-29).
 - `HoldDriver` with a maximum age drops a value on time on a bus that was down before it was queued (TR-54).

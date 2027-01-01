@@ -1482,6 +1482,41 @@ fn with_slots<const BUSES: usize>() -> (World, Vec<Rig>, SlotCan<BUSES>) {
     (world, rigs, can)
 }
 
+/// With full controllers, a slot takes back one frame on each bus. The others come back later, and none is lost.
+#[tokio::test(start_paused = true)]
+async fn a_slot_needs_one_place_on_each_bus() {
+    run(async {
+        let (world, mut rigs, can) = with_slots::<2>();
+        for rig in &mut rigs {
+            rig.hold = rig.hold.clone().in_pieces();
+            for number in 1..=3 {
+                assert!(rig.say(Priority::NORMAL, number), "room");
+            }
+        }
+        let mut hold = &can;
+        hold.hold();
+        hold.prepare_slot(slot_frame(&[9; 8]));
+        assert!(hold.slot_waits(), "the frames are in its way");
+        hold.go_on_to_slot();
+        assert!(!hold.slot_waits(), "both controllers have it");
+        let left = std::iter::from_fn(|| hold.go_on().then_some(())).count();
+        assert_eq!(left, 2 * 2, "one was read on each bus");
+        hold.start_slot(slot_frame(&[9; 8]));
+        while hold.go_on() {}
+        world.sleep(ms(1)).await;
+        for rig in &rigs {
+            assert_eq!(rig.frames(), [9], "nothing else during the hold");
+        }
+        hold.release();
+        while hold.go_on() {}
+        world.settle().await;
+        for rig in &rigs {
+            assert_eq!(rig.frames(), [1, 2, 3], "all in order");
+        }
+    })
+    .await;
+}
+
 /// On one of the buses a stop takes the place of the prepared frame. The frame goes out there too, with the same
 /// identifier.
 #[tokio::test(start_paused = true)]

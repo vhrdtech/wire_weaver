@@ -207,6 +207,17 @@ pub enum Outcome {
     NotSent,
 }
 
+/// Which of the frames that were taken back is read first, see [TakeBack::read_first].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum ReadFirst {
+    /// None of them is better than another.
+    Any,
+    /// The next frame that is queued or prepared takes the place of this one.
+    At(Place),
+    /// None in this step, which took its time already.
+    NotNow,
+}
+
 /// What [Hold] needs from a controller. Every call is made with the driver's lock held and returns at once.
 ///
 /// On an M_CAN (RM0444, RM0468: "Transmit cancellation") cancelling is "not intended for Tx FIFO operation": one
@@ -271,6 +282,13 @@ pub trait TakeBack {
     /// frame, before its [outcome](Self::outcome) or after. `None` when it can't be read: the frame is then dropped, as
     /// after [forget](Self::forget).
     fn read(&mut self, place: Place, data: &mut [u8]) -> Option<usize>;
+
+    /// Which frame to [read](Self::read) first while a stop, a slot or a sync waits for a place. A controller that names
+    /// the one in the way takes the waiting frame as soon as that one was read, whatever it still has of the others. By
+    /// default it is any of them, for a controller that takes no frame before all were read.
+    fn read_first(&mut self) -> ReadFirst {
+        ReadFirst::Any
+    }
 
     /// Nobody will [read](Self::read) the frame that was taken back from `place`. Its [outcome](Self::outcome) is still
     /// asked for, unless it was told before.
@@ -1254,9 +1272,10 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     ///
     /// 0. The frames that a new stop has to pass come back.
     /// 1. A stop, a sync or a slot goes to the controller, in this order, or in the order they came for the last two.
-    /// 2. One that was taken back and not sent is read.
-    /// 3. During a hold, the frame of the next slot [is prepared](Self::prepare_slot). Once it is, it
+    /// 2. During a hold, the frame of the next slot [is prepared](Self::prepare_slot). Once it is, it
     ///    [is armed](Self::arm_slot), which moves nothing.
+    /// 3. One that was taken back and not sent is read. While one of the first two waits for a place, that is the frame
+    ///    [in the way](TakeBack::read_first).
     /// 4. Outside of one, the oldest ordinary frame goes back.
     ///
     /// False when nothing can be done until the next change. One that the controller refuses stays here.
@@ -1270,28 +1289,43 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         {
             return true;
         }
-        let kept = &self.kept[..self.len];
-        let is_unread = |kept: &Kept<A::Due>| matches!(kept.at, At::Unread(_));
-        let is_first = |kept: &Kept<A::Due>| kept.kind != Kind::Ordinary && is_unread(kept);
-        let unread = kept.iter().position(is_first);
-        if let Some(at) = unread.or_else(|| kept.iter().position(is_unread)) {
-            self.read(can, at);
-            return true;
-        }
-        if self.has_urgent() {
-            return false;
-        }
-        match self.phase {
-            Phase::Held => {
-                let is_moved = self.prepare(can);
-                if !is_moved {
-                    self.arm(can);
-                }
-                is_moved
+        if self.phase == Phase::Held && !self.has_urgent() {
+            if self.prepare(can) {
+                return true;
             }
-            Phase::Open => self.send_ordinary(can),
-            Phase::Closed => false,
+            self.arm(can);
         }
+        if let Some(is_read) = self.read_next(can) {
+            return is_read;
+        }
+        self.phase == Phase::Open && !self.has_urgent() && self.send_ordinary(can)
+    }
+
+    /// Reads one frame that was taken back and not sent. `None` without one, false when the controller has to do something
+    /// else first.
+    fn read_next<C: TakeBack>(&mut self, can: &mut C) -> Option<bool> {
+        let is_unread = |kept: &Kept<A::Due>| matches!(kept.at, At::Unread(_));
+        let is_passing = |kept: &Kept<A::Due>| kept.kind != Kind::Ordinary && is_unread(kept);
+        let kept = &self.kept[..self.len];
+        let any = kept.iter().position(is_unread)?;
+        let mut first = kept.iter().position(is_passing);
+        if self.slot_waits() {
+            match can.read_first() {
+                ReadFirst::NotNow => return Some(false),
+                // those that pass the others keep their order
+                ReadFirst::At(place) if first.is_none() => {
+                    first = kept.iter().position(|kept| kept.at == At::Unread(place));
+                }
+                ReadFirst::At(_) | ReadFirst::Any => {}
+            }
+        }
+        self.read(can, first.unwrap_or(any));
+        Some(true)
+    }
+
+    /// See [CanHold::slot_waits].
+    pub fn slot_waits(&self) -> bool {
+        self.next == Next::Here || self.has_urgent()
     }
 
     /// Gives the first stop, sync or slot that waits here to the controller. One whose outcome or data is still missing
@@ -1872,7 +1906,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// ordinary frames left only. An interrupt of the controller that moves them all would keep the task waiting that
     /// sets the values of the slots.
     pub fn can_wait(&self) -> bool {
-        self.phase == Phase::Held && self.next != Next::Here && !self.has_urgent()
+        self.phase == Phase::Held && !self.slot_waits()
     }
 
     /// Whether a frame that goes before a new one of level 6 or 7 is kept.

@@ -31,6 +31,9 @@ const COUNTS_TAKE: u64 = 300;
 /// The shortest time between two frames that a hold takes back, in µs. An interrupt sooner than [EARLY] would run on.
 const PAUSE_MIN: u64 = 10;
 
+/// How long it takes at most to take one frame back, in µs. None is taken back with less time than that to the next step.
+const MOVE_TAKES: u64 = 100;
+
 /// `micros` after `at`. A `Duration` takes a division, which is long on a small controller.
 const fn after(at: Instant, micros: u64) -> Instant {
     Instant::from_micros(at.as_micros().saturating_add(micros))
@@ -162,13 +165,6 @@ struct Next {
     arming: Arming,
 }
 
-/// The hold takes the waiting frames back, and the interrupt gives way between two of them.
-#[derive(Copy, Clone, Debug)]
-struct TakingBack {
-    /// When the rest is taken back at once, on the node's own clock: some time before the first slot is prepared
-    until: Instant,
-}
-
 /// A frame that went out in its slot, and isn't counted yet.
 #[derive(Copy, Clone, Debug)]
 struct Uncounted {
@@ -236,8 +232,9 @@ pub struct SlotInterrupt<
     lead: Micros<u32>,
     start: SlotStart,
     servo: Servo,
-    /// From the hold until all frames are back
-    taking_back: Option<TakingBack>,
+    /// From the hold to the close: the frames that wait are taken back one at a time, and the interrupt gives way between
+    /// two of them. The steps of a slot only take back what is in its way.
+    is_taking_back: bool,
     next: Option<Next>,
     /// With [CanHold::ARMS_SLOTS] only: the next frame is prepared before the last one is counted
     uncounted: Option<Uncounted>,
@@ -262,7 +259,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             lead: LEAD_DEFAULT,
             start: SlotStart::AT_SLOT,
             servo: Servo::new(SlotStart::AT_SLOT, C::ARMED_AHEAD),
-            taking_back: None,
+            is_taking_back: false,
             next: None,
             uncounted: None,
             counts_take: COUNTS_TAKE,
@@ -450,9 +447,6 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     fn step(&mut self, cycle: &mut Cycle, step: Step, now: Now<'_>) {
         let schedule = self.schedule;
         let is_open = now.offset < schedule.table.close.get();
-        if step.order >= order::PREPARE {
-            self.finish_taking_back();
-        }
         match step.order {
             order::HOLD if !cycle.in_slots => {
                 if is_open {
@@ -462,10 +456,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             order::HOLD if is_open => {
                 self.can.hold();
                 cycle.is_held = true;
-                let first = schedule.first_slot().unwrap_or(0);
-                let ahead = self.lead.get().saturating_mul(2);
-                let until = now.own_time(first.saturating_sub(ahead));
-                self.taking_back = Some(TakingBack { until });
+                self.is_taking_back = true;
             }
             // too late for the whole block
             order::HOLD => schedule.skip(|_, _| true),
@@ -473,6 +464,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 self.count_last();
                 if cycle.is_held {
                     self.can.close();
+                    self.finish_taking_back();
                     self.can.release();
                     self.finish();
                     schedule.count_slots(&mut self.can);
@@ -531,32 +523,36 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         }
     }
 
-    /// Lets the driver move the frames that a step left, one at a time: a stop may come after each.
+    /// Lets the driver move the frames that a step left, one at a time: a stop may come after each. The ones that are
+    /// still to be taken back stay, unless a slot needs their place.
     fn finish(&mut self) {
-        self.can.go_on_all();
+        if self.is_taking_back {
+            self.can.go_on_to_slot();
+        } else {
+            self.can.go_on_all();
+        }
     }
 
     /// Takes at most one frame back, in an interrupt that came at `from`. Returns when to go on: the tasks and interrupts
-    /// below this one get as long as it took. A task that sets the value of a slot would come too late otherwise.
+    /// below this one get as long as it took. A task that sets the value of a slot would come too late otherwise. `None`
+    /// when the next step comes first, or nothing is left: one that was on the wire may still come back after that.
     fn take_back(&mut self, from: Instant) -> Option<Instant> {
-        let TakingBack { until } = self.taking_back?;
-        if self.timer.now() >= until {
-            self.finish_taking_back();
+        if !self.is_taking_back || after(self.timer.now(), MOVE_TAKES) > self.due {
             return None;
         }
         // the sync that waits goes first
         if !self.can.go_on() {
-            // one that was on the wire may still come back
-            return Some(until);
+            self.drop_ordinary();
+            return None;
         }
         let now = self.timer.now();
         let took = now.as_micros().saturating_sub(from.as_micros());
-        Some(after(now, took.max(PAUSE_MIN)).min(until))
+        Some(after(now, took.max(PAUSE_MIN)))
     }
 
-    /// Takes back at once what is left, before anything that needs the controllers.
+    /// Takes back at once what is left, before the frames return to the controllers.
     fn finish_taking_back(&mut self) {
-        if self.taking_back.take().is_some() {
+        if core::mem::take(&mut self.is_taking_back) {
             self.finish();
             self.drop_ordinary();
         }
@@ -848,14 +844,6 @@ impl Cycle {
 }
 
 impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
-    /// When the first slot of the node starts, in µs since the start of the cycle.
-    fn first_slot(&self) -> Option<u32> {
-        self.with(|state| {
-            let own = state.own.iter().flatten();
-            own.map(|own| own.start.get()).min()
-        })?
-    }
-
     /// What to do next in `cycle`, `None` when only its end is left.
     fn next_step(&self, cycle: &Cycle, lead: Micros<u32>) -> Option<Step> {
         let every = self.table.every.get();

@@ -2,6 +2,7 @@
 
 use super::send_order::{forward_sink, send, send_within};
 use super::*;
+use crate::event_loop::command::{ForwardTag, Forwarded};
 
 /// Longer than the timeout of [send].
 const LONG: Duration = Duration::from_secs(5);

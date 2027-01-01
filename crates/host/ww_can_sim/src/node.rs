@@ -283,6 +283,7 @@ impl Node {
     }
 
     /// The mailbox that the next frame takes, `None` without a free one.
+    #[cfg(feature = "ww_device")]
     pub(crate) fn next_mailbox(&self) -> Option<usize> {
         self.with(|controller| controller.free())
     }
@@ -418,6 +419,7 @@ impl Node {
     }
 
     /// Frames that waited at the last bus-off, `None` before the first one and once another frame was queued.
+    #[cfg(feature = "ww_device")]
     pub(crate) fn unsent_at_off(&self) -> Option<usize> {
         self.with(|controller| controller.unsent_at_off)
     }

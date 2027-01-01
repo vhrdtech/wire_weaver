@@ -196,7 +196,7 @@ impl Controller {
     }
 
     /// The first mailbox with room for a frame.
-    fn free(&self) -> Option<usize> {
+    pub(crate) fn free(&self) -> Option<usize> {
         (0..self.config.mailboxes).find(|index| {
             self.mailboxes[*index].is_none()
                 && self.outcomes[*index].is_none()

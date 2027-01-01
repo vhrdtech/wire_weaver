@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- A slot is prepared in the same time however many frames the hold took back (TR-51).
 - Receiving a frame on two redundant CAN buses takes 26 % fewer instructions on a Cortex-M0+ (TR-49).
 - A task that waits for a call or a bus takes one place, also where an optimized build has two vtables for its waker (CLT-130).
 - A board keeps its node id after one false heartbeat, and reports `Event::OwnIdHeard` (CBUS-27).
@@ -44,6 +45,7 @@
 
 ### Features
 
+- `TakeBack::read_first`, `CanHold::slot_waits` and `go_on_to_slot`: a driver names the frame in the way of a slot (TR-51).
 - `with_discovery_only` on the blocking server: discovery without a Chorus node, for a bootloader (CBUS-2).
 - Feature `brief-link`: a small firmware leaves out who the host is and the loopback test (TR-28).
 - Feature `lock`: a server generated with `lock = true` can refuse lasting changes (CBUS-26).

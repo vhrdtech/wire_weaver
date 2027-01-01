@@ -21,7 +21,8 @@ pub enum Arming {
 /// a node on several buses, whose blocks start and end together. None of them waits.
 ///
 /// A step may leave frames to move, for [go_on](Self::go_on): the interrupt calls [go_on_all](Self::go_on_all) after each
-/// step.
+/// step. From the hold until all frames are back it calls [go_on_to_slot](Self::go_on_to_slot), and [go_on](Self::go_on)
+/// now and then.
 pub trait CanHold {
     /// How many buses these are, each with a controller of its own.
     const BUSES: usize = 1;
@@ -72,6 +73,20 @@ pub trait CanHold {
         while self.go_on() {}
     }
 
+    /// Whether a frame that goes out during a hold waits for a place in the controller: a stop, a sync, or the frame of a
+    /// slot. A driver that can't tell says true, as by default: [go_on_to_slot](Self::go_on_to_slot) then does all that
+    /// [go_on_all](Self::go_on_all) does.
+    fn slot_waits(&mut self) -> bool {
+        true
+    }
+
+    /// Calls [go_on](Self::go_on) until no frame [waits for a place](Self::slot_waits), or nothing is left that can be done
+    /// now. The ordinary frames that the hold has not taken out of the controller by then stay there, for later calls of
+    /// [go_on](Self::go_on). Several controllers finish one after the other.
+    fn go_on_to_slot(&mut self) {
+        while self.slot_waits() && self.go_on() {}
+    }
+
     /// Takes the waiting frames back. From now on only slots, the time sync and a stop go out. Call it before the
     /// block, by the time of the longest ordinary frame. Does nothing during a hold.
     fn hold(&mut self);
@@ -100,7 +115,7 @@ pub trait CanHold {
     }
 
     /// Has hardware request the frame that was [prepared](Self::prepare_slot) at `at`, whatever the CPU does then. Call it
-    /// after the preparation, when [go_on_all](Self::go_on_all) is through. On several buses each does so by itself.
+    /// after the preparation, when [go_on_to_slot](Self::go_on_to_slot) is through. On several buses each does so by itself.
     ///
     /// [Arming::Armed]: every bus has it so. The frame then starts by itself, and the calls for the start of the slot come
     /// some µs after `at`: they enter the frame, and start it on a bus where the hardware didn't. A stop, the
@@ -213,6 +228,14 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
 
     fn go_on_all(&mut self) {
         self.iter_mut().for_each(T::go_on_all);
+    }
+
+    fn slot_waits(&mut self) -> bool {
+        self.iter_mut().any(T::slot_waits)
+    }
+
+    fn go_on_to_slot(&mut self) {
+        self.iter_mut().for_each(T::go_on_to_slot);
     }
 
     fn hold(&mut self) {

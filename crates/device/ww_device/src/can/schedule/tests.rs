@@ -109,8 +109,12 @@ struct Controllers {
     prepares: Cell<u64>,
     /// How long it takes to read the counts of a bus, or the time of a start there, in µs
     looks: Cell<u64>,
-    /// The frames that a hold still has to take back, 20 µs each, and when it did so
-    left: Cell<u32>,
+    /// The frames that a hold still has to take back from each bus, 20 µs each, and when it did so
+    left: Cell<[u32; BUSES]>,
+    /// The buses that don't have the frame of the slot yet, as a frame to take back is in its place
+    unprepared: Cell<[bool; BUSES]>,
+    /// How many frames were taken back by each time a slot was armed
+    armed_after: RefCell<Vec<usize>>,
     moves: RefCell<Vec<u64>>,
     /// When the interrupt made room for received frames
     reads: RefCell<Vec<u64>>,
@@ -181,6 +185,26 @@ impl Can {
     }
 }
 
+impl Can {
+    /// Takes one frame back from `bus`, which makes the place for the frame of the slot. False without one.
+    fn take_back(&self, bus: usize) -> bool {
+        let controllers = &self.controllers;
+        let mut left = controllers.left.get();
+        let is_taken = left[bus] > 0;
+        if is_taken {
+            left[bus] -= 1;
+            controllers.left.set(left);
+            let now = self.now.get();
+            controllers.moves.borrow_mut().push(now);
+            self.now.set(now + MOVE_TAKES);
+        }
+        let mut unprepared = controllers.unprepared.get();
+        unprepared[bus] = false;
+        controllers.unprepared.set(unprepared);
+        is_taken
+    }
+}
+
 impl CanHold for Can {
     const BUSES: usize = BUSES;
     #[cfg(feature = "slot-servo")]
@@ -203,14 +227,14 @@ impl CanHold for Can {
     }
 
     fn go_on(&mut self) -> bool {
-        let Some(left) = self.controllers.left.get().checked_sub(1) else {
-            return false;
-        };
-        self.controllers.left.set(left);
-        let now = self.now.get();
-        self.controllers.moves.borrow_mut().push(now);
-        self.now.set(now + MOVE_TAKES);
-        true
+        let bus = (0..BUSES).find(|bus| self.controllers.left.get()[*bus] > 0);
+        bus.is_some_and(|bus| self.take_back(bus))
+    }
+
+    fn go_on_to_slot(&mut self) {
+        for bus in 0..BUSES {
+            while self.controllers.unprepared.get()[bus] && self.take_back(bus) {}
+        }
     }
 
     fn hold(&mut self) {
@@ -229,10 +253,15 @@ impl CanHold for Can {
         let now = self.now.get();
         let mut prepared = self.controllers.prepared.borrow_mut();
         prepared.push((now, frame.data[3]));
+        let left = self.controllers.left.get();
+        self.controllers.unprepared.set(left.map(|left| left > 0));
         self.now.set(now + self.controllers.prepares.get());
     }
 
     fn arm_slot(&mut self, at: Instant) -> Arming {
+        assert_eq!(self.controllers.unprepared.get(), [false; BUSES]);
+        let moves = self.controllers.moves.borrow().len();
+        self.controllers.armed_after.borrow_mut().push(moves);
         self.controllers.hardware.arm(at, self.now.get())
     }
 
@@ -385,7 +414,9 @@ impl<K: SlotCounting> Rig<K> {
             requests: Cell::new(None),
             prepares: Cell::new(0),
             looks: Cell::new(0),
-            left: Cell::new(0),
+            left: Cell::default(),
+            unprepared: Cell::default(),
+            armed_after: RefCell::default(),
             moves: RefCell::default(),
             reads: RefCell::default(),
             received: Cell::default(),
@@ -657,16 +688,16 @@ fn started(takes: u64, lead: Micros<u32>) -> ([u64; 2], [u32; 4]) {
 fn a_hold_gives_way_between_the_frames_it_takes_back() {
     const LEAD: u64 = 100;
     let [first, _] = starts();
-    let until = EVERY + first - 2 * LEAD;
-    // some, and more than there is time for one by one
-    for left in [4, ((first - 2 * LEAD) / (2 * MOVE_TAKES)) as u32 + 4] {
+    let until = EVERY + first - LEAD;
+    // some, and more than there is time for before the slot is prepared
+    for (left, is_soon_done) in [(4, true), ((first / (2 * MOVE_TAKES)) as u32 + 4, false)] {
         let rig = Rig::with_time();
         let mut rig = Rig {
             interrupt: rig.interrupt.with_lead(Micros::new(LEAD as u32)),
             ..rig
         };
         rig.run(EVERY - 10, 0);
-        rig.controllers.left.set(left);
+        rig.controllers.left.set([left, 0]);
         rig.angle.set(0x0101, at(EVERY));
         let (mut done, mut free) = (0, 0);
         while rig.wake.get() < until {
@@ -680,13 +711,42 @@ fn a_hold_gives_way_between_the_frames_it_takes_back() {
             free >= done as u64 * MOVE_TAKES,
             "{free} µs for others, {done} frames"
         );
-        rig.run(2 * EVERY - 10, 0);
-        assert_eq!(rig.controllers.left.get(), 0, "of {left}");
+        let did = rig.run(2 * EVERY - 10, 0);
+        let slot = did.iter().find(|(_, did)| *did == Did::Slot(1));
+        let start = slot.expect("the slot has a value").0;
+        assert!(start.abs_diff(EVERY + first) <= 2, "{start}, of {left}");
+        assert_eq!(rig.controllers.left.get(), [0; BUSES], "of {left}");
         let last = rig.controllers.moves.borrow().last().copied();
         let (prepared, _) = rig.controllers.prepared.borrow()[0];
-        assert!(last.is_some_and(|last| last < prepared), "before the slot");
+        let is_done = last.is_some_and(|last| last < prepared);
+        assert_eq!(is_done, is_soon_done, "before the slot, of {left}");
         assert_eq!(counts(rig.schedule), [1, 0, 1, 0]);
     }
+}
+
+/// As on two buses at full load: the slot is so close behind the hold that there is no time to take all frames back first.
+#[test]
+fn a_slot_needs_one_frame_taken_back_on_each_bus() {
+    let [first, _] = starts();
+    let rig = Rig::with_time();
+    let mut rig = Rig {
+        interrupt: rig.interrupt.with_lead(Micros::new(first as u32)),
+        ..rig
+    };
+    rig.run(EVERY - 10, 0);
+    rig.angle.set(0x0101, at(EVERY));
+    rig.controllers.left.set([3; BUSES]);
+    let did = rig.run(2 * EVERY - 10, 0);
+    let start = EVERY + first;
+    assert!(did.contains(&(start, Did::Slot(1))), "on time: {did:?}");
+    assert_eq!(rig.controllers.armed_after.borrow()[0], BUSES);
+    assert_eq!(
+        rig.controllers.left.get(),
+        [0; BUSES],
+        "the rest comes later"
+    );
+    assert_eq!(rig.controllers.moves.borrow().len(), 3 * BUSES);
+    assert_eq!(counts(rig.schedule), [1, 0, 1, 0]);
 }
 
 #[test]

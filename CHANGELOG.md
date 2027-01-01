@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A CAN slot waits for one held frame to come back on each bus, not for all (TR-51). See `ww_device`.
+
 ## [0.33.5] - 2027-01-01
 
 - Receiving on redundant CAN buses takes a quarter fewer instructions on a Cortex-M0+ (TR-49). See `ww_device`.

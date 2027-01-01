@@ -282,6 +282,11 @@ impl Node {
         !self.with(|controller| controller.is_full())
     }
 
+    /// The mailbox that the next frame takes, `None` without a free one.
+    pub(crate) fn next_mailbox(&self) -> Option<usize> {
+        self.with(|controller| controller.free())
+    }
+
     /// [Self::try_send] or [Self::try_send_marked], and the controller keeps what becomes of the frame. Returns its
     /// mailbox, which stays taken until [Self::outcome] told that.
     ///

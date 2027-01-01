@@ -18,8 +18,10 @@
 //! What holds then:
 //!
 //! - Every frame that waited is cancelled, so none of them goes out except the one whose attempt runs.
-//! - No frame goes into the FIFO until each cancelled one was read, was sent or isn't wanted any more: a new one could take
-//!   its element. The buffer for the stop is none of them.
+//! - The next frame goes into the element at the put index, and the cancelled one in there has to be read before. So no
+//!   frame goes into the FIFO until that one was read, was sent or isn't wanted any more ([Fifo::in_the_way]). The others
+//!   stay where they are and are read later. The index is asked for, and never worked out: a frame in a wrong place would
+//!   take the data of one that is still to be sent. The buffer for the stop is none of these elements.
 //! - Any interrupt may go on with the next frame. The hold knows which one it is.
 //!
 //! # A frame prepared for its slot
@@ -40,9 +42,9 @@
 //! - Whoever needs the FIFO first stops the DMA, in the same critical section. After that the DMA has written, and the
 //!   frame is one of those in the controller, or it never will, and the frame is a prepared one again.
 
-use canzone::{PreparedTx, TxPending, TxRequest};
+use canzone::{PreparedTx, TxBufferIdx, TxPending, TxRequest};
 use ww_device::Instant;
-use ww_device::can::hold::{Arming, Outcome, Place, TakeBack, Taken, TxFrame};
+use ww_device::can::hold::{Arming, Outcome, Place, ReadFirst, TakeBack, Taken, TxFrame};
 
 use crate::Error;
 
@@ -122,12 +124,25 @@ impl Refusals {
     }
 }
 
+/// The frames that were taken back and not read yet, as the next frame of the FIFO finds them.
+enum Way {
+    Free,
+    /// The one at this place has to be read first.
+    Blocked(Place),
+    /// The controller doesn't say where the next frame goes.
+    Unknown,
+}
+
 /// Names one frame that was queued.
 pub(super) trait Request {
     /// Names one that was only written, see [Controller::prepare].
     type Prepared;
     /// Names one that hardware requests, see [Controller::arm].
     type Armed;
+    /// Names the element of a frame.
+    type Element: PartialEq;
+    /// Where the frame was written.
+    fn element(&self) -> Self::Element;
     /// The first look at a frame after [Controller::start], while it is on the wire. Later it takes long: the bits of a
     /// frame that ended look the same as those of the one before in its element, until many reads told them apart.
     fn look(&self);
@@ -140,6 +155,11 @@ impl Request for TxRequest {
     /// There is none, so nothing of the armed state is in the build.
     #[cfg(not(feature = "slot-dma"))]
     type Armed = core::convert::Infallible;
+    type Element = TxBufferIdx;
+
+    fn element(&self) -> TxBufferIdx {
+        self.buffer()
+    }
 
     fn look(&self) {
         // canzone keeps what it saw, and whoever wants the outcome asks again
@@ -183,6 +203,8 @@ pub(super) trait Controller: Sized {
     fn is_error_passive(&self) -> bool;
     /// Whether every element of the TX FIFO is free, by the FIFO's own count. Waits a few microseconds for it.
     fn is_fifo_empty(&self) -> bool;
+    /// The element of the FIFO that the next frame is written to. `None` when it takes none, or doesn't tell yet.
+    fn next_element(&self) -> Option<<Self::Request as Request>::Element>;
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Self::Request>;
     /// Puts a frame into the buffer for the stop.
     fn transmit_stop(&mut self, frame: TxFrame<'_>) -> Queued<Self::Request>;
@@ -357,6 +379,8 @@ pub(super) struct Places<R: Request, const FRAMES: usize> {
     late_levels: u32,
     /// It didn't in this step
     is_level_late: bool,
+    /// It didn't while frames were still to be read: these are read first then, without a wait for each
+    reads_before_empty: bool,
     pub(super) refusals: Refusals,
 }
 
@@ -392,6 +416,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
             needs_empty: false,
             late_levels: 0,
             is_level_late: false,
+            reads_before_empty: false,
             refusals: Refusals::new(),
         }
     }
@@ -447,6 +472,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
         self.started = None;
         self.counts = Counts::NONE;
         self.needs_empty = false;
+        self.reads_before_empty = false;
     }
 
     /// Whether the FIFO still has to tell that it is empty, see [Fifo::is_stuck].
@@ -529,6 +555,8 @@ pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER
     /// See [Self::wait_apart]
     waits_apart: bool,
     got_empty: bool,
+    /// It didn't tell so in time, and no frame was read in this step
+    has_waited: bool,
     /// See [Self::update]
     is_up_to_date: bool,
 }
@@ -610,6 +638,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             has_taken: false,
             waits_apart: false,
             got_empty: false,
+            has_waited: false,
             is_up_to_date: false,
         };
         if !fifo.is_on_bus {
@@ -663,6 +692,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             has_taken: false,
             waits_apart: false,
             got_empty: false,
+            has_waited: false,
             is_up_to_date: false,
         }
     }
@@ -725,14 +755,34 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
     }
 
     /// A step that had to wait until the FIFO told that it is empty queues no frame: that is copied in the next critical
-    /// section, see [Self::got_empty].
+    /// section, see [Self::has_waited].
     pub(super) const fn wait_apart(&mut self) {
         self.waits_apart = true;
     }
 
-    /// Whether a frame that found no room in this step finds it in the next one.
-    pub(super) const fn got_empty(&self) -> bool {
-        self.got_empty
+    /// Whether this step waited for the FIFO, and the next one has something to do: a frame may find room then, or one is
+    /// read.
+    pub(super) const fn has_waited(&self) -> bool {
+        self.got_empty || self.has_waited
+    }
+
+    /// Which frame that was taken back is in the element of the next one.
+    fn in_the_way(&self) -> Way {
+        if !self.places.has_unread() {
+            return Way::Free;
+        }
+        let Some(next) = self.can.as_ref().and_then(C::next_element) else {
+            return Way::Unknown;
+        };
+        let is_there = |entry: &Entry<C::Request>| {
+            let request = entry.request.as_ref().filter(|_| entry.is_unread);
+            request.is_some_and(|request| request.element() == next)
+        };
+        let mut places = self.places.used().iter();
+        match places.position(|place| place.as_ref().is_some_and(is_there)) {
+            Some(at) => Way::Blocked(Place(at as u8)), // below `FRAMES`, see `STOP`
+            None => Way::Free,
+        }
     }
 
     /// Whether the frame at `place` was cancelled, and its outcome isn't known.
@@ -753,7 +803,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         if self.places.armed.is_some() {
             return None;
         }
-        if !self.is_on_bus() || self.places.has_unread() {
+        if !self.is_on_bus() {
             return None;
         }
         let open = self.places.open();
@@ -762,13 +812,19 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             return None;
         }
         if self.places.needs_empty {
-            if open > 0 || !self.is_fifo_empty() {
+            let has_unread = self.places.has_unread();
+            if open > 0 || has_unread && self.places.reads_before_empty {
+                return None;
+            }
+            if !self.is_fifo_empty() {
+                self.places.reads_before_empty = has_unread;
+                self.has_waited = has_unread && self.waits_apart;
                 return None;
             }
             self.places.needs_empty = false;
             self.got_empty = self.waits_apart;
         }
-        if self.got_empty {
+        if self.got_empty || !matches!(self.in_the_way(), Way::Free) {
             return None;
         }
         let mut places = self.places.used().iter();
@@ -881,6 +937,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         self.is_up_to_date = false;
         can.taken_back(self.is_dropping);
         self.places.needs_empty = true;
+        self.places.reads_before_empty = false;
         self.places.prepared = None;
         while let Some((at, entry)) = self.places.oldest() {
             entry.is_cancelled = true;
@@ -901,6 +958,21 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         debug_assert!(len.is_some(), "no other frame took its element");
         self.forget(place);
         len
+    }
+
+    /// The one in the element of the next frame.
+    fn read_first(&mut self) -> ReadFirst {
+        if self.has_waited() {
+            return ReadFirst::NotNow;
+        }
+        if self.places.needs_empty {
+            // the index may not be right yet
+            return ReadFirst::Any;
+        }
+        match self.in_the_way() {
+            Way::Blocked(place) => ReadFirst::At(place),
+            Way::Free | Way::Unknown => ReadFirst::Any,
+        }
     }
 
     fn forget(&mut self, place: Place) {

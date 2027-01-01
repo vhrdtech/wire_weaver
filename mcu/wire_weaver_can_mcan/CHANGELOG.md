@@ -4,7 +4,7 @@
 
 ### Breaking
 
-- Needs canzone 0.7.0; firmware that names canzone needs it too.
+- Needs canzone 0.7.1; firmware that names canzone needs it too.
 - `McanCan::split_held` panics when the TX elements of the message RAM layout are shorter than its frames (TR-51).
 - Needs canzone 0.6.11: update canzone in the lock file of the firmware (TR-51).
 - Takes canzone 0.6.0; firmware that names canzone needs it too.
@@ -14,6 +14,7 @@
 
 ### Changed
 
+- A slot or a stop needs only one frame read from the TX FIFO before it, not all of them (TR-51).
 - `McanRx` has `has_frame`: redundant buses look at an empty queue without the upkeep of the controller (TR-49).
 - `McanRedundantTx` and `McanHeldTx` tell whether the node is error passive, so a busy bus isn't taken for a broken one (TR-49).
 - `McanRedundantTx` and `McanHeldTx` cancel only the oldest frames when no other bus sent the later ones (TR-49).

@@ -329,7 +329,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
                 false
             } else {
                 fifo.wait_apart();
-                hold.go_on(fifo) || fifo.got_empty()
+                hold.go_on(fifo) || fifo.has_waited()
             };
             // with nothing held and no old value, another look finds nothing
             is_done && (!hold.is_free() || hold.has_old())
@@ -674,6 +674,10 @@ impl Controller for Port<'_> {
         is_soon(LEVEL_WAIT_MAX, embassy_time::Instant::now, || {
             self.controller.tx_fifo_is_empty()
         })
+    }
+
+    fn next_element(&self) -> Option<TxBufferIdx> {
+        self.controller.tx_fifo_put_index()
     }
 
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<TxRequest> {
@@ -1299,6 +1303,10 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     fn go_on(&mut self) -> bool {
         self.hold.step(self.can, |held, port| held.go_on(port))
+    }
+
+    fn slot_waits(&mut self) -> bool {
+        self.with_hold(|hold| hold.slot_waits())
     }
 
     fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool) -> bool {

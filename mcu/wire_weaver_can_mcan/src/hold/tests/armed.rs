@@ -30,6 +30,13 @@ impl Hardware {
         is_armed
     }
 
+    /// Its time may come at any moment, once for each frame.
+    pub(super) fn write_if_armed(&self) {
+        if self.is_running.get() && !self.has_written.get() {
+            self.write();
+        }
+    }
+
     /// The driver is about to read or write a register.
     pub(super) fn access(&self) {
         match self.writes_in.get() {

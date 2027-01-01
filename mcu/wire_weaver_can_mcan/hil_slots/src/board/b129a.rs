@@ -70,6 +70,7 @@ pub const NOMINAL: NominalBitTiming = if cfg!(feature = "fast") {
 } else {
     nominal(1, 79, 16)
 };
+#[cfg(not(feature = "one_wire"))]
 const DATA_1: DataBitTiming = if cfg!(feature = "fast") {
     data(1, 9, 2)
 } else {

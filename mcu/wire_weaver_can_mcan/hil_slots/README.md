@@ -33,11 +33,12 @@ PROBE_RS_PROBE=VID:PID:SERIAL cargo b129a
 PROBE_RS_PROBE=VID:PID:SERIAL cargo b135b
 ```
 
-The bus runs at 500 kbit/s and 2 Mbit/s. Seven features change the build. Use the same `fast`, `redundant` and `two_buses` on both boards:
+The bus runs at 500 kbit/s and 2 Mbit/s. Eight features change the build. Use the same `fast`, `redundant`, `two_buses` and `one_wire` on both boards:
 
 - `--features fast` runs the bus at 1 Mbit/s and 4 Mbit/s.
 - `--features redundant` puts the one bus behind a `RedundantCan`, to measure its critical sections. Frames that wait at a bus-off are dropped then, as on a node with several buses.
 - `--features two_buses` adds the second bus, and turns `redundant` on. Every slot and every stop goes out on both buses. The B129A gives the buses their time. It can't be combined with `fast`, because the wire was not tested above 2 Mbit/s.
+- `--features one_wire` uses only that second wire, on FDCAN2 of the B129A and FDCAN3 of the B135B. An error injector on the wire then reaches every frame. It can't be combined with `two_buses` or `fast`.
 - `--features slot-servo` lets the start offset of the slots set itself by the timestamps of their frames. It begins with the `start_ahead` of the board. Each second, `start offset` shows the present value of each bus.
 - `--features slot-dma` has a timer and DMA start the frames of the slots, on each bus with a channel of TIM3 and one of DMA1. `slots started by DMA` counts them for each bus. `arming the DMA` shows what the driver answered when it was asked for that. The interrupt of a slot comes after the start, and starts only the frames that the DMA didn't.
 - `--features start_ahead_0` begins with a `start_ahead` of 0. Without `slot-servo` it stays 0: the smallest distance between a frame and its slot is then the `start_ahead` for the board.

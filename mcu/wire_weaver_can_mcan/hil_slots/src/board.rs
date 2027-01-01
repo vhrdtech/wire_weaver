@@ -23,6 +23,8 @@ compile_error!("choose one board, not both");
 
 #[cfg(all(feature = "fast", feature = "two_buses"))]
 compile_error!("the wire of the second bus was shown to work up to 2 Mbit/s: build without `fast`");
+#[cfg(all(feature = "one_wire", any(feature = "fast", feature = "two_buses")))]
+compile_error!("`one_wire` is the second bus alone, up to 2 Mbit/s: build without `fast` and `two_buses`");
 
 /// The buses that both boards are on.
 pub const BUSES: usize = if cfg!(feature = "two_buses") { 2 } else { 1 };

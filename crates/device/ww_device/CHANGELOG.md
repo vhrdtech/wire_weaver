@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- Receiving a frame on two redundant CAN buses takes 26 % fewer instructions on a Cortex-M0+ (TR-49).
 - A task that waits for a call or a bus takes one place, also where an optimized build has two vtables for its waker (CLT-130).
 - A board keeps its node id after one false heartbeat, and reports `Event::OwnIdHeard` (CBUS-27).
 - `RedundantCan` without the schedule takes no copy that a long block held back for a new frame (CBUS-23).

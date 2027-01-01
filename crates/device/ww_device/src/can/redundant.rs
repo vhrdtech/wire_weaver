@@ -1535,6 +1535,14 @@ fn rank_of(priority: Priority) -> usize {
     usize::from(Priority::HIGHEST.level() - priority.level()).min(RANKS - 1)
 }
 
+/// The earlier of two times, of those that are known.
+fn earlier(one: Option<Instant>, other: Option<Instant>) -> Option<Instant> {
+    match (one, other) {
+        (Some(one), Some(other)) => Some(one.min(other)),
+        (one, other) => one.or(other),
+    }
+}
+
 /// The bus after `bus`, in turn.
 fn after<const BUSES: usize>(bus: usize) -> usize {
     if bus + 1 == BUSES { 0 } else { bus + 1 }
@@ -1583,6 +1591,8 @@ impl Next {
 /// A frame of a bus that was not passed on yet.
 struct Slot<const LEN: usize, S: MaybeSlots> {
     read: Option<Read<S>>,
+    /// Its [rank], while there is a frame.
+    rank: u8,
     /// [Fronts::reads] at that time.
     order: u8,
     data: [u8; LEN],
@@ -1591,14 +1601,10 @@ struct Slot<const LEN: usize, S: MaybeSlots> {
 impl<const LEN: usize, S: MaybeSlots> Slot<LEN, S> {
     const EMPTY: Self = Slot {
         read: None,
+        rank: 0,
         order: 0,
         data: [0; LEN],
     };
-
-    fn rank(&self) -> Option<usize> {
-        let read = self.read.as_ref()?;
-        Some(rank(read.id, read.extended))
-    }
 }
 
 /// The first frame of each [rank](CopyFrame::rank) that a bus received and that was not passed on yet. A driver hands out
@@ -1608,6 +1614,9 @@ impl<const LEN: usize, S: MaybeSlots> Slot<LEN, S> {
 /// has two stops here for a while.
 struct Fronts<const LEN: usize, S: MaybeSlots> {
     places: [Slot<LEN, S>; RANKS],
+    /// By rank: the place of the frame that was read first, [Self::NO_PLACE] without one. Kept, because each look at the
+    /// frames asks for it several times.
+    first: [u8; RANKS],
     /// Frames read so far, wrapping.
     reads: u8,
     /// [Read::free] of the last frame of each rank, also after that was passed on. A slot passes older frames in the queue,
@@ -1616,22 +1625,45 @@ struct Fronts<const LEN: usize, S: MaybeSlots> {
 }
 
 impl<const LEN: usize, S: MaybeSlots> Fronts<LEN, S> {
+    const NO_PLACE: u8 = u8::MAX;
+
     const EMPTY: Self = Fronts {
         places: [const { Slot::EMPTY }; RANKS],
+        first: [Self::NO_PLACE; RANKS],
         reads: 0,
         last: [S::NEVER; RANKS],
     };
 
     fn is_empty(&self) -> bool {
-        self.places.iter().all(|slot| slot.read.is_none())
+        self.first == [Self::NO_PLACE; RANKS]
     }
 
     /// The place of the frame of `rank` that was read first.
+    #[inline(always)]
     fn first(&self, rank: usize) -> Option<usize> {
-        let of_rank = |(_, slot): &(usize, &Slot<LEN, S>)| slot.rank() == Some(rank);
-        let each = self.places.iter().enumerate().filter(of_rank);
-        let first = each.max_by_key(|(_, slot)| self.reads.wrapping_sub(slot.order));
-        first.map(|(place, _)| place)
+        let place = self.first[rank];
+        (place != Self::NO_PLACE).then_some(usize::from(place))
+    }
+
+    /// [Self::first] by a search. A loop: `max_by_key` divides by the size of a slot, which a Cortex-M0+ does in software.
+    fn find_first(&self, rank: u8) -> u8 {
+        let mut first = Self::NO_PLACE;
+        let mut age = 0;
+        for (place, slot) in self.places.iter().enumerate() {
+            let this = self.reads.wrapping_sub(slot.order);
+            if slot.read.is_some() && slot.rank == rank && this >= age {
+                first = place as u8;
+                age = this;
+            }
+        }
+        first
+    }
+
+    fn take(&mut self, place: usize) -> Option<Read<S>> {
+        let slot = self.places.get_mut(place)?;
+        let (read, rank) = (slot.read.take()?, slot.rank);
+        self.first[usize::from(rank)] = self.find_first(rank);
+        Some(read)
     }
 
     /// Where the next frame of the driver goes: a frame of the rank `next`, `None` when the driver doesn't tell it. None
@@ -1647,11 +1679,16 @@ impl<const LEN: usize, S: MaybeSlots> Fronts<LEN, S> {
 
     #[inline(always)]
     fn keep(&mut self, place: usize, read: Read<S>) {
-        self.last[rank(read.id, read.extended)] = read.free;
+        let rank = rank(read.id, read.extended);
+        self.last[rank] = read.free;
         self.reads = self.reads.wrapping_add(1);
         let slot = &mut self.places[place];
         slot.order = self.reads;
+        slot.rank = rank as u8;
         slot.read = Some(read);
+        if self.first[rank] == Self::NO_PLACE {
+            self.first[rank] = place as u8;
+        }
     }
 
     /// The frame at `place`, of `bus`.
@@ -1675,7 +1712,13 @@ impl<const LEN: usize, S: MaybeSlots> Fronts<LEN, S> {
         let earliest = |slot: &Slot<LEN, S>| Some(slot.read.as_ref()?.on_schedule().earliest);
         match self.first(rank) {
             Some(place) => earliest(&self.places[place]),
-            None => self.places.iter().filter_map(earliest).min(),
+            None => {
+                let mut oldest = None;
+                for slot in &self.places {
+                    oldest = earlier(oldest, earliest(slot));
+                }
+                oldest
+            }
         }
     }
 }
@@ -1769,11 +1812,13 @@ where
         let (changes, changed_at, window) =
             (self.can).with(|shared| (shared.changes, shared.changed_at, shared.sender.window()));
         let mut is_old = self.copies.restart(window);
-        for slot in self.fronts.iter_mut().flat_map(|front| &mut front.places) {
-            let is_before = |read: &Read<S>| read.at.earliest < changed_at;
-            if slot.read.as_ref().is_some_and(is_before) {
-                slot.read = None;
-                is_old = true;
+        for front in &mut self.fronts {
+            for place in 0..RANKS {
+                let read = front.places[place].read.as_ref();
+                if read.is_some_and(|read| read.at.earliest < changed_at) {
+                    front.take(place);
+                    is_old = true;
+                }
             }
         }
         if !is_old {
@@ -1838,8 +1883,7 @@ where
 
     /// The lowest rank of all frames that were read. None without a frame.
     fn first_rank(&self) -> Option<usize> {
-        let slots = self.fronts.iter().flat_map(|front| &front.places);
-        slots.filter_map(Slot::rank).min()
+        (0..RANKS).find(|rank| self.fronts.iter().any(|front| front.first(*rank).is_some()))
     }
 
     /// The frame of `rank` that goes next: that of the first bus from `turn` on whose frame is none to pass on. Else the one
@@ -1860,8 +1904,11 @@ where
             let place = front.first(rank)?;
             front.copy(bus, place).map(|(copy, at)| (place, copy, at))
         };
-        let oldest = (0..BUSES).filter_map(|bus| Some(first(bus)?.2.latest));
-        let oldest = oldest.min()?;
+        let mut oldest = None;
+        for bus in 0..BUSES {
+            oldest = earlier(oldest, first(bus).map(|(_, _, at)| at.latest));
+        }
+        let oldest = oldest?;
         let mut next: Option<Next> = None;
         let mut after_gap: Option<Next> = None;
         let mut bus = self.turn;
@@ -1901,11 +1948,14 @@ where
     /// Takes the frame out of its place, and into `buf` when it is to pass on.
     fn take(&mut self, next: Next, buf: &mut [u8]) -> Option<CanRxFrame> {
         let Next { bus, place, found } = next;
-        let rank = self.fronts[bus].places[place].rank()?;
-        let oldest = self.fronts.iter().filter_map(|front| front.oldest(rank));
-        let oldest = oldest.min();
-        let slot = &mut self.fronts[bus].places[place];
-        let read = slot.read.take()?;
+        let rank = usize::from(self.fronts[bus].places[place].rank);
+        let mut oldest = None;
+        for front in &self.fronts {
+            oldest = earlier(oldest, front.oldest(rank));
+        }
+        let front = &mut self.fronts[bus];
+        let read = front.take(place)?;
+        let slot = &front.places[place];
         let is_first = (self.can).judge(&mut self.copies, bus, &read, &slot.data, found, oldest);
         if !is_first {
             return None;

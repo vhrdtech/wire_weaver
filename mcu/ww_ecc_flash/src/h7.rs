@@ -15,6 +15,8 @@ const CCR_CLR_DBECCERR: u32 = 1 << 26;
 
 const SCB_CCR: *mut u32 = 0xE000_ED14 as *mut u32;
 const SCB_CCR_BFHFNMIGN: u32 = 1 << 8;
+/// The data cache is on
+const SCB_CCR_DC: u32 = 1 << 16;
 /// CFSR; its BFSR byte (bits 8..16) is write-1-to-clear
 const SCB_CFSR: *mut u32 = 0xE000_ED28 as *mut u32;
 const CFSR_BFSR: u32 = 0xFF00;
@@ -41,11 +43,15 @@ pub(crate) unsafe fn read_word(addr: u32, out: &mut [u8]) -> bool {
         faultmask_set();
         let scb_ccr = read_volatile(SCB_CCR);
         write_volatile(SCB_CCR, scb_ccr | SCB_CCR_BFHFNMIGN);
-        // fresh data after a program or erase, and no hit on a cached copy of a word that failed
-        let mut line = addr & !(DCACHE_LINE - 1);
-        while line < addr + out.len() as u32 {
-            write_volatile(SCB_DCIMVAC, line);
-            line += DCACHE_LINE;
+        // With the cache off there is nothing to drop, and its memory is random after a power-on: dropping a line of
+        // it can end in an imprecise bus error, which BFHFNMIGN does not hide. Enabling the cache clears it
+        if scb_ccr & SCB_CCR_DC != 0 {
+            // fresh data after a program or erase, and no hit on a cached copy of a word that failed
+            let mut line = addr & !(DCACHE_LINE - 1);
+            while line < addr + out.len() as u32 {
+                write_volatile(SCB_DCIMVAC, line);
+                line += DCACHE_LINE;
+            }
         }
         cortex_m::asm::dsb();
         cortex_m::asm::isb();

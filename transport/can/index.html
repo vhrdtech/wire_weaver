@@ -18123,6 +18123,10 @@ value that is too old, or drops one such value. A driver that offers a new frame
 that in <code>CanQueue::tries_again</code>.</p>
 <p>Between two such calls a frame that was taken back may still be in the controller. It counts as waiting, no other frame
 gets its place, and <code>Hold::go_on</code> reads it before any ordinary frame goes back. One that was sent after all is never read.</p>
+<p>A stop, a sync or a slot doesn't wait until all of them were read. The controller puts the next frame into one certain
+place, and a driver that knows which one names the frame in it with <code>TakeBack::read_first</code>. That one is read, and then the
+waiting frame goes in beside the others. A driver that doesn't know has all of them read first, as by default. That is also
+what the M_CAN driver does with <code>McanCan::with_tx_waits</code>, and when the <abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> doesn't tell in time that it is empty.</p>
 <p>A driver has to call <code>Hold::reset</code> each time the controller forgets its frames, before it is back on the bus. Before that
 it calls <code>Hold::save</code> until that returns false, as long as the memory of the controller can be read.</p>
 <p>For several buses it sets <code>CanQueue::KEEPS_STOP</code> and passes on <code>delivered_stop</code> and <code>limit_stops</code>. For a
@@ -18469,7 +18473,7 @@ covers what the simulation leaves out:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798807539">wire_weaver 0.33.5 · ac61a7d · built 2027-01-01 12:45 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798836601">wire_weaver 0.33.6 · 493b42a · built 2027-01-01 20:50 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

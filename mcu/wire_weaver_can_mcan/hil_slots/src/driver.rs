@@ -626,6 +626,10 @@ impl<T: CanHold> CanHold for Watched<T> {
         self.half.slot_waits()
     }
 
+    fn clear_way(&mut self) -> bool {
+        in_step(Part::Move, || self.half.clear_way())
+    }
+
     fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool) -> bool {
         in_step(Part::Drop, || self.half.drop_held(is))
     }

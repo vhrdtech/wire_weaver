@@ -14,6 +14,7 @@
 
 ### Changed
 
+- After a hold, the frame in the place of the next slot is read first, without a wait (TR-51).
 - A slot or a stop needs only one frame read from the TX FIFO before it, not all of them (TR-51).
 - `McanRx` has `has_frame`: redundant buses look at an empty queue without the upkeep of the controller (TR-49).
 - `McanRedundantTx` and `McanHeldTx` tell whether the node is error passive, so a busy bus isn't taken for a broken one (TR-49).

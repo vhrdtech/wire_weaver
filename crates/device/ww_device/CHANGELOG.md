@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- After a hold, the frame in the place of the next slot comes back first on each bus: `CanHold::clear_way` (TR-51).
 - The hardware of each bus gets its slot before the next bus is prepared: `CanHold::go_on_and_arm` (TR-55).
 - A slot is prepared in the same time however many frames the hold took back (TR-51).
 - Receiving a frame on two redundant CAN buses takes 26 % fewer instructions on a Cortex-M0+ (TR-49).

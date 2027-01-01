@@ -1122,8 +1122,10 @@ gets its place, and `Hold::go_on` reads it before any ordinary frame goes back. 
 
 A stop, a sync or a slot doesn't wait until all of them were read. The controller puts the next frame into one certain
 place, and a driver that knows which one names the frame in it with `TakeBack::read_first`. That one is read, and then the
-waiting frame goes in beside the others. A driver that doesn't know has all of them read first, as by default. That is also
-what the M_CAN driver does with `McanCan::with_tx_waits`, and when the TX FIFO doesn't tell in time that it is empty.
+waiting frame goes in beside the others. `Hold::clear_way` reads it before a slot is there to wait.
+
+A driver that doesn't know the place has all of them read first, as by default. That is also what the M_CAN driver does with
+`McanCan::with_tx_waits`, and when the TX FIFO doesn't tell in time that it is empty.
 
 A driver has to call `Hold::reset` each time the controller forgets its frames, before it is back on the bus. Before that
 it calls `Hold::save` until that returns false, as long as the memory of the controller can be read.

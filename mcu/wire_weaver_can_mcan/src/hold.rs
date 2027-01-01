@@ -303,6 +303,21 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         self.go_on_unless(can, |_| false)
     }
 
+    /// Reads the frame that is in the way of the next slot, see [CanHold::clear_way], or the outcomes that tell of it. It
+    /// never waits for the FIFO.
+    fn clear_way<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
+        if can.is_none() {
+            return (false, IsFreed(false));
+        }
+        self.step(can, |hold, _, fifo| {
+            if fifo.has_ended() {
+                hold.read_outcomes(fifo);
+                return true;
+            }
+            hold.clear_way(fifo)
+        })
+    }
+
     /// [Self::go_on] for the interrupt of the controller: leaves what [can wait](Hold::can_wait).
     fn go_on_in_interrupt<C: Controller<Request = R>>(
         &mut self,
@@ -1303,6 +1318,10 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     fn go_on(&mut self) -> bool {
         self.hold.step(self.can, |held, port| held.go_on(port))
+    }
+
+    fn clear_way(&mut self) -> bool {
+        self.hold.step(self.can, |held, port| held.clear_way(port))
     }
 
     fn slot_waits(&mut self) -> bool {

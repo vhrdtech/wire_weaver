@@ -113,6 +113,10 @@ struct Controllers {
     left: Cell<[u32; BUSES]>,
     /// The buses that don't have the frame of the slot yet, as a frame to take back is in its place
     unprepared: Cell<[bool; BUSES]>,
+    /// The buses whose next slot has its place free, as the frame there was taken back
+    cleared: Cell<[bool; BUSES]>,
+    /// The bus of each frame that was taken back
+    taken_from: RefCell<Vec<usize>>,
     /// How many frames were taken back by each time a bus was armed
     armed_after: RefCell<Vec<usize>>,
     moves: RefCell<Vec<u64>>,
@@ -196,6 +200,7 @@ impl Can {
             controllers.left.set(left);
             let now = self.now.get();
             controllers.moves.borrow_mut().push(now);
+            controllers.taken_from.borrow_mut().push(bus);
             self.now.set(now + MOVE_TAKES);
         }
         let mut unprepared = controllers.unprepared.get();
@@ -244,6 +249,17 @@ impl CanHold for Can {
         (0..BUSES).for_each(|bus| self.go_on_to_slot_on(bus));
     }
 
+    fn clear_way(&mut self) -> bool {
+        let mut cleared = self.controllers.cleared.get();
+        let left = self.controllers.left.get();
+        let bus = (0..BUSES).find(|bus| left[*bus] > 0 && !cleared[*bus]);
+        bus.is_some_and(|bus| {
+            cleared[bus] = true;
+            self.controllers.cleared.set(cleared);
+            self.take_back(bus)
+        })
+    }
+
     fn go_on_and_arm(&mut self, at: Instant) -> Arming {
         for bus in 0..BUSES {
             self.go_on_to_slot_on(bus);
@@ -269,7 +285,10 @@ impl CanHold for Can {
         let mut prepared = self.controllers.prepared.borrow_mut();
         prepared.push((now, frame.data[3]));
         let left = self.controllers.left.get();
-        self.controllers.unprepared.set(left.map(|left| left > 0));
+        let cleared = self.controllers.cleared.take();
+        let is_in_the_way = |bus: usize| left[bus] > 0 && !cleared[bus];
+        let unprepared = std::array::from_fn(is_in_the_way);
+        self.controllers.unprepared.set(unprepared);
         self.now.set(now + self.controllers.prepares.get());
     }
 
@@ -430,6 +449,8 @@ impl<K: SlotCounting> Rig<K> {
             looks: Cell::new(0),
             left: Cell::default(),
             unprepared: Cell::default(),
+            cleared: Cell::default(),
+            taken_from: RefCell::default(),
             armed_after: RefCell::default(),
             moves: RefCell::default(),
             reads: RefCell::default(),
@@ -762,6 +783,31 @@ fn a_slot_needs_one_frame_taken_back_on_each_bus() {
     );
     assert_eq!(rig.controllers.moves.borrow().len(), 3 * BUSES);
     assert_eq!(counts(rig.schedule), [1, 0, 1, 0]);
+}
+
+/// With time for two frames between the hold and the preparation, each bus has the place for the slot by then.
+#[test]
+fn each_bus_gets_the_place_for_its_slot_first() {
+    let [first, _] = starts();
+    let rig = Rig::with_time();
+    let mut rig = Rig {
+        // two frames with a pause as long after each, and a third one doesn't fit
+        interrupt: rig.interrupt.with_lead(Micros::new((first - 200) as u32)),
+        ..rig
+    };
+    rig.run(EVERY - 10, 0);
+    rig.angle.set(0x0101, at(EVERY));
+    rig.controllers.left.set([3; BUSES]);
+    rig.run(2 * EVERY - 10, 0);
+    let taken_from = rig.controllers.taken_from.borrow();
+    assert_eq!(taken_from[..BUSES], [0, 1], "before the others of bus 0");
+    assert_eq!(taken_from.len(), 3 * BUSES);
+    let armed_after = rig.controllers.armed_after.borrow()[..BUSES].to_vec();
+    let prepared = rig.controllers.prepared.borrow()[0].0;
+    let moves = rig.controllers.moves.borrow();
+    let before = moves.iter().filter(|at| **at < prepared).count();
+    assert!(before >= BUSES, "{before} before the preparation");
+    assert_eq!(armed_after, [before; BUSES], "none in the preparation");
 }
 
 #[test]

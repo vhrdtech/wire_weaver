@@ -14,6 +14,7 @@
 
 ### Features
 
+- `HoldDriver` has `CanHold::clear_way`: the frame in the mailbox of the next slot comes back first (TR-51).
 - `Driver` and `HoldDriver` tell whether the controller is error passive, `CanQueueState::is_error_passive` (TR-49).
 - `Node::abort_all_but` drops the oldest frames; `Driver` and `HoldDriver` have `CanQueue::cancel_all_but` (TR-49).
 - `Driver` and `HoldDriver` tell how many frames were unsent at a bus-off, `CanQueueState::unsent_at_off` (TR-49).

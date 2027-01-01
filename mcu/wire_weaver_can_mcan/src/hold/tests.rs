@@ -294,8 +294,12 @@ impl Controller for &mut Fake {
 
     fn next_element(&self) -> Option<Option<usize>> {
         self.hardware.assert_unarmed();
-        assert!(!self.may_have_holes.get(), "the index may not be right yet");
-        (self.fifo.len() < ROOM).then_some(Some(self.put))
+        if self.may_have_holes.get() {
+            assert!(self.fifo.is_empty(), "a look at a pending frame takes long");
+        }
+        // not right yet
+        let late = usize::from(self.may_have_holes.get() && self.is_level_late);
+        (self.fifo.len() < ROOM).then_some(Some((self.put + late) % ROOM))
     }
 
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Written> {

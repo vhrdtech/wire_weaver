@@ -283,7 +283,8 @@ pub trait TakeBack {
     /// after [forget](Self::forget).
     fn read(&mut self, place: Place, data: &mut [u8]) -> Option<usize>;
 
-    /// Which frame to [read](Self::read) first while a stop, a slot or a sync waits for a place. A controller that names
+    /// Which frame to [read](Self::read) first while a stop, a slot or a sync waits for a place, or before a slot does
+    /// ([CanHold::clear_way]). It returns at once, and a wrong answer only costs time. A controller that names
     /// the one in the way takes the waiting frame as soon as that one was read, whatever it still has of the others. By
     /// default it is any of them, for a controller that takes no frame before all were read.
     fn read_first(&mut self) -> ReadFirst {
@@ -1321,6 +1322,23 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         }
         self.read(can, first.unwrap_or(any));
         Some(true)
+    }
+
+    /// See [CanHold::clear_way].
+    pub fn clear_way<C: TakeBack>(&mut self, can: &mut C) -> bool {
+        self.settle(can);
+        if self.phase != Phase::Held || self.slot_waits() {
+            return false;
+        }
+        let ReadFirst::At(place) = can.read_first() else {
+            return false;
+        };
+        let is_there = |kept: &Kept<A::Due>| kept.at == At::Unread(place);
+        let Some(at) = self.kept[..self.len].iter().position(is_there) else {
+            return false;
+        };
+        self.read(can, at);
+        true
     }
 
     /// See [CanHold::slot_waits].

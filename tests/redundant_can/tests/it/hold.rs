@@ -1517,6 +1517,54 @@ async fn a_slot_needs_one_place_on_each_bus() {
     .await;
 }
 
+/// Before a slot is prepared, each bus gives back the frame in its place, and a stop that waits goes before that.
+#[tokio::test(start_paused = true)]
+async fn a_slot_finds_its_place_free_on_each_bus() {
+    run(async {
+        for has_stop in [false, true] {
+            let (world, mut rigs, can) = with_slots::<2>();
+            for rig in &mut rigs {
+                rig.hold = rig.hold.clone().in_pieces();
+                for number in 1..=3 {
+                    assert!(rig.say(Priority::NORMAL, number), "room");
+                }
+            }
+            let mut hold = &can;
+            hold.hold();
+            if has_stop {
+                assert!(rigs[1].stop(7));
+                assert!(!hold.clear_way(), "the stop is first");
+                while rigs[1].hold.slot_waits() {
+                    assert!(rigs[1].hold.go_on(), "it gets its place");
+                }
+            }
+            let cleared = std::iter::from_fn(|| hold.clear_way().then_some(())).count();
+            assert_eq!(cleared, 2, "one on each bus");
+            hold.prepare_slot(slot_frame(&[9; 8]));
+            let count = |hold: &mut HoldDriver| {
+                std::iter::from_fn(|| (hold.slot_waits() && hold.go_on()).then_some(())).count()
+            };
+            for rig in &mut rigs {
+                assert_eq!(count(&mut rig.hold), 1, "the slot alone");
+            }
+            hold.start_slot(slot_frame(&[9; 8]));
+            while hold.go_on() {}
+            world.sleep(ms(1)).await;
+            hold.release();
+            while hold.go_on() {}
+            world.settle().await;
+            assert_eq!(rigs[0].frames(), [9, 1, 2, 3]);
+            let expected = if has_stop {
+                &[7, 9, 1, 2, 3][..]
+            } else {
+                &[9, 1, 2, 3]
+            };
+            assert_eq!(rigs[1].frames(), expected);
+        }
+    })
+    .await;
+}
+
 /// On one of the buses a stop takes the place of the prepared frame. The frame goes out there too, with the same
 /// identifier.
 #[tokio::test(start_paused = true)]

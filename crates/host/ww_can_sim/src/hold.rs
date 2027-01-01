@@ -658,6 +658,10 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
         self.lock().hold.slot_waits()
     }
 
+    fn clear_way(&mut self) -> bool {
+        self.piece(|hold, can, _| hold.clear_way(can))
+    }
+
     fn go_on(&mut self) -> bool {
         let is_moved = self.piece(|hold, can, _| hold.go_on(can));
         if !is_moved {

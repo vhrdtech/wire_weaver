@@ -87,6 +87,14 @@ pub trait CanHold {
         while self.slot_waits() && self.go_on() {}
     }
 
+    /// Takes one frame out of a controller whose place the next slot is going to need, before that is prepared: then the
+    /// preparation moves the slot alone. Call it in place of [go_on](Self::go_on) during a hold, and that one when it says
+    /// false: no such frame is known now, or one [waits for a place](Self::slot_waits), which comes first. By default that
+    /// is so.
+    fn clear_way(&mut self) -> bool {
+        false
+    }
+
     /// Takes the waiting frames back. From now on only slots, the time sync and a stop go out. Call it before the
     /// block, by the time of the longest ordinary frame. Does nothing during a hold.
     fn hold(&mut self);
@@ -243,6 +251,10 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
 
     fn go_on_to_slot(&mut self) {
         self.iter_mut().for_each(T::go_on_to_slot);
+    }
+
+    fn clear_way(&mut self) -> bool {
+        !self.slot_waits() && self.iter_mut().any(T::clear_way)
     }
 
     fn hold(&mut self) {

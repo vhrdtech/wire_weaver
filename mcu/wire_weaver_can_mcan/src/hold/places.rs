@@ -965,8 +965,9 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         if self.has_waited() {
             return ReadFirst::NotNow;
         }
-        if self.places.needs_empty {
-            // the index may not be right yet
+        // While one of the cancelled frames hasn't ended, the index may point at it, and the look at it takes long. A
+        // wrong index is no harm here: [Self::room] asks again once the FIFO is empty.
+        if self.places.armed.is_some() || self.places.needs_empty && self.places.open() > 0 {
             return ReadFirst::Any;
         }
         match self.in_the_way() {

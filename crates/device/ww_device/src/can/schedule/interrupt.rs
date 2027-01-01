@@ -540,8 +540,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         if !self.is_taking_back || after(self.timer.now(), MOVE_TAKES) > self.due {
             return None;
         }
-        // the sync that waits goes first
-        if !self.can.go_on() {
+        // the sync that waits goes first, and then what the slot would have to wait for on each bus
+        if !self.can.clear_way() && !self.can.go_on() {
             self.drop_ordinary();
             return None;
         }

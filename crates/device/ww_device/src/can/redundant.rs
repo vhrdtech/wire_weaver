@@ -1296,6 +1296,12 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
         }
     }
 
+    /// One frame, of the first bus that has one. A stop or a sync that waits on any bus comes before it.
+    fn clear_way(&mut self) -> bool {
+        !self.slot_waits()
+            && (0..BUSES).any(|bus| self.with(|shared| shared.drivers[bus].clear_way()))
+    }
+
     /// Each step in a critical section of its own, as in [go_on_all](CanHold::go_on_all).
     fn go_on_and_arm(&mut self, at: Instant) -> Arming {
         let mut arming = Arming::Armed;

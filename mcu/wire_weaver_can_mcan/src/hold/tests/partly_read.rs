@@ -10,6 +10,25 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
         while self.held.hold.slot_waits() && self.move_one() {}
     }
 
+    /// All that is in the way of a slot, as far as it is known: how many frames were read for that.
+    fn clear_way(&mut self) -> u32 {
+        let copies = self.can.copies.get();
+        while self.clear_one() {}
+        self.can.copies.get() - copies
+    }
+
+    /// As [Self::move_one] has it, for `CanHold::clear_way`.
+    fn clear_one(&mut self) -> bool {
+        let (copies, levels) = (self.can.copies.get(), self.can.levels.get());
+        let (is_done, _) = self.held.clear_way(Some(&mut self.can));
+        assert!(
+            self.can.copies.get() - copies <= u32::from(is_done),
+            "one frame"
+        );
+        assert_eq!(self.can.levels.get(), levels, "it never waits");
+        is_done
+    }
+
     /// A slot in the way of the schedule's interrupt: how many frames were copied for it.
     fn prepare_only(&mut self) -> u32 {
         let copies = self.can.copies.get();
@@ -51,6 +70,44 @@ fn a_slot_reads_only_the_frame_in_its_place() {
         let slots = [0, 1, 2].map(|count| id(6, count));
         assert_eq!(node.can.sent, [&slots[..], &[A, B, C]].concat(), "{put}");
     }
+}
+
+/// The frame in the place of the slot comes back before the slot is prepared, without a wait for the FIFO.
+#[test]
+fn a_slot_finds_its_way_clear() {
+    for put in 0..ROOM {
+        for is_level_late in [false, true] {
+            let mut node = full_at(put, ANSWERS[0]);
+            node.can.is_level_late = is_level_late;
+            // a late index names another one
+            assert_eq!(node.clear_way(), 1, "one is in the way");
+            node.can.is_level_late = false;
+            let copies = if is_level_late { 2 } else { 1 };
+            assert_eq!(node.prepare_only(), copies, "from {put}");
+            assert_eq!(node.clear_way(), 0, "the slot is in its place");
+            assert!(node.start_slot(), "it is prepared");
+            node.send_all();
+            node.release();
+            node.send_all();
+            assert_eq!(node.can.sent, [SLOT, A, B, C], "from {put}");
+        }
+    }
+}
+
+/// A frame that is still on the wire may be in the place that the controller names.
+#[test]
+fn nothing_is_cleared_while_a_cancelled_frame_is_on_the_wire() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+    assert!(node.can.start(), "A is on the wire");
+    node.change(|hold, fifo| hold.hold(fifo));
+    assert_eq!(node.clear_way(), 0, "not known yet");
+    node.can.end(false);
+    assert_eq!(node.clear_way(), 1, "A is in the way");
+    assert_eq!(node.prepare_only(), 1);
+    node.release();
+    node.send_all();
+    assert_eq!(node.can.sent, [A, B, C]);
 }
 
 /// A frame in the way of the slot is read with the FIFO still counting, and no step waits for that twice.
@@ -135,7 +192,8 @@ fn random_steps<const STOP_BUFFER: bool>() {
                 }
                 _ => {}
             }
-            match random.below(10) {
+            node.can.is_level_late = random.below(8) == 0;
+            match random.below(11) {
                 0 | 1 if !is_held => said += u32::from(node.try_send(id(2, said))),
                 2 => {
                     node.change(|hold, fifo| hold.hold(fifo));
@@ -169,11 +227,15 @@ fn random_steps<const STOP_BUFFER: bool>() {
                     is_held = false;
                 }
                 8 => node.can.hardware.write_if_armed(),
+                9 => {
+                    node.clear_one();
+                }
                 _ => {
                     node.move_one();
                 }
             }
         }
+        node.can.is_level_late = false;
         node.release();
         for _ in 0..40 {
             node.on_change();

@@ -57,9 +57,10 @@ isn't over in time delays its own slot, and each bus makes it longer. It also ta
 shortly before, because the interrupt then reads what became of that one first.
 
 At the start of the block the interrupt takes the waiting frames back one at a time, and gives way to other interrupts
-and tasks after each. A task that sets a slot's value then still runs in time. When a slot is to be prepared, only the
-frame whose place it needs comes back before it. The others follow after that, so the preparation takes as long with a
-full controller as with one waiting frame.
+and tasks after each. A task that sets a slot's value then still runs in time. On each bus, the frame whose place the next
+slot needs comes back first, as soon as the controller has given all of them up. When a slot is to be prepared before that,
+only this frame comes back before it. The others follow later, so the preparation takes as long with a full controller as
+with one waiting frame.
 
 On several buses the interrupt finishes one after the other. With the start by hardware, each bus gets its slot armed before
 the frames of the next one are moved. So only the last bus waits for the whole preparation.

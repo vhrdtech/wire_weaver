@@ -16056,7 +16056,7 @@ answers after a second.</p>
 <p><code>board.rs</code> in the example holds what belongs to the board: the LED, the temperature sensor, the serial number, the way
 back to the boot loader, and the choice of the cable. For another chip, write a <code>board.rs</code> of your own. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> needs only a clock from it:
 <code>RttPort::init(now)</code>, where <code>now</code> gives the time since the start. For another medium, implement the trait
-<code>ww_sketch::Port</code> as <a aria-describedby="vz-card-file-examples-mcu-sketch-rp2-src-usb-rs-951383" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-sketch-rp2-src-usb-rs-951383" href="https://github.com/vhrdtech/wire_weaver/blob/6d17c962ab38539ac81bed3cc6ce26e9de93fd28/examples_mcu/sketch_rp2/src/usb.rs"><code>examples_mcu/sketch_rp2/src/usb.rs</code></a> does for the USB of the Pico.</p>
+<code>ww_sketch::Port</code> as <a aria-describedby="vz-card-file-examples-mcu-sketch-rp2-src-usb-rs-951383" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-mcu-sketch-rp2-src-usb-rs-951383" href="https://github.com/vhrdtech/wire_weaver/blob/ac61a7d2372288da7db2bfc19198d23802664138/examples_mcu/sketch_rp2/src/usb.rs"><code>examples_mcu/sketch_rp2/src/usb.rs</code></a> does for the USB of the Pico.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../advanced/run_time_registry/">An API built at start</a> describes the limits of a method's call, and how to use the
@@ -16064,7 +16064,7 @@ back to the boot loader, and the choice of the cable. For another chip, write a 
 <li><a href="../first_device/">A device on your PC</a> starts the way to a product: the API is a Rust trait there, which the compiler
   checks against the firmware and against every host program.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-sketch-rp2-src-usb-rs-951383" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6d17c962ab38539ac81bed3cc6ce26e9de93fd28/examples_mcu/sketch_rp2/src/usb.rs">examples_mcu/sketch_rp2/src/usb.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The USB of the chip as the cable of a sketch.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-mcu-sketch-rp2-src-usb-rs-951383" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/ac61a7d2372288da7db2bfc19198d23802664138/examples_mcu/sketch_rp2/src/usb.rs">examples_mcu/sketch_rp2/src/usb.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The USB of the chip as the cable of a sketch.</span>
 <span class="sd">//!</span>
 <span class="sd">//! Two interrupts work beside the loop, and nothing in the sketch has to wait for them:</span>
 <span class="sd">//!</span>
@@ -16080,7 +16080,7 @@ back to the boot loader, and the choice of the cable. For another chip, write a 
 <span class="sd">//!   datasheet&#39;s workaround needs GPIO 15 during a bus reset, which a sketch may use for itself. Its other advice:</span>
 <span class="sd">//!   &quot;Connecting the RP2040 to a separate USB hub to any busy devices will also fix the problem.&quot;</span>
 <span class="sd">//! - RP2040-E15 &quot;USB Device controller will hang if certain bus errors occur during an IN transfer&quot;, all revisions, at</span>
-</code></pre></div></div><div class="vz-card-more">334 more lines in the source</div><div class="vz-card-where">examples_mcu/sketch_rp2/src/usb.rs:1-350</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6d17c962ab38539ac81bed3cc6ce26e9de93fd28/examples_mcu/sketch_rp2/src/usb.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
+</code></pre></div></div><div class="vz-card-more">334 more lines in the source</div><div class="vz-card-where">examples_mcu/sketch_rp2/src/usb.rs:1-350</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/ac61a7d2372288da7db2bfc19198d23802664138/examples_mcu/sketch_rp2/src/usb.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div></div>
 
 
 
@@ -16173,7 +16173,7 @@ back to the boot loader, and the choice of the cable. For another chip, write a 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798782502">wire_weaver 0.33.4 · 6d17c96 · built 2027-01-01 05:48 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798807539">wire_weaver 0.33.5 · ac61a7d · built 2027-01-01 12:45 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

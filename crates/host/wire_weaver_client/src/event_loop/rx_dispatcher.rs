@@ -111,6 +111,10 @@ const STREAM_POLL_INTERVAL: Duration = Duration::from_millis(20);
 /// with the same seq.
 pub(crate) const LATE_REPLY_WINDOW: Duration = Duration::from_millis(LATE_ANSWER.get() as u64);
 
+/// How long a forwarded request takes its room at the device (TR-37) when no answer comes. Who forwards names a timeout
+/// longer than any caller's, and a request lost on the way would keep the others back for all of it.
+const FORWARD_ROOM: Duration = Duration::from_secs(2);
+
 pub(crate) enum DispatcherMessage<'i> {
     Connected,
     MessageBytes(&'i [u8]),
@@ -190,8 +194,8 @@ pub(crate) struct RxDispatcher {
     cancels: Vec<(SeqTy, Priority)>,
     /// Requests that wait for an answer, and seqs that a late reply may still name.
     requests: Requests<Instant, Waiter, Maps>,
-    /// Requests whose caller went away before their timeout: until then, or the reply, each takes its room at the
-    /// device (TR-37).
+    /// Until when a request takes its room at the device (TR-37), when that ends before the request does: one whose
+    /// caller went away until its timeout, a forwarded one for [FORWARD_ROOM]. A reply ends it at once.
     rooms: HashMap<SeqTy, Instant>,
     /// Requests the device answered `TraitNotFound` to with a compact path, to be sent again by tx with
     /// [Self::take_retries]
@@ -306,6 +310,7 @@ impl RxDispatcher {
             return;
         }
         self.wait_for(now, seq, timeout, Waiter::Forward(tag));
+        self.rooms.insert(seq, now + timeout.min(FORWARD_ROOM));
         if let Some(sink) = &mut self.forward_sink {
             sink.sent(tag, seq);
         }

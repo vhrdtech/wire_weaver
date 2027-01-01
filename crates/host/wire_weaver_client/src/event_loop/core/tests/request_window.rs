@@ -1,7 +1,8 @@
 //! Requests in flight kept to the frames a device's receive FIFO holds (TR-37).
 
-use super::send_order::{send, send_within};
+use super::send_order::{forward_sink, send, send_within};
 use super::*;
+use crate::event_loop::command::{ForwardTag, Forwarded};
 
 /// Longer than the timeout of [send].
 const LONG: Duration = Duration::from_secs(5);
@@ -99,6 +100,39 @@ fn a_timed_out_request_gives_its_room_back() {
     ));
     assert_eq!(requests(&mut p), [2]);
     assert_eq!(p.tx.in_flight(), 2);
+}
+
+/// A hub forwards a request with a timeout longer than any caller's. One that is lost on the way keeps the next one back
+/// for a short time only, and its late answer still goes to who asked.
+#[test]
+fn a_lost_forwarded_request_gives_its_room_back() {
+    let now = Instant::now();
+    let mut p = limited(now, 1);
+    let mut sink = forward_sink(&mut p, now);
+    for n in [1, 2] {
+        p.cmd(
+            now,
+            Command::Forward {
+                bytes: request_at(Priority::NORMAL, &[1, n]),
+                tag: ForwardTag::Answered(n.into()),
+                timeout: Duration::from_secs(600),
+                check: None,
+            },
+        );
+    }
+    assert_eq!(requests(&mut p), [1]);
+    p.timers(now + Duration::from_millis(1900));
+    assert!(requests(&mut p).is_empty());
+    let later = now + Duration::from_secs(2);
+    assert!(p.rx.poll_timeout().is_some_and(|at| at <= later));
+    p.timers(later);
+    assert_eq!(requests(&mut p), [2]);
+    assert_eq!(p.tx.in_flight(), 2);
+    reply(&mut p, later, 1, &[0]);
+    assert!(matches!(
+        sink.try_recv(),
+        Ok(Forwarded::Reply { tag: 1, .. })
+    ));
 }
 
 /// The caller of a request in flight goes away: the request may still lie in the device's FIFO, so the next one

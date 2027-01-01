@@ -597,17 +597,18 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         {
             let mark = Servo::mark::<C>(self.start, n);
             self.can.prepare_slot(TxFrame { id, data, mark });
-            self.finish();
-            self.arm();
+            if C::ARMS_SLOTS {
+                self.arm(C::go_on_and_arm);
+            } else {
+                self.finish();
+            }
         }
     }
 
-    /// Has the hardware start the frame that was prepared, where the driver can.
-    fn arm(&mut self) {
-        if C::ARMS_SLOTS
-            && let Some(next) = &mut self.next
-        {
-            next.arming = self.can.arm_slot(next.hardware);
+    /// Has the hardware start the frame that was prepared, by this call of a driver that can.
+    fn arm(&mut self, arm: impl FnOnce(&mut C, Instant) -> Arming) {
+        if let Some(next) = &mut self.next {
+            next.arming = arm(&mut self.can, next.hardware);
             if next.arming == Arming::Armed {
                 next.wake = after(next.hardware, ARMED_WAKE);
             }
@@ -624,7 +625,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         if after(now, half) >= next.hardware {
             return false;
         }
-        self.arm();
+        self.arm(C::arm_slot);
         self.next.is_some_and(|next| next.is_armed::<C>())
     }
 

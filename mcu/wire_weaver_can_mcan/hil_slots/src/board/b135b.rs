@@ -39,8 +39,11 @@ pub const START: SlotStart = SlotStart {
     wake_ahead: Micros::new(40),
     start_ahead: Micros::new(7),
 };
-/// How long before a slot its frame is prepared.
-pub const SLOT_LEAD: Micros<u32> = ww_device::can::schedule::LEAD_DEFAULT;
+/// How long before a slot its frame is prepared. On two full buses that takes 250 us on average at 128 MHz.
+pub const SLOT_LEAD: Micros<u32> = match BUSES {
+    1 => ww_device::can::schedule::LEAD_DEFAULT,
+    _ => Micros::new(400),
+};
 pub const SLOT_TIMER: Interrupt = Interrupt::TIM3;
 /// Each controller has vectors of its own.
 #[cfg(not(any(feature = "two_buses", feature = "one_wire")))]

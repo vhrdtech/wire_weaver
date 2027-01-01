@@ -113,7 +113,7 @@ struct Controllers {
     left: Cell<[u32; BUSES]>,
     /// The buses that don't have the frame of the slot yet, as a frame to take back is in its place
     unprepared: Cell<[bool; BUSES]>,
-    /// How many frames were taken back by each time a slot was armed
+    /// How many frames were taken back by each time a bus was armed
     armed_after: RefCell<Vec<usize>>,
     moves: RefCell<Vec<u64>>,
     /// When the interrupt made room for received frames
@@ -203,6 +203,15 @@ impl Can {
         controllers.unprepared.set(unprepared);
         is_taken
     }
+
+    fn go_on_to_slot_on(&self, bus: usize) {
+        while self.controllers.unprepared.get()[bus] && self.take_back(bus) {}
+    }
+
+    fn note_armed(&self) {
+        let moves = self.controllers.moves.borrow().len();
+        self.controllers.armed_after.borrow_mut().push(moves);
+    }
 }
 
 impl CanHold for Can {
@@ -232,9 +241,15 @@ impl CanHold for Can {
     }
 
     fn go_on_to_slot(&mut self) {
+        (0..BUSES).for_each(|bus| self.go_on_to_slot_on(bus));
+    }
+
+    fn go_on_and_arm(&mut self, at: Instant) -> Arming {
         for bus in 0..BUSES {
-            while self.controllers.unprepared.get()[bus] && self.take_back(bus) {}
+            self.go_on_to_slot_on(bus);
+            self.note_armed();
         }
+        self.controllers.hardware.arm(at, self.now.get())
     }
 
     fn hold(&mut self) {
@@ -260,8 +275,7 @@ impl CanHold for Can {
 
     fn arm_slot(&mut self, at: Instant) -> Arming {
         assert_eq!(self.controllers.unprepared.get(), [false; BUSES]);
-        let moves = self.controllers.moves.borrow().len();
-        self.controllers.armed_after.borrow_mut().push(moves);
+        (0..BUSES).for_each(|_| self.note_armed());
         self.controllers.hardware.arm(at, self.now.get())
     }
 
@@ -739,7 +753,8 @@ fn a_slot_needs_one_frame_taken_back_on_each_bus() {
     let did = rig.run(2 * EVERY - 10, 0);
     let start = EVERY + first;
     assert!(did.contains(&(start, Did::Slot(1))), "on time: {did:?}");
-    assert_eq!(rig.controllers.armed_after.borrow()[0], BUSES);
+    let armed_after = rig.controllers.armed_after.borrow()[..BUSES].to_vec();
+    assert_eq!(armed_after, [1, 2], "no bus waits for the next one");
     assert_eq!(
         rig.controllers.left.get(),
         [0; BUSES],

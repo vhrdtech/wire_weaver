@@ -131,6 +131,13 @@ pub trait CanHold {
         Arming::Never
     }
 
+    /// [go_on_to_slot](Self::go_on_to_slot), and then [arm_slot](Self::arm_slot). On several buses each is armed right after
+    /// its own frames were moved, so that the later ones don't hold it up.
+    fn go_on_and_arm(&mut self, at: Instant) -> Arming {
+        self.go_on_to_slot();
+        self.arm_slot(at)
+    }
+
     /// Whether hardware started the frame of [arm_slot](Self::arm_slot), on one bus at least. Where it didn't, it never
     /// will after this call. The answer stays the same until the slot is started or closed. False by default.
     fn is_slot_started(&mut self) -> bool {
@@ -263,6 +270,14 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
         // each one, also after one that can't
         for bus in self {
             arming = arming.max(bus.arm_slot(at));
+        }
+        arming
+    }
+
+    fn go_on_and_arm(&mut self, at: Instant) -> Arming {
+        let mut arming = Arming::Armed;
+        for bus in self {
+            arming = arming.max(bus.go_on_and_arm(at));
         }
         arming
     }

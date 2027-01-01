@@ -2012,8 +2012,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   beside it ran the hold on an STM32G0B1 and an STM32H725, on one and two buses. Between its steps the interrupt reads
   received frames, since the controller of the G0 has room for 3. It gives way between the frames it takes back, and with
   the task of the values above CAN line 0 no slot stayed empty in 53 s on two full buses. A step reads the controller
-  once. A slot needs only one frame taken back on each bus before it. On two full buses an
-  STM32G0B1 then has 32 and 47 % of its slots ready too late for the DMA, 66 and 71 % before. Missing: the flash cost.
+  once. A slot needs only one frame taken back on each bus before it. Each bus arms
+  its slot before the next one is prepared. On two full buses an STM32G0B1 has 4 % of its slots ready too late for the DMA
+  on the first bus and about half on the second. An STM32H725 at 128 MHz has none and 0.3 % with a lead of 400 µs. The
+  interrupt starts a late one. Missing: the flash cost.
   See [Holding frames back](docs/transport/can.md#holding-frames-back-for-a-schedule).
 - 🚧 **TR-52 Stops in an interrupt** — A frame of priority 7 calls a function of the firmware in an interrupt of its own,
   without waiting for the server, and then goes on to the server as any request. Repeats and the copies of redundant

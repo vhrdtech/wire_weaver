@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.33.4] - 2027-01-01
+
 - A request lost between the hub and a CAN node holds others back for 2 s, not 10 minutes (TR-37). See `wire_weaver_client`.
 - Settings on an STM32H7 are read without a HardFault after a power-on with the data cache off (SRV-19). See `ww_ecc_flash`.
 

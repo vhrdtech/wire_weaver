@@ -957,7 +957,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "critical-section",
  "defmt",
@@ -972,7 +972,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -995,7 +995,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_derive"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -1013,7 +1013,7 @@ dependencies = [
 
 [[package]]
 name = "ww_api"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "defmt",
  "exact_units",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "ww_client_core"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "ww_client_server",
  "ww_link",
@@ -1067,7 +1067,7 @@ dependencies = [
 
 [[package]]
 name = "ww_device"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "embassy-futures",
  "embassy-sync",
@@ -1095,7 +1095,7 @@ dependencies = [
 
 [[package]]
 name = "ww_framer"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "shrink_wrap",
  "ww_crc",
@@ -1121,7 +1121,7 @@ dependencies = [
 
 [[package]]
 name = "ww_link"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "shrink_wrap",
  "wire_weaver",
@@ -1176,7 +1176,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "anyhow",
  "elsa",
@@ -1194,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "ww_stream"
-version = "0.33.3"
+version = "0.33.4"
 dependencies = [
  "atomic-waker",
  "portable-atomic",

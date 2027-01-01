@@ -346,3 +346,29 @@ fn keep_holds_the_hub_past_its_idle_time() {
     state.last_active = t0 + s(8);
     assert_eq!(state.idle_for(t0 + s(10)), s(2));
 }
+
+/// A program that quits while its request for the device waits gets no claim: nothing would drop it.
+#[tokio::test]
+async fn no_claim_for_a_program_that_left_before_it_was_granted() {
+    let dir = runtime_dir("claim-left");
+    let bound = Bound::bind(config(&dir, 60_000)).unwrap().expect("no hub");
+    let hub = bound.hub.clone();
+    let key = "inproc:slow";
+    let slot = hub.device_slot(key);
+    for leaves in [true, false] {
+        let id = hub.client_joined(None);
+        // the device is busy, as while it opens
+        let busy = slot.lock().await;
+        let mut lend = std::pin::pin!(hub.lend(id, key.into(), "flashing".into(), None));
+        let first = futures_lite::future::poll_once(lend.as_mut()).await;
+        assert!(first.is_none(), "it waits for the device");
+        if leaves {
+            hub.client_left(id);
+        }
+        drop(busy);
+        assert_eq!(lend.await.is_err(), leaves);
+        assert_eq!(hub.claims_on(key).is_empty(), leaves);
+    }
+    drop(bound);
+    let _ = std::fs::remove_dir_all(&dir);
+}

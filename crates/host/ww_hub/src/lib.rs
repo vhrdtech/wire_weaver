@@ -678,6 +678,20 @@ impl State {
         }
     }
 
+    /// Takes a claim for client `id`, its id. Every claim is taken here: one of a client that left while its request
+    /// waited for the device would stay for good, since [Hub::client_left] dropped the client's claims before.
+    fn grant(
+        &mut self,
+        id: u32,
+        new: claims::NewClaim,
+    ) -> Result<u32, Box<ww_hub_api::ClaimErrorOwned>> {
+        if !self.clients.contains_key(&id) {
+            // nobody is there to read which error it is
+            return Err(ww_hub_api::ClaimErrorOwned::UnknownDevice.into());
+        }
+        (self.claims.claim(new, Instant::now(), unix_ms())).map(|c| c.id)
+    }
+
     /// How long the hub has been idle at `now`: zero while connected, holding a device or kept, else since the last
     /// connection closed or `keep` ran out, whichever came later.
     fn idle_for(&self, now: Instant) -> Duration {
@@ -1223,10 +1237,7 @@ impl Hub {
                 ttl_s: None,
                 lend: true,
             };
-            let claimed = state
-                .claims
-                .claim(new, Instant::now(), unix_ms())
-                .map(|c| c.id);
+            let claimed = state.grant(id, new);
             (claimed, expired)
         };
         self.claims_released(&expired);
@@ -1301,10 +1312,7 @@ impl Hub {
                 ttl_s: asked.ttl_s,
                 lend: asked.lend,
             };
-            let claimed = state
-                .claims
-                .claim(new, Instant::now(), unix_ms())
-                .map(|c| c.id);
+            let claimed = state.grant(id, new);
             (claimed, expired)
         };
         let slot = self.devices.locked().get(key).cloned();

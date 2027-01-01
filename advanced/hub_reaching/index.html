@@ -9273,6 +9273,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Starting the hub">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-hubs-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The hub's log
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-executable" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The executable
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15573,6 +15601,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Starting the hub">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-hubs-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The hub's log
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-executable" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The executable
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15901,12 +15957,19 @@ hub holds them, when their holder hands them over, and in <code>Prefer</code> or
 <li>Otherwise take <code>hub.start.lock</code>, waiting up to 5 s for another starter, and check <code>hub.lock</code> again. Two programs
    starting a hub at once get one hub.</li>
 <li>Remove a socket file that a hub that is gone left behind.</li>
-<li>Start the newest hub executable, detached, with <code>WW_HUB_SERVE=1</code> and its stderr in <code>&lt;runtime dir&gt;/ww/hub.log</code>.</li>
+<li>Start the newest hub executable, detached, with <code>WW_HUB_SERVE=1</code> and its stderr in <code>&lt;runtime dir&gt;/ww/hub.log</code>.
+   The hub logs there too, see <a href="#the-hubs-log">the hub's log</a>.</li>
 <li>Connect to the socket every 20 ms until the hub answers, for 2 s at most. A hub that exits before it answers fails
    the start with its exit status.</li>
 </ol>
 <p>In <code>Auto</code> and <code>Prefer</code>, a hub that can't be had means a direct <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>, with a log line saying why. In <code>Required</code>
 it is the connect error.</p>
+<h3 id="the-hubs-log">The hub's log<a class="headerlink" href="#the-hubs-log" title="Permanent link">&para;</a></h3>
+<p>A hub that a client started logs to <code>&lt;runtime dir&gt;/ww/hub.log</code>: devices and <abbr title="Controller Area Network">CAN</abbr> buses opened and closed, programs that
+come and go, handovers, and every warning. The next hub appends to the same file. At 1 MiB the older half goes.
+<code>WW_HUB_LOG</code> sets another filter in the syntax of <code>RUST_LOG</code>, for example <code>ww_hub=debug,warn</code>; the program that starts
+the hub passes it on. <code>ww hub serve</code> in a terminal logs to stderr instead.</p>
+<h3 id="the-executable">The executable<a class="headerlink" href="#the-executable" title="Permanent link">&para;</a></h3>
 <p>The executable is <code>WW_HUB_EXE</code> when that is set. Otherwise it is the newest of these that answers <code>--hub-version</code>:</p>
 <ul>
 <li>the program itself, when it calls <code>ww_hub::main_if_hub()</code> first in <code>main</code>, as the sweep does;</li>
@@ -16054,7 +16117,7 @@ reaches the device through the hub from its first call. <code>DEVICE</code> is a
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798755895">wire_weaver 0.33.2 · bd5c79b · built 2026-12-31 22:24 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798771780">wire_weaver 0.33.3 · aebb2be · built 2027-01-01 02:49 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

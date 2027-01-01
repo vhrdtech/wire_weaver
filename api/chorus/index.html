@@ -16728,6 +16728,10 @@ does this:</p>
 sleeps until the next frame, or until the earlier one of <code>poll_timeout</code> and <code>timed_timeout</code>.</p>
 <p><code>with_discovery</code> and <code>with_time</code> work as on the async server. The blocking server holds a link session with one host at
 a time, so it has no <code>with_sessions</code>. Its sink waits in <code>BlockingCanTx::send</code> until the controller takes a frame.</p>
+<p>On an STM32, <code>McanCan::split_blocking</code> of <code>wire_weaver_can_mcan</code> gives the sink and the received frames.</p>
+<p>A bootloader has no role on the bus, but a host must find it and give it a node id. It calls <code>with_discovery_only</code> in
+place of <code>with_chorus</code> and <code>with_discovery</code>. It then gives no answer to requests for roles, in groups or alone. A node
+made with <code>NodeDiscovery::movable</code> also has no code for a fixed node id and for a change of the bit rate.</p>
 <h3 id="what-a-node-does-with-a-request">What a node does with a request<a class="headerlink" href="#what-a-node-does-with-a-request" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -17184,7 +17188,7 @@ message with its nodes, role, item and values. The <code>ww_chorus_decode</code>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798755895">wire_weaver 0.33.2 · bd5c79b · built 2026-12-31 22:24 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798771780">wire_weaver 0.33.3 · aebb2be · built 2027-01-01 02:49 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -385,6 +385,12 @@ impl FixedType {
     pub fn symbol(&self) -> String {
         prefix_unit(&self.prefix, &self.unit)
     }
+
+    /// Whether its numbers are written with an exponent: a ratio has no symbol that could take a prefix such as deci or
+    /// kilo, so 35 tenths are `35e-1`.
+    pub fn writes_exponent(&self) -> bool {
+        self.unit.symbol().is_empty() && self.symbol().starts_with('e')
+    }
 }
 
 /// `ty` as a `Fixed`, `None` for any other type or one whose scale or storage doesn't resolve.

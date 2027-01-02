@@ -103,7 +103,7 @@ Input takes the same text, or the text in any prefix or unit of the same quantit
 "90 s"        → error: 90 s can't be written into Fixed<Minute, One, u16, Unbounded>: not a whole number of min
 ```
 
-A plain number is the stored number of a `Fixed`, `Index` or `Seq`, as Python accepts it: `5` into `Fixed<Second, Milli, u16>` is 5 ms. For a `ww_si::Quantity<U>`, it is the number in the unit itself. A `Point` takes no plain number, since it could be the raw or the shown one. An `AnyQuantity` has no unit to read one in.
+A plain number is the stored number of a `Fixed`, `Index` or `Seq`, as Python accepts it: `5` into `Fixed<Second, Milli, u16>` is 5 ms. For a `ww_si::Quantity<U>`, it is the number in the unit itself. A `Point` takes no plain number, since it could be the raw or the shown one. An `AnyQuantity` has no unit to read one in. A ratio in tenths or thousands has no symbol for its scale, so it is written with an exponent: 35 in `Fixed<Ratio, Deci, u16>` is `"35e-1"`. Such a text is the ratio itself, 3.5.
 
 An `Index`, `IndexFrom1` or `Seq` counts an `Of` (STD-61's counting units: `Sample`, `Frame`, `Packet`, ...); where `Of` names a unit, the codec writes it the same way, text with that symbol (`"3 sample"`), not only the number. A marker with no `unit!` of its own (hand-written, or from a bundle older than INT-13) has no symbol to write and stays a plain number either way. Input still takes the plain number for either kind, except under [strict units](#units-required).
 

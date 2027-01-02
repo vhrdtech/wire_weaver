@@ -1274,6 +1274,7 @@ impl De<'_> {
         }
         if let Some(text) = stored_text(j)
             && !self.strict_units
+            && !is_written_ratio(j, ty, bundle)
         {
             if let Some(value) = stored_number(&text, ty, bundle) {
                 return value.map_err(quantity);
@@ -1382,6 +1383,15 @@ fn unit_example(ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<String> {
         unit_of(ty, bundle).map(|u| u.symbol())
     };
     symbol.filter(|s| !s.is_empty())
+}
+
+/// Whether `j` is the text of a ratio in tenths, tens or thousands, which has no symbol and is written with an exponent:
+/// `35e-1` is the ratio 3.5 and not the number the type stores.
+fn is_written_ratio(j: &Doc, ty: &TypeOwned, bundle: &ApiBundleOwned) -> bool {
+    matches!(j, Doc::String(text) if text.contains(['e', 'E']))
+        && fixed_of(ty, bundle)
+            .or_else(|| coded_of(ty, bundle).map(|coded| coded.linear))
+            .is_some_and(|fixed| fixed.writes_exponent())
 }
 
 /// The name of the enum of a set, for errors.

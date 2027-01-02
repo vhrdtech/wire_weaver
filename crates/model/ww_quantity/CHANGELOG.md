@@ -4,6 +4,7 @@
 
 ### Features
 
+- `FixedType::writes_exponent`: whether a ratio is written as `35e-1`, its prefix having no symbol (INT-14).
 - The words of a ratio (`%`, `ppm`, `[ppm]`, ...) are read by the `Registry` of `exact_units` 0.3.4 (INT-21).
 - `DynQuantity` calculates and compares with its unit: `checked_add`, `checked_mul`, `checked_cmp` and more (TOOL-46).
 - `Plain`, `DynQuantity::to_plain` and `from_plain`: a quantity as numbers and names, for another copy of the crate (TOOL-48).

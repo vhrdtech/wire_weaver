@@ -12,7 +12,9 @@ use ww_api::shrink_wrap::Series;
 use ww_si::codec::video::{Narrow10, NarrowSignal10, Pq};
 use ww_si::codec::{Coded, MuLaw, Transfer};
 use ww_si::origins::{Angle, Celsius};
-use ww_si::prefix::{Centi, FullScale, Kibi, Micro, Milli, One, Pow2, Product, Quotient, Rational};
+use ww_si::prefix::{
+    Centi, Deca, Deci, FullScale, Kibi, Micro, Milli, One, Pow2, Product, Quotient, Rational,
+};
 use ww_si::quantities::{Height, Width};
 use ww_si::systems::Gaussian;
 use ww_si::systems::gaussian::{Gauss, quantities::GaussianFluxDensity};
@@ -121,6 +123,10 @@ trait Quantities {
     property!(ro pts: Ticks<u64>);
     /// A quantizer's step in volts, set per channel at run time
     property!(ro step: Scaled<units::Volt, u16>);
+    /// A zoom in tenths: a ratio with this prefix has no symbol and is written with an exponent, `35e-1` (INT-14)
+    property!(ro zoom: Fixed<Ratio, Deci, u16, Range<10, 1000>>);
+    /// A gain in tens as a float, written `3.5e1`
+    property!(ro gain: Fixed<Ratio, Deca, f32>);
 }
 
 // --8<-- [start:own_origin]

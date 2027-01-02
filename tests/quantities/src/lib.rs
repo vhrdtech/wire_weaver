@@ -16,7 +16,9 @@ mod tests {
     use wire_weaver_client::{ClientConfig, DynClient, DynResource};
     use ww_quantity::{CountKind, DynCount, DynPrefix, DynQuantity, DynUnit, is_quantity, unit_of};
     use ww_si::origins::{Angle, DeviceMicros};
-    use ww_si::prefix::{Centi, FullScale, Kibi, Micro, Milli, One, Product, Quotient, Rational};
+    use ww_si::prefix::{
+        Centi, Deca, Deci, FullScale, Kibi, Micro, Milli, One, Product, Quotient, Rational,
+    };
     use ww_si::units::{
         self, AngularVelocity, Degree, Frame, Item, Meter, Per, Ratio, Sample, Times, Torque,
     };
@@ -382,6 +384,20 @@ mod tests {
                 _cx: &mut Context<'_, impl BlockingEventOut>,
             ) -> GetResult<Heading, CommonError<'_>> {
                 GetResult::Value(Heading::from_raw(9000))
+            }
+
+            fn get_zoom(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+            ) -> GetResult<Fixed<Ratio, Deci, u16, Range<10, 1000>>, CommonError<'_>> {
+                GetResult::Value(Fixed::try_new(35).expect("within the bounds"))
+            }
+
+            fn get_gain(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut>,
+            ) -> GetResult<Fixed<Ratio, Deca, f32>, CommonError<'_>> {
+                GetResult::Value(Fixed::<Ratio, Deca, f32>::bounded(3.5))
             }
 
             fn get_shaft(

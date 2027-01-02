@@ -7,8 +7,8 @@ use serde_json::json;
 use shrink_wrap::SerializeShrinkWrapOwned;
 use ww_json::{Codec, ErrorKind, args_from_json, args_to_json, from_json, to_json};
 use ww_self::ValueOwned;
-use ww_si::prefix::{Kibi, Micro, Milli};
-use ww_si::units::{Byte, Second};
+use ww_si::prefix::{Deca, Deci, Kibi, Micro, Milli};
+use ww_si::units::{Byte, Ratio, Second};
 use ww_si::{Fixed, Volt};
 
 fn read(property_name: &str, typed: impl SerializeShrinkWrapOwned) -> serde_json::Value {
@@ -307,6 +307,28 @@ fn scales_without_a_symbol_and_codes() {
     assert_eq!(convert("adc", json!(100)).unwrap(), json!("100·33/40960 V"));
     // a G.711 code reads as the linear value it means
     assert!(convert("voice", json!(5)).is_ok());
+}
+
+/// A ratio in tenths or tens has no symbol, so its text has an exponent. That is the ratio; a number alone is what the
+/// type stores.
+#[test]
+fn a_ratio_written_with_an_exponent_reads_back() {
+    let zoom = |x| Fixed::<Ratio, Deci, u16>::new(x);
+    let gain = |x| Fixed::<Ratio, Deca, f32>::bounded(x);
+    assert_eq!(read("zoom", zoom(35)), json!("35e-1"));
+    assert_eq!(read("gain", gain(3.5)), json!("3.5e1"));
+    for stored in [10, 1000] {
+        read("zoom", zoom(stored));
+    }
+    assert_eq!(write("zoom", json!("350e-2")).unwrap(), bytes(zoom(35)));
+    for stored in [json!(35), json!("35")] {
+        assert_eq!(write("zoom", stored).unwrap(), bytes(zoom(35)));
+    }
+    for stored in [json!(35.0), json!("35")] {
+        assert_eq!(write("gain", stored).unwrap(), bytes(gain(35.0)));
+    }
+    let e = write("zoom", json!("352e-2")).unwrap_err();
+    assert!(matches!(e.kind, ErrorKind::Quantity(_)), "{e}");
 }
 
 #[test]

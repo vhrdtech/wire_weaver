@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.33.7] - 2027-01-02
+
 - JSON and TOML read back a ratio in tenths or thousands as they wrote it, `35e-1` (INT-14). See `ww_json`.
 - The slot of the first CAN bus no longer waits for the preparation of the others (TR-55). See `ww_device`.
 
